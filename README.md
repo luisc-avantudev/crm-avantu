@@ -185,6 +185,8 @@ docker compose exec app php artisan migrate --database=pgsql_migrations --seed
 # Front: http://demo.localhost:3000   API: http://api.localhost   Mailpit: http://localhost:8025
 ```
 
+El seeder crea datos de desarrollo: el superadmin `admin@crm.local` (panel en `http://admin.localhost:3000`) y el tenant `demo` con su propietario `owner@demo.local`, ambos con la contraseña `password`.
+
 Al primer arranque, el contenedor `app` crea `backend/.env` desde `.env.example`, instala las dependencias de Composer y genera `APP_KEY`. El front instala sus dependencias con `npm ci`.
 
 En Linux/WSL, si tu usuario no tiene UID 1000, exporta `HOST_UID=$(id -u)` y `HOST_GID=$(id -g)` antes del primer `docker compose build`.
@@ -266,21 +268,36 @@ CREATE POLICY tenant_isolation ON accounts
   WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::bigint);
 ```
 
-Crear un helper de migración (`$this->enableTenantRls('accounts')`) para no repetir el SQL.
+El helper de migración evita repetir el SQL: `TenantRls::enable('accounts')` (`app/Domain/Tenancy/Database/TenantRls.php`). Las políticas usan `NULLIF(current_setting('app.tenant_id', true), '')::bigint`, así que sin contexto no se ve ninguna fila.
+
+### Cómo se usa (implementado en la fase 1)
+
+| Necesidad | Cómo |
+|---|---|
+| Tabla de negocio nueva | `foreignId('tenant_id')->constrained()->cascadeOnDelete()`, índices compuestos, `TenantRls::enable('tabla')` y el trait `BelongsToTenant` en el modelo. Una prueba revisa que **toda** tabla con `tenant_id` tenga RLS forzado. |
+| Código fuera de una petición | `app(TenantContext::class)->run($tenant, fn () => ...)` |
+| Jobs, listeners, correos en cola | Automático: el `tenant_id` viaja en el payload y el worker restaura el contexto (`RestoreTenantForJobs`). |
+| Comandos y scheduler | `php artisan tenants:run comando [--tenant=slug]` recorre los tenants activos fijando el contexto (ver `routes/console.php`). |
+| Caché | `Cache::store('tenant')`: prefijo `t:{tenant_id}:`; sin contexto lanza excepción. |
+| Archivos | `Storage::disk('tenant')`: guarda en `/{tenant_id}/...` del disco configurado (`TENANT_FILESYSTEM_DISK`). |
+| Módulos | `Feature::active('b2c')` (Pennant, alcance = tenant). Valor del plan (`config/plans.php`) salvo override en `tenants.features`. |
+| Permisos | spatie/laravel-permission con `teams` = tenant actual (`TenantTeamResolver`). Roles por tenant: `owner`, `admin`, `member`. |
+| Límites | `$tenant->limit('users')`, `throttle:tenant` (peticiones por minuto del plan) y cuota de usuarios. |
+| Superadmin | Puede entrar a cualquier tenant para soporte; queda registrado en la auditoría de ese tenant. |
 
 ### Reglas obligatorias
 
-- [ ] Toda tabla de negocio tiene `tenant_id`, el trait `BelongsToTenant` y su política RLS.
+- [x] Toda tabla de negocio tiene `tenant_id`, el trait `BelongsToTenant` y su política RLS.
 - [ ] Índices únicos **compuestos**: `UNIQUE (tenant_id, email)`, nunca `UNIQUE (email)`.
-- [ ] Los **jobs** guardan el `tenant_id` y restauran el contexto con un job middleware.
-- [ ] Los **comandos y tareas programadas** recorren los tenants y fijan el contexto en cada iteración.
-- [ ] La **caché** usa claves con prefijo `t:{tenant_id}:`.
-- [ ] Los **archivos** se guardan en `/{tenant_id}/...`.
+- [x] Los **jobs** guardan el `tenant_id` en el payload y el worker restaura el contexto (sin código en cada job).
+- [x] Los **comandos y tareas programadas** recorren los tenants y fijan el contexto en cada iteración.
+- [x] La **caché** usa claves con prefijo `t:{tenant_id}:`.
+- [x] Los **archivos** se guardan en `/{tenant_id}/...`.
 - [ ] Con **PgBouncer** en modo transacción, `set_config` local a la transacción (`true`), o modo sesión.
-- [ ] El usuario de base de datos de la app **no** es superusuario ni dueño de las tablas.
-- [ ] **Límites de uso por tenant** (rate limiting en el API y cuotas de plan).
+- [x] El usuario de base de datos de la app **no** es superusuario ni dueño de las tablas.
+- [x] **Límites de uso por tenant** (rate limiting en el API y cuotas de plan).
 - [ ] **Exportación y borrado completo de un tenant** (protección de datos).
-- [ ] En CI hay una prueba que intenta leer y escribir datos de otro tenant, con y sin global scope, y debe fallar.
+- [x] En CI hay una prueba que intenta leer y escribir datos de otro tenant, con y sin global scope, y debe fallar.
 
 ---
 
@@ -548,17 +565,18 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 ### Fase 1: Núcleo multi-tenant
 
 **Backend**
-- [ ] Tabla `tenants` (con moneda, zona horaria e idioma) y relación `tenant_user`
-- [ ] Middleware `ResolveTenant` con `set_config('app.tenant_id', …)`
-- [ ] Trait `BelongsToTenant` y helper de migración para RLS
-- [ ] Políticas RLS con `FORCE ROW LEVEL SECURITY`
-- [ ] Contexto de tenant en jobs, comandos y scheduler; caché y archivos con prefijo
-- [ ] Sanctum y 2FA
-- [ ] spatie/laravel-permission con `teams`
-- [ ] Auditoría con laravel-activitylog
-- [ ] Pennant por plan y por tenant
-- [ ] Panel de superadmin
-- [ ] Rate limiting por tenant, monitoreo de errores y backups
+- [x] Tabla `tenants` (con moneda, zona horaria e idioma) y relación `tenant_user`
+- [x] Middleware `ResolveTenant` con `set_config('app.tenant_id', …)`
+- [x] Trait `BelongsToTenant` y helper de migración para RLS
+- [x] Políticas RLS con `FORCE ROW LEVEL SECURITY`
+- [x] Contexto de tenant en jobs, comandos y scheduler; caché y archivos con prefijo
+- [x] Sanctum y 2FA
+- [x] spatie/laravel-permission con `teams`
+- [x] Auditoría con laravel-activitylog
+- [x] Pennant por plan y por tenant
+- [x] Panel de superadmin
+- [x] Rate limiting por tenant y monitoreo de errores (Sentry, se activa con `SENTRY_LARAVEL_DSN`)
+- [ ] Backups: snapshots del PostgreSQL administrado (se define con el staging de la fase 0)
 
 **Front**
 - [ ] Detección del subdominio, login, layout y menú según permisos y flags

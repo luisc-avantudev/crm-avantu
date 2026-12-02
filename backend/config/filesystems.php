@@ -30,6 +30,13 @@ return [
 
     'disks' => [
 
+        // Files of the current tenant, stored under /{tenant_id}/ on the given disk.
+        // Storage::disk('tenant')->put(...). Throws without a tenant context.
+        'tenant' => [
+            'driver' => 'tenant',
+            'disk' => env('TENANT_FILESYSTEM_DISK', 'local'),
+        ],
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
