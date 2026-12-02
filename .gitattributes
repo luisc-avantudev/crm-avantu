@@ -1,0 +1,13 @@
+# Force LF everywhere: shell scripts and configs run inside Linux containers,
+# also when the repository is cloned on Windows.
+* text=auto eol=lf
+
+*.blade.php diff=html
+*.css diff=css
+*.html diff=html
+*.md diff=markdown
+*.php diff=php
+
+*.ico binary
+*.png binary
+*.jpg binary

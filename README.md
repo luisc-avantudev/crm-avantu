@@ -1,0 +1,707 @@
+# CRM Multi-tenant (B2B + B2C)
+
+CRM multi-tenant que combina **venta consultiva B2B** (leads, pipelines, oportunidades, cotizaciones) con **retail B2C de recurrencia** (historial de compras, ciclos de recompra, segmentos, journeys). Un solo código, un solo despliegue y una sola base de datos para todas las empresas cliente. Cada empresa (tenant) se diferencia por **configuración**, nunca por código.
+
+> Lo específico de cada cliente vive en `docs/clientes/`. Primer cliente: [Holanda Pets](docs/clientes/holanda-pets.md).
+
+---
+
+## Índice
+
+1. [Principios](#1-principios)
+2. [Stack](#2-stack)
+3. [Arquitectura](#3-arquitectura)
+4. [Estructura del repositorio](#4-estructura-del-repositorio)
+5. [Entorno local con Docker](#5-entorno-local-con-docker)
+6. [Multi-tenancy: reglas e implementación](#6-multi-tenancy-reglas-e-implementación)
+7. [Modelo de clientes: cuentas y contactos](#7-modelo-de-clientes-cuentas-y-contactos)
+8. [Módulos](#8-módulos)
+9. [Modelo de datos](#9-modelo-de-datos)
+10. [Integraciones por tenant](#10-integraciones-por-tenant)
+11. [Paquetes por industria](#11-paquetes-por-industria)
+12. [Plan de implementación por fases](#12-plan-de-implementación-por-fases)
+13. [Riesgos](#13-riesgos)
+14. [Convenciones de desarrollo](#14-convenciones-de-desarrollo)
+15. [Próximos pasos](#15-próximos-pasos)
+
+---
+
+## 1. Principios
+
+- **Un código, un despliegue, una base de datos.** Nada de instalaciones por cliente.
+- **Si un cliente pide algo, se generaliza o no se hace.** Prohibido `if ($tenant->slug === 'cliente-x')`.
+- **Todo cliente es una cuenta.** Una empresa o una persona: órdenes, ciclos, segmentos y oportunidades cuelgan siempre de `account_id`.
+- **B2B y B2C son módulos que conviven**, activables por tenant con feature flags.
+- **Aislamiento en dos capas:** global scope en Laravel y Row Level Security (RLS) en PostgreSQL.
+- **El CRM no reemplaza al ERP ni al POS.** Inventario, precios, crédito y reservas se consultan por conectores.
+- **El cliente configura sin depender del proveedor:** campos, objetos, pipelines, segmentos, automatizaciones, plantillas e integraciones.
+
+---
+
+## 2. Stack
+
+| Capa | Tecnología |
+|---|---|
+| Backend / API | Laravel (PHP 8.4) |
+| Base de datos | PostgreSQL 17 (RLS, JSONB, funciones de ventana) |
+| Colas y caché | Redis + Laravel Horizon |
+| Front | Next.js (TypeScript) |
+| Autenticación | Laravel Sanctum + 2FA |
+| Permisos | spatie/laravel-permission (modo `teams` = tenant) |
+| Auditoría | spatie/laravel-activitylog |
+| Feature flags | Laravel Pennant (scope = tenant) |
+| Documentación API | dedoc/scramble (OpenAPI) → `openapi-typescript` en el front |
+| Importación Excel/CSV | maatwebsite/excel |
+| Monitoreo de errores | Sentry (o equivalente) |
+| Tests | Pest |
+| Calidad | Pint, PHPStan (Larastan), ESLint |
+| Contenedores | Docker + Docker Compose |
+| Correo en desarrollo | Mailpit |
+
+Las versiones son de referencia: confirmar las últimas estables al arrancar.
+
+---
+
+## 3. Arquitectura
+
+```
+                  ┌──────────────────────────┐
+  empresa.crm.com │   Front (Next.js)        │
+ ───────────────► │   tenant por subdominio  │
+                  └────────────┬─────────────┘
+                               │ API REST (Sanctum)
+┌──────────────────────────────▼──────────────────────────────┐      ┌──────────────────────────┐
+│ Laravel: UNA sola imagen Docker                              │ ◄──► │ ERP / POS / e-commerce   │
+│                                                              │      │ (conector por tenant)    │
+│  ┌────────────┐   ┌──────────────────┐   ┌───────────────┐   │      └──────────────────────────┘
+│  │ app (API)  │   │ worker (Horizon) │   │ scheduler     │   │ ───► ┌──────────────────────────┐
+│  │ Sanctum    │   │ ingesta, envíos, │   │ journeys,     │   │      │ WhatsApp, SMS, email     │
+│  │ RLS        │   │ recálculos       │   │ recálculos    │   │      │ (cuenta de cada tenant)  │
+│  └─────┬──────┘   └────────┬─────────┘   └──────┬────────┘   │      └──────────────────────────┘
+└────────┼───────────────────┼────────────────────┼────────────┘
+         ▼                   ▼                    ▼
+┌──────────────────┐   ┌──────────────────────────┐
+│ PostgreSQL       │   │ Redis                    │
+│ RLS por tenant_id│   │ colas y caché por tenant │
+└──────────────────┘   └──────────────────────────┘
+```
+
+- `app`, `worker` y `scheduler` salen de **la misma imagen**; solo cambia el comando.
+- En producción, PostgreSQL (y de ser posible Redis) va **administrado**, no en contenedor.
+
+---
+
+## 4. Estructura del repositorio
+
+```
+crm/
+├── backend/                     # Laravel
+│   ├── app/
+│   │   ├── Domain/              # Un módulo por dominio
+│   │   │   ├── Tenancy/         # tenants, contexto, configuración regional
+│   │   │   ├── Billing/         # suscripciones de los tenants
+│   │   │   ├── Identity/        # usuarios, roles, permisos, 2FA
+│   │   │   ├── Customization/   # campos (incluidos calculados) y objetos personalizados
+│   │   │   ├── Accounts/        # cuentas (persona u organización) y contactos
+│   │   │   ├── Activities/
+│   │   │   ├── Catalog/         # productos y listas de precio
+│   │   │   ├── Orders/
+│   │   │   ├── Recurrence/
+│   │   │   ├── Scoring/         # riesgo de abandono, probabilidades, prioridad
+│   │   │   ├── Segments/
+│   │   │   ├── Sales/           # B2B: leads, pipelines, oportunidades, cotizaciones
+│   │   │   ├── Engagement/      # bandejas de asesores, resultados
+│   │   │   ├── Messaging/       # canales, plantillas, journeys
+│   │   │   ├── Integrations/    # contratos + conectores
+│   │   │   ├── IndustryPacks/   # paquetes de configuración por industria
+│   │   │   └── Analytics/
+│   │   └── Support/
+│   ├── database/
+│   │   ├── migrations/
+│   │   └── rls/                 # políticas RLS versionadas
+│   ├── packs/                   # definiciones de paquetes (JSON/YAML)
+│   └── tests/
+├── frontend/                    # Next.js (App Router, TypeScript)
+├── docker/
+│   ├── php/Dockerfile           # multi-stage
+│   ├── nginx/default.conf
+│   └── postgres/init/01-users.sql
+├── docs/
+│   └── clientes/
+│       └── holanda-pets.md
+├── docker-compose.yml
+├── .github/workflows/ci.yml
+└── README.md
+```
+
+---
+
+## 5. Entorno local con Docker
+
+### Servicios
+
+| Servicio | Imagen | Comando | Solo en desarrollo |
+|---|---|---|---|
+| `app` | imagen propia de Laravel (PHP-FPM) | servidor web | |
+| `worker` | **misma imagen** | `php artisan horizon` | |
+| `scheduler` | **misma imagen** | `php artisan schedule:work` | |
+| `nginx` | `nginx:1.27` | proxy | |
+| `frontend` | `node:22` | `next dev` | |
+| `postgres` | `postgres:17` | | ✅ |
+| `redis` | `redis:7` | | ✅ (prod: administrado si es posible) |
+| `mailpit` | `axllent/mailpit` | | ✅ |
+
+### Reglas
+
+- **Versiones fijas** en todas las imágenes. Nunca `latest`.
+- **Healthchecks** en `postgres` y `redis`, con `depends_on: condition: service_healthy`.
+- **Dockerfile multi-stage:** una etapa con Composer y las herramientas de build, y una imagen final liviana.
+- **Variables de entorno**, nunca un `.env` copiado dentro de la imagen.
+- **Windows:** Docker Desktop con WSL2 y el proyecto **dentro del sistema de archivos de WSL** (`~/proyectos/crm`), no en `D:\`.
+
+### Dos usuarios de base de datos
+
+`docker/postgres/init/01-users.sql`:
+
+```sql
+-- Dueño del esquema: solo para migraciones
+CREATE ROLE crm_owner LOGIN PASSWORD 'change-me';
+-- Usuario de la aplicación: sin privilegios elevados, sujeto a RLS
+CREATE ROLE crm_app LOGIN PASSWORD 'change-me' NOSUPERUSER NOBYPASSRLS;
+
+CREATE DATABASE crm OWNER crm_owner;
+\c crm
+GRANT USAGE ON SCHEMA public TO crm_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE crm_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO crm_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE crm_owner IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO crm_app;
+```
+
+Laravel usa dos conexiones: `pgsql` (usuario `crm_app`) para la app y `pgsql_migrations` (usuario `crm_owner`) para `php artisan migrate --database=pgsql_migrations`.
+
+### Arranque
+
+```bash
+cp backend/.env.example backend/.env
+docker compose up -d
+docker compose exec app composer install
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate --database=pgsql_migrations --seed
+# Front: http://demo.localhost:3000   API: http://api.localhost   Mailpit: http://localhost:8025
+```
+
+---
+
+## 6. Multi-tenancy: reglas e implementación
+
+### Estrategia
+
+Una base de datos compartida, columna `tenant_id` en **todas** las tablas de negocio y **RLS** como segunda barrera. Si un cliente grande necesita base de datos propia, se mueve sin tocar el código.
+
+### Resolución del tenant
+
+1. El front lee el subdominio (`cliente.crm.com`) y lo envía al API en el header `X-Tenant`.
+2. El middleware `ResolveTenant` busca el tenant, verifica que el usuario pertenezca a él y fija el contexto.
+
+```php
+// app/Domain/Tenancy/Http/Middleware/ResolveTenant.php
+public function handle(Request $request, Closure $next)
+{
+    $tenant = Tenant::where('slug', $request->header('X-Tenant'))->firstOrFail();
+    abort_unless($request->user()?->belongsToTenant($tenant), 403);
+
+    app(TenantContext::class)->set($tenant);
+    DB::statement("SELECT set_config('app.tenant_id', ?, false)", [(string) $tenant->id]);
+
+    return $next($request);
+}
+```
+
+### Trait para los modelos
+
+```php
+// app/Domain/Tenancy/Concerns/BelongsToTenant.php
+trait BelongsToTenant
+{
+    protected static function bootBelongsToTenant(): void
+    {
+        static::addGlobalScope('tenant', function (Builder $q) {
+            $q->where($q->getModel()->getTable().'.tenant_id', app(TenantContext::class)->id());
+        });
+
+        static::creating(function (Model $m) {
+            $m->tenant_id ??= app(TenantContext::class)->id();
+        });
+    }
+}
+```
+
+### Política RLS (una por tabla de negocio)
+
+```sql
+ALTER TABLE accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE accounts FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON accounts
+  USING (tenant_id = current_setting('app.tenant_id', true)::bigint)
+  WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::bigint);
+```
+
+Crear un helper de migración (`$this->enableTenantRls('accounts')`) para no repetir el SQL.
+
+### Reglas obligatorias
+
+- [ ] Toda tabla de negocio tiene `tenant_id`, el trait `BelongsToTenant` y su política RLS.
+- [ ] Índices únicos **compuestos**: `UNIQUE (tenant_id, email)`, nunca `UNIQUE (email)`.
+- [ ] Los **jobs** guardan el `tenant_id` y restauran el contexto con un job middleware.
+- [ ] Los **comandos y tareas programadas** recorren los tenants y fijan el contexto en cada iteración.
+- [ ] La **caché** usa claves con prefijo `t:{tenant_id}:`.
+- [ ] Los **archivos** se guardan en `/{tenant_id}/...`.
+- [ ] Con **PgBouncer** en modo transacción, `set_config` local a la transacción (`true`), o modo sesión.
+- [ ] El usuario de base de datos de la app **no** es superusuario ni dueño de las tablas.
+- [ ] **Límites de uso por tenant** (rate limiting en el API y cuotas de plan).
+- [ ] **Exportación y borrado completo de un tenant** (protección de datos).
+- [ ] En CI hay una prueba que intenta leer y escribir datos de otro tenant, con y sin global scope, y debe fallar.
+
+---
+
+## 7. Modelo de clientes: cuentas y contactos
+
+Esta es la decisión de diseño más importante del proyecto y se toma en las fases 1 y 2. Cambiarla después obliga a reescribir casi todo.
+
+**Todo cliente es una cuenta** (patrón *Person Accounts*):
+
+- **`accounts`** es siempre quien compra, con `type = organization | person`.
+  - **B2B:** la cuenta es la empresa y tiene varios contactos (compras, gerencia, pagos).
+  - **B2C:** la cuenta es la persona y tiene un solo contacto, que es ella misma (`is_primary = true`). La interfaz los muestra como una sola ficha.
+- **`contacts`** son las personas con quienes se habla: teléfono, email, consentimiento, canal preferido.
+- **Órdenes, ciclos de recompra, puntajes, segmentos, oportunidades y cotizaciones cuelgan siempre de `account_id`.** El `contact_id` de una orden u oportunidad indica quién la hizo, no a quién pertenece.
+
+Con eso, cada motor se escribe una sola vez y sirve para ambos modelos:
+
+| Motor | B2C | B2B |
+|---|---|---|
+| Recurrencia | La persona compra alimento cada 32 días | El distribuidor repone cada 15 días |
+| Segmentos | Por frecuencia, especie, ticket… | Por volumen, frecuencia, margen, sector… |
+| Journeys | WhatsApp a la persona | Email al contacto de compras |
+| Pipeline | Poco uso | Venta consultiva completa |
+
+**Los módulos se alimentan entre sí:** una cuenta B2B que pasa su fecha de recompra genera una oportunidad en el pipeline de su asesor; una cotización aceptada genera una orden (o se envía al ERP).
+
+---
+
+## 8. Módulos
+
+Cada módulo se activa por plan o por tenant con Pennant.
+
+### Plataforma (siempre activa)
+- **Tenants:** plan, estado (activo, suspendido, prueba), límites, configuración regional (moneda, zona horaria, idioma).
+- **Facturación de suscripciones** de los tenants (pasarela por definir).
+- **Usuarios, roles y permisos:** por módulo y acción; alcance propio, de equipo o total; 2FA.
+- **Superadmin:** alta de tenants, aplicación de paquetes y acceso de soporte con registro en la auditoría.
+- **Feature flags, auditoría y notificaciones.**
+- **Operación:** backups, monitoreo de errores, límites de uso.
+
+### CRM base (siempre activo)
+- Cuentas (persona u organización) y contactos.
+- Actividades: tareas, llamadas, notas y línea de tiempo.
+- Catálogos configurables.
+- Importación y exportación CSV/Excel.
+
+### Extensibilidad (siempre activa)
+- **Campos personalizados**, incluidos **campos calculados** (por ejemplo, etapa de vida a partir de la fecha de nacimiento).
+- **Objetos personalizados** (Mascota, Vehículo, Paciente…).
+- **Automatizaciones y journeys** con reglas.
+- **Plantillas** de mensajes.
+- **API pública y webhooks.**
+
+### Módulo B2C / Retail y recurrencia
+- Catálogo con atributos de recurrencia.
+- Órdenes con descuentos y promociones por línea, y resolución de identidad.
+- Motor de recurrencia por cuenta y producto.
+- Puntajes: riesgo de abandono, probabilidad de segunda compra, sensibilidad promocional, prioridad.
+- Segmentos dinámicos con historial.
+- Venta cruzada por reglas de afinidad y Next Best Action.
+- Bandejas de asesores y journeys de recompra.
+
+### Módulo B2B / Ventas
+- Leads con conversión a cuenta, contacto y oportunidad.
+- Pipelines configurables (varios por tenant), con etapas y probabilidades.
+- Oportunidades con valor, fecha estimada de cierre y motivo de pérdida.
+- Cotizaciones con productos, descuentos y PDF; conversión a orden o envío al ERP.
+- Listas de precio por cuenta y condiciones de crédito leídas del ERP.
+- Pronóstico de ventas por pipeline y asesor.
+
+### Analítica (siempre activa, con reportes según los módulos)
+- Recurrencia, cohortes, migración entre segmentos y grupos de control (B2C).
+- Embudo del pipeline, tasa de cierre, ciclo de venta y pronóstico (B2B).
+
+---
+
+## 9. Modelo de datos
+
+Todas las tablas llevan `tenant_id`, `created_at` y `updated_at` (se omiten abajo).
+
+### Plataforma y extensibilidad
+
+| Tabla | Campos clave |
+|---|---|
+| `tenants` | `slug`, `name`, `plan`, `status`, `limits JSONB`, `currency`, `timezone`, `locale`, `settings` (cifrado) |
+| `tenant_user` | `tenant_id`, `user_id` (un usuario puede pertenecer a varios tenants) |
+| `subscriptions` | `tenant_id`, `plan`, `status`, `current_period_end`, `gateway_ref` |
+| `field_definitions` | `entity`, `key`, `type` (incluye `computed`), `options JSONB`, `formula JSONB`, `required` |
+| `custom_object_types` | `key`, `name` |
+| `custom_records` | `object_type_id`, `account_id`, `data JSONB` |
+
+### Cuentas y contactos
+
+| Tabla | Campos clave |
+|---|---|
+| `accounts` | `type` (`organization`/`person`), `name`, `document`, `zone`, `owner_user_id`, `price_list_id`, `custom_fields JSONB` |
+| `contacts` | `account_id`, `is_primary`, `first_name`, `last_name`, `role`, `phone`, `email`, `preferred_channel`, `custom_fields JSONB` |
+| `account_identities` | `account_id`, `source`, `external_id` (para unificar canales y sistemas) |
+| `contact_consents` | `contact_id`, `channel`, `status`, `granted_at`, `source` |
+
+### Catálogo y órdenes
+
+| Tabla | Campos clave |
+|---|---|
+| `products` | `sku`, `brand`, `presentation`, `category`, `recurrence_type`, `cycle_days`, `reminder_lead_days`, `substitute_group` |
+| `price_lists` / `price_list_items` | `name`, `currency` / `price_list_id`, `product_id`, `price` |
+| `orders` | `account_id`, `contact_id`, `source`, `external_id`, `channel`, `purchased_at`, `total`, `margin` |
+| `order_items` | `order_id`, `product_id`, `qty`, `list_price`, `price`, `discount`, `promo_code`, `custom_record_id` |
+
+Índice único de idempotencia: `UNIQUE (tenant_id, source, external_id)` en `orders`.
+
+`recurrence_type`: `consumo`, `reposicion`, `administracion_periodica`, `seguimiento`, `ocasional`.
+
+### Recurrencia, puntajes y segmentos
+
+| Tabla | Campos clave |
+|---|---|
+| `account_product_cycles` | `account_id`, `product_id` o `substitute_group`, `purchases`, `avg_days`, `stddev_days`, `pattern` (regular/irregular), `last_purchase_at`, `next_expected_at` |
+| `account_scores` | `account_id`, `churn_risk`, `second_purchase_prob`, `promo_sensitivity`, `priority`, `computed_at` |
+| `cross_sell_rules` | `if_category`/`if_product`, `suggest_category`/`suggest_product`, `conditions JSONB` |
+| `segments` | `name`, `rules JSONB`, `window_days` |
+| `segment_memberships` | `account_id`, `segment_id`, `valid_from`, `valid_to` |
+
+Intervalos entre compras con PostgreSQL:
+
+```sql
+SELECT account_id, product_id,
+       purchased_at - LAG(purchased_at) OVER (
+         PARTITION BY account_id, product_id ORDER BY purchased_at
+       ) AS gap
+FROM order_lines_view;
+```
+
+- Con menos de 3 compras se usa el ciclo configurado en el producto.
+- Patrón irregular si el coeficiente de variación (desviación / promedio) supera un umbral configurable.
+- Recálculo incremental con el evento `OrderIngested` y recálculo completo cada noche.
+
+Puntajes, primera versión por reglas (configurables por tenant):
+
+| Puntaje | Cálculo inicial |
+|---|---|
+| Riesgo de abandono | Días de atraso frente a su ciclo habitual, ponderado por la regularidad del patrón |
+| Probabilidad de segunda compra | Cuentas con una sola compra: días desde la compra frente al ciclo del producto comprado |
+| Sensibilidad promocional | Proporción de líneas compradas con descuento o promoción |
+| Prioridad | Combinación configurable de probabilidad, margen y riesgo |
+
+### Ventas B2B
+
+| Tabla | Campos clave |
+|---|---|
+| `leads` | `name`, `company`, `email`, `phone`, `source`, `status`, `converted_account_id` |
+| `pipelines` / `pipeline_stages` | `name` / `pipeline_id`, `name`, `position`, `probability`, `is_won`, `is_lost` |
+| `opportunities` | `account_id`, `contact_id`, `pipeline_id`, `stage_id`, `amount`, `expected_close_at`, `owner_user_id`, `lost_reason`, `source` (manual, recurrencia, lead) |
+| `quotes` / `quote_items` | `opportunity_id`, `account_id`, `status`, `valid_until`, `total` / `product_id`, `qty`, `price`, `discount` |
+
+### Comunicaciones y gestión
+
+| Tabla | Campos clave |
+|---|---|
+| `message_templates` | `channel`, `name`, `body`, `variables`, `external_template_id` |
+| `journeys` | `name`, `trigger JSONB`, `steps JSONB`, `status`, `holdout_pct` |
+| `journey_enrollments` | `journey_id`, `account_id`, `contact_id`, `state`, `next_run_at` |
+| `message_log` | `contact_id`, `channel`, `template_id`, `status`, `sent_at`, `delivered_at`, `replied_at` |
+| `engagement_outcomes` | `account_id`, `user_id`, `result` (compró, aplazó, compró en otro lugar, no lo necesita, rechazó), `notes` |
+
+### Integraciones
+
+| Tabla | Campos clave |
+|---|---|
+| `integrations` | `provider`, `credentials` (cifrado), `config JSONB`, `status`, `last_synced_at` |
+| `integration_runs` | `integration_id`, `started_at`, `finished_at`, `read`, `created`, `updated`, `failed`, `errors JSONB` |
+
+---
+
+## 10. Integraciones por tenant
+
+Cada integración es **configuración del tenant**, no código hecho para un cliente.
+
+### Contratos por capacidad
+
+```php
+interface OrderSource       { public function fetchOrders(CarbonInterface $since): iterable; }
+interface CustomerSource    { public function fetchCustomers(CarbonInterface $since): iterable; }
+interface ProductSource     { public function fetchProducts(CarbonInterface $since): iterable; }
+interface InventoryProvider { public function availability(array $skus, ?string $store = null): array; }
+interface PriceProvider     { public function prices(array $skus, ?string $accountRef = null): array; }
+interface CreditProvider    { public function creditStatus(string $accountRef): CreditStatus; }
+interface OrderSink         { public function pushOrder(Quote $quote): string; } // cotización → pedido en el ERP
+interface MessagingChannel  { public function send(OutboundMessage $msg): SendResult; }
+```
+
+- Cada conector implementa solo los contratos que su sistema soporta.
+- Se elige con el **patrón Manager** de Laravel según `integrations.provider`.
+- **Mapeo configurable:** códigos de producto, bodegas o tiendas hacia canal y zona, y campos extra hacia `custom_fields`.
+- Cada sincronización queda en `integration_runs`, con reintentos con backoff y alerta si falla.
+- **Conectores genéricos de respaldo:** CSV/SFTP y API de entrada, para clientes sin conector.
+- Conectores previstos: **eSuite** (primer cliente). Los demás se agregan según los clientes.
+
+### Mensajería por tenant
+
+- **WhatsApp:** cada empresa tiene **su propia** cuenta de WhatsApp Business en su Meta Business verificado, con su número, sus plantillas aprobadas y su facturación con Meta. El trámite lo hace cada cliente a su nombre.
+  - Primera versión: el tenant registra sus credenciales de la Cloud API (ID del número, ID de la cuenta y un token permanente). Las plantillas se sincronizan desde Meta para cada tenant.
+  - Endpoint de webhook por tenant: `/webhooks/whatsapp/{tenant}`, con su propio verify token y validación de firma.
+  - Más adelante: registrarse como Tech Provider de Meta y ofrecer Embedded Signup.
+- **SMS:** proveedor y remitente por tenant.
+- **Email:** dominio propio por tenant con SPF y DKIM.
+
+---
+
+## 11. Paquetes por industria
+
+Un paquete es una **configuración inicial** que se aplica al crear un tenant. Son datos (JSON/YAML en `backend/packs/`), no código, y el tenant puede modificar todo después.
+
+Un paquete puede traer:
+- Módulos activos (B2C, B2B o ambos).
+- Objetos y campos personalizados (incluidos campos calculados).
+- Pipelines y etapas.
+- Segmentos y reglas de puntajes.
+- Reglas de venta cruzada.
+- Plantillas de mensajes y journeys de ejemplo.
+- Reportes y dashboards por defecto.
+
+Paquetes iniciales:
+
+| Paquete | Módulos | Incluye |
+|---|---|---|
+| Retail mascotas | B2C (+ B2B opcional) | Objeto Mascota (especie, raza, tamaño, fecha de nacimiento → etapa de vida), segmentos por frecuencia, journeys de reposición |
+| Retail general | B2C | Segmentos por frecuencia y valor, journeys de recompra |
+| Distribución B2B | B2B + recurrencia | Pipeline de ventas, listas de precio, oportunidades por recompra vencida |
+| Servicios B2B | B2B | Pipeline consultivo, cotizaciones, seguimiento de actividades |
+
+---
+
+## 12. Plan de implementación por fases
+
+Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fases 8 y 9 pueden moverse según el siguiente cliente.
+
+| Fase | Objetivo | Semanas |
+|---|---|---|
+| 0. Entorno | Base técnica reproducible | 1 |
+| 1. Núcleo multi-tenant | Aislamiento, usuarios, permisos y operación | 3–4 |
+| 2. Extensibilidad y CRM base | Cuentas, contactos y configuración sin código | 3–4 |
+| 3. Catálogo y transacciones | Historial de compras unificado | 3–4 |
+| 4. Recurrencia, puntajes y segmentación | Saber quién debe comprar y cuándo | 3–4 |
+| 5. Gestión y comunicaciones | Actuar sobre las oportunidades | 4–5 |
+| 6. Integraciones y recompra | Acciones ligadas al stock real | 2–3 |
+| 7. Analítica y medición | Medir el impacto | 3–4 |
+| 8. Ventas B2B | Pipeline, oportunidades y cotizaciones | 3–4 |
+| 9. Producto SaaS | Paquetes por industria y facturación de suscripciones | 2–3 |
+
+**Total:** unas 27 a 36 semanas. Si el siguiente cliente es B2B, la fase 8 puede ir justo después de la fase 2.
+
+### Fase 0: Entorno, Docker y CI
+
+- [ ] Repositorio con `backend/` (Laravel), `frontend/` (Next.js) y `docs/`
+- [ ] Dockerfile multi-stage: una imagen para `app`, `worker` y `scheduler`
+- [ ] Compose de desarrollo con PostgreSQL, Redis y Mailpit; versiones fijas y healthchecks
+- [ ] Script de inicio de PostgreSQL con los dos usuarios
+- [ ] Proyecto dentro de WSL2
+- [ ] CI: Pest, Pint, PHPStan, ESLint y construcción de imágenes
+- [ ] Staging con PostgreSQL administrado
+
+**Criterio de salida:** un clon nuevo del repositorio corre los tests en verde sin pasos manuales.
+
+### Fase 1: Núcleo multi-tenant
+
+**Backend**
+- [ ] Tabla `tenants` (con moneda, zona horaria e idioma) y relación `tenant_user`
+- [ ] Middleware `ResolveTenant` con `set_config('app.tenant_id', …)`
+- [ ] Trait `BelongsToTenant` y helper de migración para RLS
+- [ ] Políticas RLS con `FORCE ROW LEVEL SECURITY`
+- [ ] Contexto de tenant en jobs, comandos y scheduler; caché y archivos con prefijo
+- [ ] Sanctum y 2FA
+- [ ] spatie/laravel-permission con `teams`
+- [ ] Auditoría con laravel-activitylog
+- [ ] Pennant por plan y por tenant
+- [ ] Panel de superadmin
+- [ ] Rate limiting por tenant, monitoreo de errores y backups
+
+**Front**
+- [ ] Detección del subdominio, login, layout y menú según permisos y flags
+- [ ] Tipos generados desde OpenAPI
+- [ ] Formato de moneda, fecha y hora según el tenant
+
+**Criterio de salida:** la prueba de aislamiento entre tenants falla en todos los intentos de acceso cruzado.
+
+### Fase 2: Extensibilidad y CRM base
+
+- [ ] **Modelo de cuentas:** `accounts` (persona u organización) y `contacts`, con ficha unificada para cuentas persona
+- [ ] `field_definitions` y `custom_fields JSONB` con índice GIN
+- [ ] Campos calculados (fórmulas o reglas sobre otros campos y fechas)
+- [ ] Validación del backend generada desde las definiciones
+- [ ] Objetos personalizados vinculados a cuentas
+- [ ] Catálogos configurables
+- [ ] Actividades y línea de tiempo
+- [ ] Importación CSV/Excel con mapeo de columnas, en segundo plano
+- [ ] Exportación y borrado completo de un tenant
+- [ ] Front: formularios y tablas dibujados desde metadatos
+
+**Criterio de salida:** un usuario crea una cuenta persona y una cuenta empresa con varios contactos, crea un objeto personalizado con un campo calculado, lo vincula y filtra por él, sin tocar código.
+
+### Fase 3: Catálogo y transacciones
+
+- [ ] Catálogo con atributos de recurrencia, marca, presentación y grupos de sustitutos
+- [ ] Listas de precio
+- [ ] `orders` y `order_items` con precio de lista, descuento y promoción por línea
+- [ ] Primer conector (eSuite: órdenes, clientes, productos) y conectores genéricos de respaldo
+- [ ] Upsert idempotente sobre `(tenant_id, source, external_id)`
+- [ ] Resolución de identidad por documento, teléfono o email, con fusión manual de duplicados
+- [ ] Vista 360 de la cuenta: objetos vinculados, historial por canal, productos habituales y observaciones
+- [ ] Preferencias de comunicación y consentimiento por contacto
+- [ ] Carga histórica (12 meses) del primer cliente
+
+**Criterio de salida:** al menos el 80 % de las ventas reales del primer cliente queda asociado a una cuenta identificada. La meta se valida con el cliente.
+
+### Fase 4: Recurrencia, puntajes y segmentación
+
+- [ ] Intervalos entre compras con `LAG()`
+- [ ] `account_product_cycles`: promedio, desviación, patrón y próxima fecha estimada
+- [ ] Respaldo con el ciclo del producto cuando hay menos de 3 compras
+- [ ] Marca y presentación habituales; detección de cambios y sustitutos
+- [ ] Recálculo incremental y nocturno
+- [ ] `account_scores`: riesgo de abandono, probabilidad de segunda compra, sensibilidad promocional y prioridad (por reglas configurables)
+- [ ] Motor de reglas de segmentos (JSON → query builder), que puede usar puntajes y campos personalizados
+- [ ] `segment_memberships` con historial
+- [ ] Constructor visual de reglas en el front
+
+**Criterio de salida:** una prueba hacia atrás sobre el histórico mide el error promedio en días de la próxima compra estimada, y el cliente valida los segmentos.
+
+### Fase 5: Gestión comercial y comunicaciones
+
+**Asesores**
+- [ ] Bandejas configurables: reposición próxima, recompra vencida, segmentos atrasados, cuentas con potencial de subir
+- [ ] Ordenamiento por el puntaje de prioridad
+- [ ] Registro del resultado del contacto
+- [ ] Filtros por asesor, canal, producto y segmento
+
+**Comunicaciones**
+- [ ] Canales email, SMS y WhatsApp con las credenciales de cada tenant
+- [ ] Plantillas con variables de cuenta, contacto, objetos vinculados, producto y presentación
+- [ ] Journeys relativos a una fecha (antes, el mismo día o después)
+- [ ] Supresión automática si la cuenta ya compró
+- [ ] Límite de frecuencia y deduplicación con `message_log`
+- [ ] Consentimiento y bajas (Ley 1581 de 2012)
+- [ ] Webhooks de entrada para estados y respuestas
+- [ ] Modo de prueba de journeys y monitoreo de errores
+- [ ] Tareas automáticas para asesores
+
+**Criterio de salida:** un piloto con un grupo pequeño de clientes reales recibe recordatorios, sin envíos duplicados ni a contactos sin consentimiento.
+
+### Fase 6: Integraciones y recompra
+
+- [ ] `InventoryProvider` y `PriceProvider` en el conector
+- [ ] Consulta de disponibilidad antes de cada envío; posponer o sugerir un sustituto
+- [ ] Alertas de agotados con demanda estimada
+- [ ] Enlaces de recompra (producto habitual o última canasta)
+- [ ] Precios, promociones y condiciones de domicilio en los mensajes
+- [ ] Reservas, solo si el sistema de origen las permite
+- [ ] Reglas de venta cruzada (`cross_sell_rules`)
+- [ ] Next Best Action por reglas: segmento + estado del ciclo + puntajes + venta cruzada
+- [ ] API pública y webhooks salientes
+
+**Criterio de salida:** ningún recordatorio sale para un producto agotado y el enlace lleva al carrito con el producto correcto.
+
+### Fase 7: Analítica y medición
+
+- [ ] Vistas materializadas refrescadas con jobs
+- [ ] Tasa de recompra, tiempo entre compras, clientes activos recurrentes y precisión de la fecha estimada
+- [ ] Embudo de recordatorios: enviados, entregados, respondidos y convertidos
+- [ ] Cuentas recuperadas
+- [ ] Matriz de migración entre segmentos
+- [ ] Cohortes por mes de primera compra
+- [ ] Grupos de control (holdout) por journey
+- [ ] Comparativos mensuales y exportación
+
+**Criterio de salida:** el informe del primer trimestre muestra el resultado incremental de los recordatorios frente al grupo de control.
+
+### Fase 8: Ventas B2B
+
+- [ ] Leads con captura (formulario, API, importación) y conversión a cuenta, contacto y oportunidad
+- [ ] Pipelines y etapas configurables, con probabilidades
+- [ ] Oportunidades: tablero kanban, valor, fecha estimada de cierre, motivo de pérdida
+- [ ] Oportunidades automáticas desde recompra vencida en cuentas organización
+- [ ] Cotizaciones con productos, listas de precio y descuentos; PDF y envío por email
+- [ ] Conversión de cotización aceptada en orden, o envío al ERP (`OrderSink`)
+- [ ] Condiciones de crédito leídas del ERP (`CreditProvider`), si el conector lo soporta
+- [ ] Reportes: embudo, tasa de cierre, ciclo de venta y pronóstico por asesor
+
+**Criterio de salida:** un tenant B2B lleva un lead hasta una cotización aceptada y un pedido, y ve su pronóstico del mes.
+
+### Fase 9: Producto SaaS
+
+- [ ] Formato de paquetes por industria y su aplicación al crear un tenant
+- [ ] Paquetes iniciales: Retail mascotas, Retail general, Distribución B2B, Servicios B2B
+- [ ] Facturación de suscripciones (pasarela por definir) con suspensión por falta de pago
+- [ ] Onboarding guiado para tenants nuevos
+
+**Criterio de salida:** un tenant nuevo queda operativo con un paquete en menos de una hora, sin intervención técnica.
+
+---
+
+## 13. Riesgos
+
+| Riesgo | Impacto | Mitigación |
+|---|---|---|
+| Modelo de cuentas mal decidido al inicio | Reescribir órdenes, ciclos, segmentos y reportes | Cerrar el modelo `accounts` + `contacts` en la fase 2, antes de cualquier transacción |
+| El POS no identifica al cliente en cada venta | Sin cliente no hay recurrencia | Medir cobertura en la fase 3 y pedir que se capture documento o teléfono en caja |
+| Ingesta de compras lenta | Recordatorios a quien ya compró | Sincronización cada pocos minutos antes de activar la fase 5 |
+| Trámite y costos de WhatsApp | Espera de aprobación y gasto por mensaje | Cada cliente tramita su cuenta durante la fase 3 |
+| Pocos datos por cuenta | Predicciones y puntajes poco confiables | Ciclo del producto como respaldo; mínimo 3 compras |
+| No se aceptan grupos de control | No se puede medir el incremental | Acordarlo antes de la fase 5 |
+| Pedidos de un solo cliente | Se rompe el modelo multi-tenant | Generalizar como configuración o paquete, o resolver por API |
+| RLS con pool de conexiones | Fuga de contexto entre tenants | `set_config` local o PgBouncer en modo sesión; prueba en CI |
+| API del ERP limitada | Datos incompletos o tardíos | Revisarla antes de la fase 3; CSV/SFTP como respaldo |
+| Alcance B2B + B2C demasiado grande | Retrasos en la primera entrega | Priorizar los módulos del primer cliente; el resto se activa por fases |
+
+---
+
+## 14. Convenciones de desarrollo
+
+- **Código y base de datos en inglés**; textos de interfaz en español con archivos de traducción.
+- **Un dominio por carpeta** en `app/Domain`; nada de lógica de negocio en los controladores.
+- **Acciones** (`CreateAccount`, `IngestOrder`, `ConvertLead`) para la lógica, reutilizables desde controladores, jobs y comandos.
+- **Form Requests** para validación y **API Resources** para las respuestas.
+- **Eventos de dominio** (`OrderIngested`, `SegmentChanged`, `QuoteAccepted`) para desacoplar módulos.
+- **Toda migración nueva de tabla de negocio** incluye `tenant_id`, índices compuestos y su política RLS.
+- **Todo lo que pertenece a un cliente cuelga de `account_id`**, nunca solo de `contact_id`.
+- **Los módulos se consultan con Pennant** antes de mostrar menús, endpoints o jobs.
+- **Tests:** cada endpoint tiene al menos una prueba de aislamiento entre tenants.
+- **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`…).
+- **Ramas:** `main` (producción), `develop` (staging) y ramas `feature/*`.
+- **Nada específico de un cliente en el código.** Lo de cada cliente va en `docs/clientes/` y en su configuración o paquete.
+
+---
+
+## 15. Próximos pasos
+
+- [x] Front definido: Next.js
+- [x] Modelo B2B + B2C con cuentas persona y organización
+- [ ] Revisar la API de eSuite (ver [docs/clientes/holanda-pets.md](docs/clientes/holanda-pets.md))
+- [ ] Acordar con Holanda Pets que la primera entrega llega al cierre de la fase 4
+- [ ] Definir la pasarela para la facturación de suscripciones
+- [ ] Arrancar la fase 0: repositorio, Docker y CI
