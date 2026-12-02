@@ -1,0 +1,147 @@
+# Local development environment.
+#
+#   docker compose up -d                          -> full stack
+#   docker compose run --rm app php artisan test  -> backend tests (fresh clone, no manual steps)
+#
+# Front: http://demo.localhost:3000   API: http://api.localhost   Mailpit: http://localhost:8025
+#
+# Every image has a fixed version. Never use "latest".
+
+name: crm
+
+x-php: &php
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+    target: dev
+    args:
+      HOST_UID: ${HOST_UID:-1000}
+      HOST_GID: ${HOST_GID:-1000}
+  image: crm-php:dev
+  volumes:
+    - ./backend:/var/www/html
+    - composer-cache:/composer/cache
+  environment:
+    # Overrides for the containers; everything else comes from backend/.env
+    DB_HOST: postgres
+    DB_MIGRATIONS_HOST: postgres
+    REDIS_HOST: redis
+    MAIL_HOST: mailpit
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    mailpit:
+      condition: service_started
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *php
+    command: ["php-fpm"]
+    healthcheck:
+      test: ["CMD", "php-fpm-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  worker:
+    <<: *php
+    command: ["php", "artisan", "horizon"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  scheduler:
+    <<: *php
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.30.8-alpine
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    volumes:
+      - ./backend:/var/www/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    image: node:22.23.5-alpine
+    working_dir: /app
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run dev -- --hostname 0.0.0.0 --port 3000"]
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://api.localhost}
+      NEXT_TELEMETRY_DISABLED: "1"
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+      - frontend-next:/app/.next
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: postgres
+      # Read by docker/postgres/init/01-users.sh (must match backend/.env)
+      CRM_OWNER_PASSWORD: ${CRM_OWNER_PASSWORD:-crm_owner_secret}
+      CRM_APP_PASSWORD: ${CRM_APP_PASSWORD:-crm_app_secret}
+      CRM_DATABASES: crm crm_test
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP check: during init the server only listens on the socket
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U postgres -d crm_test -tAc \"SELECT 1\" >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  composer-cache:
+  frontend-node-modules:
+  frontend-next:

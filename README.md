@@ -123,9 +123,10 @@ crm/
 │   └── tests/
 ├── frontend/                    # Next.js (App Router, TypeScript)
 ├── docker/
-│   ├── php/Dockerfile           # multi-stage
+│   ├── php/Dockerfile           # multi-stage: dev y prod (app, worker, scheduler)
+│   ├── node/Dockerfile          # imagen de producción del front
 │   ├── nginx/default.conf
-│   └── postgres/init/01-users.sql
+│   └── postgres/init/01-users.sh
 ├── docs/
 │   └── clientes/
 │       └── holanda-pets.md
@@ -142,14 +143,16 @@ crm/
 
 | Servicio | Imagen | Comando | Solo en desarrollo |
 |---|---|---|---|
-| `app` | imagen propia de Laravel (PHP-FPM) | servidor web | |
+| `app` | imagen propia de Laravel (`php:8.4.28-fpm-alpine`) | `php-fpm` | |
 | `worker` | **misma imagen** | `php artisan horizon` | |
 | `scheduler` | **misma imagen** | `php artisan schedule:work` | |
-| `nginx` | `nginx:1.27` | proxy | |
-| `frontend` | `node:22` | `next dev` | |
-| `postgres` | `postgres:17` | | ✅ |
-| `redis` | `redis:7` | | ✅ (prod: administrado si es posible) |
-| `mailpit` | `axllent/mailpit` | | ✅ |
+| `nginx` | `nginx:1.30.8-alpine` | proxy | |
+| `frontend` | `node:22.23.5-alpine` | `next dev` | |
+| `postgres` | `postgres:17.12-alpine` | | ✅ |
+| `redis` | `redis:7.4.12-alpine` | | ✅ (prod: administrado si es posible) |
+| `mailpit` | `axllent/mailpit:v1.34.1` | | ✅ |
+
+Versiones de las librerías al arrancar (diciembre de 2026): Laravel 13, Horizon 5, Pest 4, Larastan 3 (PHPStan nivel 8), Next.js 16, React 19, ESLint 10 y Vitest 5.
 
 ### Reglas
 
@@ -161,35 +164,53 @@ crm/
 
 ### Dos usuarios de base de datos
 
-`docker/postgres/init/01-users.sql`:
+`docker/postgres/init/01-users.sh` corre una sola vez, con el volumen vacío, y crea:
 
-```sql
--- Dueño del esquema: solo para migraciones
-CREATE ROLE crm_owner LOGIN PASSWORD 'change-me';
--- Usuario de la aplicación: sin privilegios elevados, sujeto a RLS
-CREATE ROLE crm_app LOGIN PASSWORD 'change-me' NOSUPERUSER NOBYPASSRLS;
+- `crm_owner`: dueño del esquema, solo para migraciones.
+- `crm_app`: usuario de la aplicación, `NOSUPERUSER NOBYPASSRLS`, sujeto a RLS. No puede crear tablas.
+- Las bases `crm` (desarrollo) y `crm_test` (pruebas), con `crm_owner` como dueño y privilegios por defecto para que `crm_app` lea y escriba lo que cree `crm_owner`.
 
-CREATE DATABASE crm OWNER crm_owner;
-\c crm
-GRANT USAGE ON SCHEMA public TO crm_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE crm_owner IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO crm_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE crm_owner IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO crm_app;
-```
+Las contraseñas llegan por variables de entorno (`CRM_OWNER_PASSWORD`, `CRM_APP_PASSWORD`, ver `docker-compose.yml`) y deben coincidir con `backend/.env`.
 
-Laravel usa dos conexiones: `pgsql` (usuario `crm_app`) para la app y `pgsql_migrations` (usuario `crm_owner`) para `php artisan migrate --database=pgsql_migrations`.
+Laravel usa dos conexiones: `pgsql` (usuario `crm_app`) para la app y `pgsql_migrations` (usuario `crm_owner`) para `php artisan migrate --database=pgsql_migrations`. Las pruebas hacen lo mismo: migran como `crm_owner` y corren como `crm_app`.
 
 ### Arranque
 
+Requisitos: Docker y Docker Compose. Nada más.
+
 ```bash
-cp backend/.env.example backend/.env
-docker compose up -d
-docker compose exec app composer install
-docker compose exec app php artisan key:generate
+git clone https://github.com/luisc-avantudev/crm-avantu.git && cd crm-avantu
+docker compose up -d --wait
 docker compose exec app php artisan migrate --database=pgsql_migrations --seed
 # Front: http://demo.localhost:3000   API: http://api.localhost   Mailpit: http://localhost:8025
 ```
+
+El seeder crea datos de desarrollo: el superadmin `admin@crm.local` (panel en `http://admin.localhost:3000`) y el tenant `demo` con su propietario `owner@demo.local`, ambos con la contraseña `password`.
+
+Al primer arranque, el contenedor `app` crea `backend/.env` desde `.env.example`, instala las dependencias de Composer y genera `APP_KEY`. El front instala sus dependencias con `npm ci`.
+
+En Linux/WSL, si tu usuario no tiene UID 1000, exporta `HOST_UID=$(id -u)` y `HOST_GID=$(id -g)` antes del primer `docker compose build`.
+
+### Pruebas y calidad
+
+```bash
+# Backend: un clon nuevo corre esto en verde sin pasos manuales
+docker compose run --rm app php artisan test
+docker compose run --rm app composer lint      # Pint
+docker compose run --rm app composer analyse   # PHPStan
+
+# Frontend
+docker compose run --rm frontend sh -c "npm ci && npm run lint && npm run typecheck && npm test"
+```
+
+La CI (`.github/workflows/ci.yml`) corre en cada push a `main` y `develop` y en cada pull request:
+
+| Job | Qué hace |
+|---|---|
+| Backend · Pint + PHPStan | Estilo y análisis estático |
+| Backend · Pest | `docker compose run --rm app php artisan test` sobre un clon limpio: valida el criterio de salida de la fase 0 |
+| Frontend | ESLint, typecheck, Vitest y `next build` |
+| Images | Construye las imágenes de producción del API (app/worker/scheduler) y del front |
 
 ---
 
@@ -247,21 +268,36 @@ CREATE POLICY tenant_isolation ON accounts
   WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::bigint);
 ```
 
-Crear un helper de migración (`$this->enableTenantRls('accounts')`) para no repetir el SQL.
+El helper de migración evita repetir el SQL: `TenantRls::enable('accounts')` (`app/Domain/Tenancy/Database/TenantRls.php`). Las políticas usan `NULLIF(current_setting('app.tenant_id', true), '')::bigint`, así que sin contexto no se ve ninguna fila.
+
+### Cómo se usa (implementado en la fase 1)
+
+| Necesidad | Cómo |
+|---|---|
+| Tabla de negocio nueva | `foreignId('tenant_id')->constrained()->cascadeOnDelete()`, índices compuestos, `TenantRls::enable('tabla')` y el trait `BelongsToTenant` en el modelo. Una prueba revisa que **toda** tabla con `tenant_id` tenga RLS forzado. |
+| Código fuera de una petición | `app(TenantContext::class)->run($tenant, fn () => ...)` |
+| Jobs, listeners, correos en cola | Automático: el `tenant_id` viaja en el payload y el worker restaura el contexto (`RestoreTenantForJobs`). |
+| Comandos y scheduler | `php artisan tenants:run comando [--tenant=slug]` recorre los tenants activos fijando el contexto (ver `routes/console.php`). |
+| Caché | `Cache::store('tenant')`: prefijo `t:{tenant_id}:`; sin contexto lanza excepción. |
+| Archivos | `Storage::disk('tenant')`: guarda en `/{tenant_id}/...` del disco configurado (`TENANT_FILESYSTEM_DISK`). |
+| Módulos | `Feature::active('b2c')` (Pennant, alcance = tenant). Valor del plan (`config/plans.php`) salvo override en `tenants.features`. |
+| Permisos | spatie/laravel-permission con `teams` = tenant actual (`TenantTeamResolver`). Roles por tenant: `owner`, `admin`, `member`. |
+| Límites | `$tenant->limit('users')`, `throttle:tenant` (peticiones por minuto del plan) y cuota de usuarios. |
+| Superadmin | Puede entrar a cualquier tenant para soporte; queda registrado en la auditoría de ese tenant. |
 
 ### Reglas obligatorias
 
-- [ ] Toda tabla de negocio tiene `tenant_id`, el trait `BelongsToTenant` y su política RLS.
+- [x] Toda tabla de negocio tiene `tenant_id`, el trait `BelongsToTenant` y su política RLS.
 - [ ] Índices únicos **compuestos**: `UNIQUE (tenant_id, email)`, nunca `UNIQUE (email)`.
-- [ ] Los **jobs** guardan el `tenant_id` y restauran el contexto con un job middleware.
-- [ ] Los **comandos y tareas programadas** recorren los tenants y fijan el contexto en cada iteración.
-- [ ] La **caché** usa claves con prefijo `t:{tenant_id}:`.
-- [ ] Los **archivos** se guardan en `/{tenant_id}/...`.
+- [x] Los **jobs** guardan el `tenant_id` en el payload y el worker restaura el contexto (sin código en cada job).
+- [x] Los **comandos y tareas programadas** recorren los tenants y fijan el contexto en cada iteración.
+- [x] La **caché** usa claves con prefijo `t:{tenant_id}:`.
+- [x] Los **archivos** se guardan en `/{tenant_id}/...`.
 - [ ] Con **PgBouncer** en modo transacción, `set_config` local a la transacción (`true`), o modo sesión.
-- [ ] El usuario de base de datos de la app **no** es superusuario ni dueño de las tablas.
-- [ ] **Límites de uso por tenant** (rate limiting en el API y cuotas de plan).
+- [x] El usuario de base de datos de la app **no** es superusuario ni dueño de las tablas.
+- [x] **Límites de uso por tenant** (rate limiting en el API y cuotas de plan).
 - [ ] **Exportación y borrado completo de un tenant** (protección de datos).
-- [ ] En CI hay una prueba que intenta leer y escribir datos de otro tenant, con y sin global scope, y debe fallar.
+- [x] En CI hay una prueba que intenta leer y escribir datos de otro tenant, con y sin global scope, y debe fallar.
 
 ---
 
@@ -516,12 +552,12 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 
 ### Fase 0: Entorno, Docker y CI
 
-- [ ] Repositorio con `backend/` (Laravel), `frontend/` (Next.js) y `docs/`
-- [ ] Dockerfile multi-stage: una imagen para `app`, `worker` y `scheduler`
-- [ ] Compose de desarrollo con PostgreSQL, Redis y Mailpit; versiones fijas y healthchecks
-- [ ] Script de inicio de PostgreSQL con los dos usuarios
+- [x] Repositorio con `backend/` (Laravel), `frontend/` (Next.js) y `docs/`
+- [x] Dockerfile multi-stage: una imagen para `app`, `worker` y `scheduler`
+- [x] Compose de desarrollo con PostgreSQL, Redis y Mailpit; versiones fijas y healthchecks
+- [x] Script de inicio de PostgreSQL con los dos usuarios
 - [ ] Proyecto dentro de WSL2
-- [ ] CI: Pest, Pint, PHPStan, ESLint y construcción de imágenes
+- [x] CI: Pest, Pint, PHPStan, ESLint y construcción de imágenes
 - [ ] Staging con PostgreSQL administrado
 
 **Criterio de salida:** un clon nuevo del repositorio corre los tests en verde sin pasos manuales.
@@ -529,22 +565,23 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 ### Fase 1: Núcleo multi-tenant
 
 **Backend**
-- [ ] Tabla `tenants` (con moneda, zona horaria e idioma) y relación `tenant_user`
-- [ ] Middleware `ResolveTenant` con `set_config('app.tenant_id', …)`
-- [ ] Trait `BelongsToTenant` y helper de migración para RLS
-- [ ] Políticas RLS con `FORCE ROW LEVEL SECURITY`
-- [ ] Contexto de tenant en jobs, comandos y scheduler; caché y archivos con prefijo
-- [ ] Sanctum y 2FA
-- [ ] spatie/laravel-permission con `teams`
-- [ ] Auditoría con laravel-activitylog
-- [ ] Pennant por plan y por tenant
-- [ ] Panel de superadmin
-- [ ] Rate limiting por tenant, monitoreo de errores y backups
+- [x] Tabla `tenants` (con moneda, zona horaria e idioma) y relación `tenant_user`
+- [x] Middleware `ResolveTenant` con `set_config('app.tenant_id', …)`
+- [x] Trait `BelongsToTenant` y helper de migración para RLS
+- [x] Políticas RLS con `FORCE ROW LEVEL SECURITY`
+- [x] Contexto de tenant en jobs, comandos y scheduler; caché y archivos con prefijo
+- [x] Sanctum y 2FA
+- [x] spatie/laravel-permission con `teams`
+- [x] Auditoría con laravel-activitylog
+- [x] Pennant por plan y por tenant
+- [x] Panel de superadmin
+- [x] Rate limiting por tenant y monitoreo de errores (Sentry, se activa con `SENTRY_LARAVEL_DSN`)
+- [ ] Backups: snapshots del PostgreSQL administrado (se define con el staging de la fase 0)
 
 **Front**
-- [ ] Detección del subdominio, login, layout y menú según permisos y flags
-- [ ] Tipos generados desde OpenAPI
-- [ ] Formato de moneda, fecha y hora según el tenant
+- [x] Detección del subdominio, login (con 2FA), layout y menú según permisos y flags; panel de superadmin en `admin.{dominio}`
+- [x] Tipos generados desde OpenAPI (`php artisan scramble:export` y luego `npm run api:types`; `npm run api:check` verifica que estén al día)
+- [x] Formato de moneda, fecha y hora según el tenant (`src/lib/format.ts`)
 
 **Criterio de salida:** la prueba de aislamiento entre tenants falla en todos los intentos de acceso cruzado.
 
@@ -704,4 +741,4 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 - [ ] Revisar la API de eSuite (ver [docs/clientes/holanda-pets.md](docs/clientes/holanda-pets.md))
 - [ ] Acordar con Holanda Pets que la primera entrega llega al cierre de la fase 4
 - [ ] Definir la pasarela para la facturación de suscripciones
-- [ ] Arrancar la fase 0: repositorio, Docker y CI
+- [x] Arrancar la fase 0: repositorio, Docker y CI

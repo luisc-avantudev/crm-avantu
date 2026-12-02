@@ -1,0 +1,111 @@
+import createClient, { type Middleware } from "openapi-fetch";
+
+import { rootDomain, tenantSlugFromHost } from "@/lib/tenant";
+
+import type { components, paths } from "./schema";
+
+export type Schemas = components["schemas"];
+
+const TOKEN_KEY = "crm.token";
+
+/**
+ * Sanctum token. Each subdomain is its own origin, so a session belongs to
+ * one tenant's front (or to the admin panel).
+ */
+export const tokenStore = {
+  get(): string | null {
+    try {
+      return window.localStorage.getItem(TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set(token: string): void {
+    try {
+      window.localStorage.setItem(TOKEN_KEY, token);
+    } catch {
+      // Private mode: the session lasts until the tab is closed.
+    }
+  },
+  clear(): void {
+    try {
+      window.localStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // Nothing to clear.
+    }
+  },
+};
+
+export function apiBaseUrl(): string {
+  return `${process.env.NEXT_PUBLIC_API_URL ?? "http://api.localhost"}/api`;
+}
+
+/**
+ * The tenant of the subdomain the front is open on (null in the browser
+ * only when the page is not on a tenant subdomain).
+ */
+export function currentTenantSlug(): string | null {
+  return typeof window === "undefined" ? null : tenantSlugFromHost(window.location.host, rootDomain());
+}
+
+/**
+ * Header parameters for the tenant API routes (X-Tenant is required in the OpenAPI document).
+ */
+export function tenantParams(): { header: { "X-Tenant": string } } {
+  return { header: { "X-Tenant": currentTenantSlug() ?? "" } };
+}
+
+const auth: Middleware = {
+  onRequest({ request }) {
+    request.headers.set("Accept", "application/json");
+
+    const token = tokenStore.get();
+    if (token) {
+      request.headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    return request;
+  },
+  onResponse({ response }) {
+    if (response.status === 401) {
+      tokenStore.clear();
+    }
+
+    return response;
+  },
+};
+
+export const api = createClient<paths>({ baseUrl: apiBaseUrl() });
+api.use(auth);
+
+/**
+ * Error with the API message and, for 422, the field errors.
+ */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly errors: Record<string, string[]> = {},
+  ) {
+    super(message);
+  }
+
+  field(name: string): string | undefined {
+    return this.errors[name]?.[0];
+  }
+}
+
+type Result<T> = { data?: T; error?: unknown; response: Response };
+
+/**
+ * Returns the data of an openapi-fetch result, or throws ApiError.
+ */
+export function unwrap<T>(result: Result<T>): T {
+  if (result.error !== undefined || result.data === undefined) {
+    const body = (result.error ?? {}) as { message?: string; errors?: Record<string, string[]> };
+
+    throw new ApiError(body.message ?? `Error ${result.response.status}`, result.response.status, body.errors ?? {});
+  }
+
+  return result.data;
+}
