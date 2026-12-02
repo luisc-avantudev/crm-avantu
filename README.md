@@ -123,9 +123,10 @@ crm/
 │   └── tests/
 ├── frontend/                    # Next.js (App Router, TypeScript)
 ├── docker/
-│   ├── php/Dockerfile           # multi-stage
+│   ├── php/Dockerfile           # multi-stage: dev y prod (app, worker, scheduler)
+│   ├── node/Dockerfile          # imagen de producción del front
 │   ├── nginx/default.conf
-│   └── postgres/init/01-users.sql
+│   └── postgres/init/01-users.sh
 ├── docs/
 │   └── clientes/
 │       └── holanda-pets.md
@@ -142,14 +143,16 @@ crm/
 
 | Servicio | Imagen | Comando | Solo en desarrollo |
 |---|---|---|---|
-| `app` | imagen propia de Laravel (PHP-FPM) | servidor web | |
+| `app` | imagen propia de Laravel (`php:8.4.28-fpm-alpine`) | `php-fpm` | |
 | `worker` | **misma imagen** | `php artisan horizon` | |
 | `scheduler` | **misma imagen** | `php artisan schedule:work` | |
-| `nginx` | `nginx:1.27` | proxy | |
-| `frontend` | `node:22` | `next dev` | |
-| `postgres` | `postgres:17` | | ✅ |
-| `redis` | `redis:7` | | ✅ (prod: administrado si es posible) |
-| `mailpit` | `axllent/mailpit` | | ✅ |
+| `nginx` | `nginx:1.30.8-alpine` | proxy | |
+| `frontend` | `node:22.23.5-alpine` | `next dev` | |
+| `postgres` | `postgres:17.12-alpine` | | ✅ |
+| `redis` | `redis:7.4.12-alpine` | | ✅ (prod: administrado si es posible) |
+| `mailpit` | `axllent/mailpit:v1.34.1` | | ✅ |
+
+Versiones de las librerías al arrancar (diciembre de 2026): Laravel 13, Horizon 5, Pest 4, Larastan 3 (PHPStan nivel 8), Next.js 16, React 19, ESLint 10 y Vitest 5.
 
 ### Reglas
 
@@ -161,35 +164,51 @@ crm/
 
 ### Dos usuarios de base de datos
 
-`docker/postgres/init/01-users.sql`:
+`docker/postgres/init/01-users.sh` corre una sola vez, con el volumen vacío, y crea:
 
-```sql
--- Dueño del esquema: solo para migraciones
-CREATE ROLE crm_owner LOGIN PASSWORD 'change-me';
--- Usuario de la aplicación: sin privilegios elevados, sujeto a RLS
-CREATE ROLE crm_app LOGIN PASSWORD 'change-me' NOSUPERUSER NOBYPASSRLS;
+- `crm_owner`: dueño del esquema, solo para migraciones.
+- `crm_app`: usuario de la aplicación, `NOSUPERUSER NOBYPASSRLS`, sujeto a RLS. No puede crear tablas.
+- Las bases `crm` (desarrollo) y `crm_test` (pruebas), con `crm_owner` como dueño y privilegios por defecto para que `crm_app` lea y escriba lo que cree `crm_owner`.
 
-CREATE DATABASE crm OWNER crm_owner;
-\c crm
-GRANT USAGE ON SCHEMA public TO crm_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE crm_owner IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO crm_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE crm_owner IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO crm_app;
-```
+Las contraseñas llegan por variables de entorno (`CRM_OWNER_PASSWORD`, `CRM_APP_PASSWORD`, ver `docker-compose.yml`) y deben coincidir con `backend/.env`.
 
-Laravel usa dos conexiones: `pgsql` (usuario `crm_app`) para la app y `pgsql_migrations` (usuario `crm_owner`) para `php artisan migrate --database=pgsql_migrations`.
+Laravel usa dos conexiones: `pgsql` (usuario `crm_app`) para la app y `pgsql_migrations` (usuario `crm_owner`) para `php artisan migrate --database=pgsql_migrations`. Las pruebas hacen lo mismo: migran como `crm_owner` y corren como `crm_app`.
 
 ### Arranque
 
+Requisitos: Docker y Docker Compose. Nada más.
+
 ```bash
-cp backend/.env.example backend/.env
-docker compose up -d
-docker compose exec app composer install
-docker compose exec app php artisan key:generate
+git clone https://github.com/luisc-avantudev/crm-avantu.git && cd crm-avantu
+docker compose up -d --wait
 docker compose exec app php artisan migrate --database=pgsql_migrations --seed
 # Front: http://demo.localhost:3000   API: http://api.localhost   Mailpit: http://localhost:8025
 ```
+
+Al primer arranque, el contenedor `app` crea `backend/.env` desde `.env.example`, instala las dependencias de Composer y genera `APP_KEY`. El front instala sus dependencias con `npm ci`.
+
+En Linux/WSL, si tu usuario no tiene UID 1000, exporta `HOST_UID=$(id -u)` y `HOST_GID=$(id -g)` antes del primer `docker compose build`.
+
+### Pruebas y calidad
+
+```bash
+# Backend: un clon nuevo corre esto en verde sin pasos manuales
+docker compose run --rm app php artisan test
+docker compose run --rm app composer lint      # Pint
+docker compose run --rm app composer analyse   # PHPStan
+
+# Frontend
+docker compose run --rm frontend sh -c "npm ci && npm run lint && npm run typecheck && npm test"
+```
+
+La CI (`.github/workflows/ci.yml`) corre en cada push a `main` y `develop` y en cada pull request:
+
+| Job | Qué hace |
+|---|---|
+| Backend · Pint + PHPStan | Estilo y análisis estático |
+| Backend · Pest | `docker compose run --rm app php artisan test` sobre un clon limpio: valida el criterio de salida de la fase 0 |
+| Frontend | ESLint, typecheck, Vitest y `next build` |
+| Images | Construye las imágenes de producción del API (app/worker/scheduler) y del front |
 
 ---
 
@@ -516,12 +535,12 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 
 ### Fase 0: Entorno, Docker y CI
 
-- [ ] Repositorio con `backend/` (Laravel), `frontend/` (Next.js) y `docs/`
-- [ ] Dockerfile multi-stage: una imagen para `app`, `worker` y `scheduler`
-- [ ] Compose de desarrollo con PostgreSQL, Redis y Mailpit; versiones fijas y healthchecks
-- [ ] Script de inicio de PostgreSQL con los dos usuarios
+- [x] Repositorio con `backend/` (Laravel), `frontend/` (Next.js) y `docs/`
+- [x] Dockerfile multi-stage: una imagen para `app`, `worker` y `scheduler`
+- [x] Compose de desarrollo con PostgreSQL, Redis y Mailpit; versiones fijas y healthchecks
+- [x] Script de inicio de PostgreSQL con los dos usuarios
 - [ ] Proyecto dentro de WSL2
-- [ ] CI: Pest, Pint, PHPStan, ESLint y construcción de imágenes
+- [x] CI: Pest, Pint, PHPStan, ESLint y construcción de imágenes
 - [ ] Staging con PostgreSQL administrado
 
 **Criterio de salida:** un clon nuevo del repositorio corre los tests en verde sin pasos manuales.
@@ -704,4 +723,4 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 - [ ] Revisar la API de eSuite (ver [docs/clientes/holanda-pets.md](docs/clientes/holanda-pets.md))
 - [ ] Acordar con Holanda Pets que la primera entrega llega al cierre de la fase 4
 - [ ] Definir la pasarela para la facturación de suscripciones
-- [ ] Arrancar la fase 0: repositorio, Docker y CI
+- [x] Arrancar la fase 0: repositorio, Docker y CI
