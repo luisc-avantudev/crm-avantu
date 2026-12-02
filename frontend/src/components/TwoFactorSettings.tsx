@@ -1,8 +1,11 @@
 "use client";
 
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { api, ApiError, unwrap } from "@/lib/api/client";
+
+import { Notice, Panel } from "./ui/PageHeader";
 
 type Setup = { secret: string; qr: string };
 
@@ -57,59 +60,84 @@ export function TwoFactorSettings({ enabled, onChange }: { enabled: boolean; onC
   };
 
   return (
-    <section>
-      <h2>Verificación en dos pasos</h2>
+    <Panel
+      title="Verificación en dos pasos"
+      description="Un código de tu aplicación de autenticación, además de tu contraseña."
+      actions={
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+            enabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
+          }`}
+        >
+          {enabled ? <ShieldCheck className="size-3.5" aria-hidden="true" /> : <ShieldAlert className="size-3.5" aria-hidden="true" />}
+          {enabled ? "Activa" : "Inactiva"}
+        </span>
+      }
+    >
+      <div className="max-w-md space-y-5">
+        {recoveryCodes && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p>Guarda estos códigos de recuperación en un lugar seguro. Cada uno sirve una sola vez y no se volverán a mostrar.</p>
+            <ul className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg bg-white p-3 font-mono text-sm text-ink">
+              {recoveryCodes.map((code) => (
+                <li key={code}>{code}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
-      {recoveryCodes && (
-        <div className="card">
-          <p>Guarda estos códigos de recuperación en un lugar seguro. Cada uno sirve una sola vez y no se volverán a mostrar.</p>
-          <pre>{recoveryCodes.join("\n")}</pre>
-        </div>
-      )}
+        {enabled && !setup && (
+          <form className="space-y-4" onSubmit={disable}>
+            <p className="text-sm text-muted">Está activa. Para desactivarla, confirma tu contraseña.</p>
+            <label className="field">
+              Contraseña
+              <input className="input" name="password" type="password" autoComplete="current-password" required />
+            </label>
+            <button className="btn-danger" type="submit">
+              Desactivar
+            </button>
+          </form>
+        )}
 
-      {enabled && !setup && (
-        <form className="stack" onSubmit={disable}>
-          <p className="muted">Está activa. Para desactivarla, confirma tu contraseña.</p>
-          <label>
-            Contraseña
-            <input name="password" type="password" autoComplete="current-password" required />
-          </label>
-          <button type="submit">Desactivar</button>
-        </form>
-      )}
+        {!enabled && !setup && (
+          <form className="space-y-4" onSubmit={start}>
+            <p className="text-sm text-muted">Protege tu cuenta con un código de una aplicación de autenticación.</p>
+            <label className="field">
+              Contraseña
+              <input className="input" name="password" type="password" autoComplete="current-password" required />
+            </label>
+            <button className="btn-primary" type="submit">
+              Activar
+            </button>
+          </form>
+        )}
 
-      {!enabled && !setup && (
-        <form className="stack" onSubmit={start}>
-          <p className="muted">Protege tu cuenta con un código de una aplicación de autenticación.</p>
-          <label>
-            Contraseña
-            <input name="password" type="password" autoComplete="current-password" required />
-          </label>
-          <button className="primary" type="submit">
-            Activar
-          </button>
-        </form>
-      )}
+        {setup && (
+          <form className="space-y-4" onSubmit={confirm}>
+            <p className="text-sm">Escanea el código con tu aplicación de autenticación y escribe el código que muestra.</p>
+            {/* eslint-disable-next-line @next/next/no-img-element -- inline SVG data URL from the API */}
+            <img
+              src={setup.qr}
+              alt="Código QR para la aplicación de autenticación"
+              width={192}
+              height={192}
+              className="rounded-xl border border-line bg-white p-2"
+            />
+            <p className="text-sm text-muted">
+              Clave manual: <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-ink">{setup.secret}</code>
+            </p>
+            <label className="field">
+              Código
+              <input className="input font-mono tracking-[0.3em]" name="code" inputMode="numeric" autoComplete="one-time-code" required />
+            </label>
+            <button className="btn-primary" type="submit">
+              Confirmar
+            </button>
+          </form>
+        )}
 
-      {setup && (
-        <form className="stack" onSubmit={confirm}>
-          <p>Escanea el código con tu aplicación de autenticación y escribe el código que muestra.</p>
-          {/* eslint-disable-next-line @next/next/no-img-element -- inline SVG data URL from the API */}
-          <img src={setup.qr} alt="Código QR para la aplicación de autenticación" width={192} height={192} />
-          <p className="muted">
-            Clave manual: <code>{setup.secret}</code>
-          </p>
-          <label>
-            Código
-            <input name="code" inputMode="numeric" autoComplete="one-time-code" required />
-          </label>
-          <button className="primary" type="submit">
-            Confirmar
-          </button>
-        </form>
-      )}
-
-      {error && <p className="error">{error}</p>}
-    </section>
+        {error && <Notice tone="error">{error}</Notice>}
+      </div>
+    </Panel>
   );
 }

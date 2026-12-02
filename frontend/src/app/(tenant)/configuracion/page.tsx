@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 
 import { RequirePermission } from "@/components/RequirePermission";
 import { useTenantSession } from "@/components/session";
+import { Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { api, ApiError, tenantParams, unwrap } from "@/lib/api/client";
 
 function SettingsScreen() {
@@ -36,42 +37,56 @@ function SettingsScreen() {
     }
   }
 
+  const fieldError = (name: string) => error?.field(name) && <span className="error-text font-normal">{error.field(name)}</span>;
+
   return (
     <>
-      <h1>Configuración de la empresa</h1>
-      <form className="stack" onSubmit={save}>
-        <label>
-          Nombre
-          <input name="name" defaultValue={tenant.name} required />
-        </label>
-        <label>
-          Moneda (ISO 4217)
-          <input name="currency" defaultValue={tenant.currency} maxLength={3} required />
-          {error?.field("currency") && <span className="error">{error.field("currency")}</span>}
-        </label>
-        <label>
-          Zona horaria
-          <input name="timezone" defaultValue={tenant.timezone} list="timezones" required />
-          <datalist id="timezones">
-            {["America/Bogota", "America/Lima", "America/Mexico_City", "America/Santiago", "America/New_York", "Europe/Madrid"].map(
-              (zone) => (
-                <option key={zone} value={zone} />
-              ),
-            )}
-          </datalist>
-          {error?.field("timezone") && <span className="error">{error.field("timezone")}</span>}
-        </label>
-        <label>
-          Idioma y región
-          <input name="locale" defaultValue={tenant.locale} placeholder="es-CO" required />
-          {error?.field("locale") && <span className="error">{error.field("locale")}</span>}
-        </label>
-        {error && Object.keys(error.errors).length === 0 && <p className="error">{error.message}</p>}
-        {saved && <p className="muted">Guardado.</p>}
-        <button className="primary" type="submit">
-          Guardar
-        </button>
-      </form>
+      <PageHeader title="Configuración de la empresa" description="Nombre y formato regional con que se muestran fechas y montos." />
+      <Panel>
+        <form className="grid max-w-2xl gap-5 sm:grid-cols-2" onSubmit={save}>
+          <label className="field sm:col-span-2">
+            Nombre
+            <input className="input" name="name" defaultValue={tenant.name} required />
+          </label>
+          <label className="field">
+            Moneda (ISO 4217)
+            <input className="input uppercase" name="currency" defaultValue={tenant.currency} maxLength={3} required />
+            {fieldError("currency")}
+          </label>
+          <label className="field">
+            Idioma y región
+            <input className="input" name="locale" defaultValue={tenant.locale} placeholder="es-CO" required />
+            {fieldError("locale")}
+          </label>
+          <label className="field sm:col-span-2">
+            Zona horaria
+            <input className="input" name="timezone" defaultValue={tenant.timezone} list="timezones" required />
+            <datalist id="timezones">
+              {["America/Bogota", "America/Lima", "America/Mexico_City", "America/Santiago", "America/New_York", "Europe/Madrid"].map(
+                (zone) => (
+                  <option key={zone} value={zone} />
+                ),
+              )}
+            </datalist>
+            {fieldError("timezone")}
+          </label>
+          {error && Object.keys(error.errors).length === 0 && (
+            <div className="sm:col-span-2">
+              <Notice tone="error">{error.message}</Notice>
+            </div>
+          )}
+          {saved && (
+            <div className="sm:col-span-2">
+              <Notice tone="success">Guardado.</Notice>
+            </div>
+          )}
+          <div className="sm:col-span-2">
+            <button className="btn-primary" type="submit">
+              Guardar cambios
+            </button>
+          </div>
+        </form>
+      </Panel>
     </>
   );
 }
