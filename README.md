@@ -579,9 +579,9 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 - [ ] Backups: snapshots del PostgreSQL administrado (se define con el staging de la fase 0)
 
 **Front**
-- [ ] Detección del subdominio, login, layout y menú según permisos y flags
-- [ ] Tipos generados desde OpenAPI
-- [ ] Formato de moneda, fecha y hora según el tenant
+- [x] Detección del subdominio, login (con 2FA), layout y menú según permisos y flags; panel de superadmin en `admin.{dominio}`
+- [x] Tipos generados desde OpenAPI (`php artisan scramble:export` y luego `npm run api:types`; `npm run api:check` verifica que estén al día)
+- [x] Formato de moneda, fecha y hora según el tenant (`src/lib/format.ts`)
 
 **Criterio de salida:** la prueba de aislamiento entre tenants falla en todos los intentos de acceso cruzado.
 

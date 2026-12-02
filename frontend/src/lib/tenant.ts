@@ -31,3 +31,21 @@ export function tenantSlugFromHost(host: string | null | undefined, rootDomain: 
 
   return subdomain;
 }
+
+/**
+ * Whether the host is the superadmin panel (admin.{root}).
+ */
+export function isAdminHost(host: string | null | undefined, rootDomain: string): boolean {
+  if (!host) {
+    return false;
+  }
+
+  const hostname = host.trim().toLowerCase().replace(/:\d+$/, "");
+  const root = rootDomain.trim().toLowerCase().replace(/:\d+$/, "");
+
+  return hostname === `admin.${root}`;
+}
+
+export function rootDomain(): string {
+  return process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost";
+}
