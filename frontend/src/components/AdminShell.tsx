@@ -69,7 +69,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
 
   if (me === null) {
-    return <ScreenMessage>Cargando…</ScreenMessage>;
+    return <ScreenMessage loading>Cargando…</ScreenMessage>;
   }
 
   return (
@@ -78,7 +78,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       sections={groupNavItems(ADMIN_NAV)}
       user={{ name: me.name, detail: "Superadministrador" }}
       createActions={[{ label: "Nueva empresa", href: "/admin#nueva-empresa" }]}
-      onLogout={() => void logout()}
+      onLogout={logout}
     >
       <div className="space-y-8">
         {children}

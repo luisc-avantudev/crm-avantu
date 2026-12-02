@@ -109,3 +109,20 @@ export function unwrap<T>(result: Result<T>): T {
 
   return result.data;
 }
+
+/**
+ * Message to show the user for any failure: the first field error of a 422,
+ * the API message, or a plain sentence when the server could not be reached.
+ */
+export function errorMessage(error: unknown, fallback = "Algo falló. Intenta de nuevo."): string {
+  if (error instanceof ApiError) {
+    return Object.values(error.errors)[0]?.[0] ?? error.message;
+  }
+
+  if (error instanceof TypeError) {
+    // fetch() rejects with a TypeError when the network or CORS fails.
+    return "No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.";
+  }
+
+  return fallback;
+}

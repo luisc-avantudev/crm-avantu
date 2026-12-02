@@ -3,9 +3,12 @@
 import { Building2 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
+import { toast } from "sonner";
 
-import { api, ApiError, type Schemas, unwrap } from "@/lib/api/client";
+import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
+import { PageHeader, Panel } from "@/components/ui/PageHeader";
+import { api, errorMessage, type Schemas, unwrap } from "@/lib/api/client";
+import { useAction } from "@/lib/useAction";
 
 type Tenant = Schemas["AdminTenantResource"];
 type Plan = Schemas["StoreTenantRequest"]["plan"];
@@ -18,33 +21,48 @@ const STATUS_TONES: Record<string, string> = {
   suspended: "bg-red-50 text-red-700",
 };
 
-function errorText(error: unknown): string {
-  return error instanceof ApiError ? (Object.values(error.errors)[0]?.[0] ?? error.message) : "Algo falló.";
-}
-
 export default function TenantsAdminPage() {
-  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [tenants, setTenants] = useState<Tenant[] | null>(null);
   const [plans, setPlans] = useState<Plans | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [updating, setUpdating] = useState<number | null>(null);
+  const creating = useAction();
 
   const load = useCallback(async () => {
-    const result = unwrap(await api.GET("/admin/tenants", { params: { query: { per_page: 100 } } }));
-    setTenants(result.data);
+    try {
+      const result = unwrap(await api.GET("/admin/tenants", { params: { query: { per_page: 100 } } }));
+      setTenants(result.data);
+      setLoadFailed(false);
+    } catch (caught) {
+      setLoadFailed(true);
+      toast.error(errorMessage(caught, "No se pudieron cargar las empresas."));
+    }
+  }, []);
+
+  const loadPlans = useCallback(async () => {
+    try {
+      setPlans(unwrap(await api.GET("/admin/plans")));
+    } catch (caught) {
+      toast.error(errorMessage(caught, "No se pudieron cargar los planes."));
+    }
   }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-    void api.GET("/admin/plans").then(unwrap).then(setPlans);
-  }, [load]);
+    void loadPlans();
+  }, [load, loadPlans]);
 
   async function update(tenant: Tenant, body: Schemas["UpdateTenantRequest"]) {
-    setError(null);
+    setUpdating(tenant.id);
     try {
       unwrap(await api.PATCH("/admin/tenants/{tenant}", { params: { path: { tenant: tenant.id } }, body }));
       await load();
+      toast.success(`${tenant.name} actualizada.`);
     } catch (caught) {
-      setError(errorText(caught));
+      toast.error(errorMessage(caught, "No se pudo actualizar la empresa."));
+    } finally {
+      setUpdating(null);
     }
   }
 
@@ -53,33 +71,38 @@ export default function TenantsAdminPage() {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const text = (name: string) => String(form.get(name) ?? "");
-    setError(null);
 
-    try {
-      unwrap(
-        await api.POST("/admin/tenants", {
-          body: {
-            slug: text("slug"),
-            name: text("name"),
-            plan: text("plan") as Plan,
-            currency: text("currency").toUpperCase(),
-            timezone: text("timezone"),
-            locale: text("locale"),
-            owner_email: text("owner_email"),
-            owner_name: text("owner_name") || null,
-            owner_password: text("owner_password") || null,
-          },
-        }),
-      );
+    const created = await creating.run(
+      async () => {
+        unwrap(
+          await api.POST("/admin/tenants", {
+            body: {
+              slug: text("slug"),
+              name: text("name"),
+              plan: text("plan") as Plan,
+              currency: text("currency").toUpperCase(),
+              timezone: text("timezone"),
+              locale: text("locale"),
+              owner_email: text("owner_email"),
+              owner_name: text("owner_name") || null,
+              owner_password: text("owner_password") || null,
+            },
+          }),
+        );
+      },
+      { success: `Empresa “${text("name")}” creada.`, fallback: "No se pudo crear la empresa." },
+    );
+
+    if (created) {
       formElement.reset();
       await load();
-    } catch (caught) {
-      setError(errorText(caught));
     }
   }
 
-  const active = tenants.filter((tenant) => tenant.status === "active").length;
-  const users = tenants.reduce((total, tenant) => total + (tenant.users_count ?? 0), 0);
+  const fieldError = (name: string) => <FieldError message={creating.error?.field(name)} />;
+  const list = tenants ?? [];
+  const active = list.filter((tenant) => tenant.status === "active").length;
+  const users = list.reduce((total, tenant) => total + (tenant.users_count ?? 0), 0);
 
   return (
     <div className="space-y-6">
@@ -87,21 +110,33 @@ export default function TenantsAdminPage() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          ["Empresas", tenants.length, "registradas"],
-          ["Activas", active, `${tenants.length - active} en prueba o suspendidas`],
+          ["Empresas", list.length, "registradas"],
+          ["Activas", active, `${list.length - active} en prueba o suspendidas`],
           ["Usuarios", users, "en todas las empresas"],
         ].map(([label, value, caption]) => (
           <div key={label} className="card p-5">
             <p className="text-xs font-medium text-muted">{label}</p>
-            <p className="mt-2 font-display text-[1.75rem] leading-tight font-semibold">{value}</p>
-            <p className="mt-1.5 text-xs text-muted">{caption}</p>
+            {tenants === null ? (
+              <div className="mt-3 mb-1 h-7 w-12 animate-pulse rounded bg-brand-100/70" />
+            ) : (
+              <p className="mt-2 font-display text-[1.75rem] leading-tight font-semibold">{value}</p>
+            )}
+            <p className="mt-1.5 text-xs text-muted">{tenants === null ? "\u00a0" : caption}</p>
           </div>
         ))}
       </div>
 
-      {error && <Notice tone="error">{error}</Notice>}
-
-      <Panel title="Todas las empresas" bodyClassName="overflow-x-auto">
+      <Panel
+        title="Todas las empresas"
+        bodyClassName="overflow-x-auto"
+        actions={
+          loadFailed && (
+            <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>
+              Reintentar
+            </button>
+          )
+        }
+      >
         <table className="table">
           <thead>
             <tr>
@@ -113,15 +148,26 @@ export default function TenantsAdminPage() {
             </tr>
           </thead>
           <tbody>
-            {tenants.map((tenant) => (
-              <tr key={tenant.id}>
+            {tenants === null && !loadFailed && <SkeletonRows columns={5} />}
+            {tenants?.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-10 text-center text-muted">
+                  Aún no hay empresas. Crea la primera abajo.
+                </td>
+              </tr>
+            )}
+            {list.map((tenant) => (
+              <tr key={tenant.id} className={updating === tenant.id ? "opacity-60" : undefined}>
                 <td>
                   <div className="flex items-center gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
                       <Building2 className="size-4" aria-hidden="true" />
                     </span>
                     <div>
-                      <p className="font-medium">{tenant.name}</p>
+                      <p className="flex items-center gap-2 font-medium">
+                        {tenant.name}
+                        {updating === tenant.id && <Spinner className="size-3.5 text-brand-600" />}
+                      </p>
                       <p className="text-xs text-muted">{tenant.slug}</p>
                     </div>
                   </div>
@@ -131,6 +177,7 @@ export default function TenantsAdminPage() {
                     className="input w-auto py-1.5"
                     aria-label={`Plan de ${tenant.name}`}
                     value={tenant.plan}
+                    disabled={updating === tenant.id}
                     onChange={(event) => void update(tenant, { plan: event.target.value as Plan })}
                   >
                     {(plans?.plans ?? [tenant.plan]).map((plan) => (
@@ -143,6 +190,7 @@ export default function TenantsAdminPage() {
                     aria-label={`Estado de ${tenant.name}`}
                     className={`rounded-full border-0 py-1 pr-7 pl-3 text-xs font-semibold ${STATUS_TONES[tenant.status] ?? ""}`}
                     value={tenant.status}
+                    disabled={updating === tenant.id}
                     onChange={(event) => void update(tenant, { status: event.target.value as Tenant["status"] })}
                   >
                     {Object.entries(STATUS_LABELS).map(([value, label]) => (
@@ -168,10 +216,12 @@ export default function TenantsAdminPage() {
             <label className="field">
               Nombre
               <input className="input" name="name" required />
+              {fieldError("name")}
             </label>
             <label className="field">
               Subdominio
               <input className="input" name="slug" pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?" required />
+              {fieldError("slug")}
             </label>
             <label className="field">
               Plan
@@ -180,35 +230,45 @@ export default function TenantsAdminPage() {
                   <option key={plan}>{plan}</option>
                 ))}
               </select>
+              {fieldError("plan")}
             </label>
             <label className="field">
               Moneda
               <input className="input uppercase" name="currency" defaultValue="COP" maxLength={3} required />
+              {fieldError("currency")}
             </label>
             <label className="field">
               Zona horaria
               <input className="input" name="timezone" defaultValue="America/Bogota" required />
+              {fieldError("timezone")}
             </label>
             <label className="field">
               Idioma
               <input className="input" name="locale" defaultValue="es-CO" required />
+              {fieldError("locale")}
             </label>
             <label className="field">
               Correo del propietario
               <input className="input" name="owner_email" type="email" required />
+              {fieldError("owner_email")}
             </label>
             <label className="field">
               Nombre (si es nuevo)
               <input className="input" name="owner_name" />
+              {fieldError("owner_name")}
             </label>
             <label className="field">
               Contraseña (si es nuevo)
               <input className="input" name="owner_password" type="password" autoComplete="new-password" />
+              {fieldError("owner_password")}
             </label>
-            <div className="sm:col-span-2 lg:col-span-3">
-              <button className="btn-primary" type="submit">
+            <div className="flex flex-wrap items-center gap-4 sm:col-span-2 lg:col-span-3">
+              <ActionButton type="submit" pending={creating.pending} pendingLabel="Creando empresa…">
                 Crear empresa
-              </button>
+              </ActionButton>
+              {creating.error && Object.keys(creating.error.errors).length === 0 && (
+                <span className="error-text">{creating.error.message}</span>
+              )}
             </div>
           </form>
         </Panel>

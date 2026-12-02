@@ -3,8 +3,10 @@
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
-import { api, ApiError, unwrap } from "@/lib/api/client";
+import { api, errorMessage, unwrap } from "@/lib/api/client";
+import { useAction } from "@/lib/useAction";
 
+import { ActionButton } from "./ui/feedback";
 import { Notice, Panel } from "./ui/PageHeader";
 
 type Setup = { secret: string; qr: string };
@@ -15,16 +17,8 @@ type Setup = { secret: string; qr: string };
 export function TwoFactorSettings({ enabled, onChange }: { enabled: boolean; onChange: () => Promise<void> }) {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function attempt(action: () => Promise<void>) {
-    setError(null);
-    try {
-      await action();
-    } catch (caught) {
-      setError(caught instanceof ApiError ? (Object.values(caught.errors)[0]?.[0] ?? caught.message) : "Algo falló.");
-    }
-  }
+  const { pending, error, run } = useAction();
+  const attempt = (action: () => Promise<void>, success?: string) => run(action, { success });
 
   const start = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -43,7 +37,7 @@ export function TwoFactorSettings({ enabled, onChange }: { enabled: boolean; onC
       setRecoveryCodes(result.recovery_codes);
       setSetup(null);
       await onChange();
-    });
+    }, "Verificación en dos pasos activada.");
   };
 
   const disable = (event: FormEvent<HTMLFormElement>) => {
@@ -56,7 +50,7 @@ export function TwoFactorSettings({ enabled, onChange }: { enabled: boolean; onC
       }
       setRecoveryCodes(null);
       await onChange();
-    });
+    }, "Verificación en dos pasos desactivada.");
   };
 
   return (
@@ -93,9 +87,9 @@ export function TwoFactorSettings({ enabled, onChange }: { enabled: boolean; onC
               Contraseña
               <input className="input" name="password" type="password" autoComplete="current-password" required />
             </label>
-            <button className="btn-danger" type="submit">
+            <ActionButton className="btn-danger" type="submit" pending={pending} pendingLabel="Desactivando…">
               Desactivar
-            </button>
+            </ActionButton>
           </form>
         )}
 
@@ -106,9 +100,9 @@ export function TwoFactorSettings({ enabled, onChange }: { enabled: boolean; onC
               Contraseña
               <input className="input" name="password" type="password" autoComplete="current-password" required />
             </label>
-            <button className="btn-primary" type="submit">
+            <ActionButton type="submit" pending={pending} pendingLabel="Preparando…">
               Activar
-            </button>
+            </ActionButton>
           </form>
         )}
 
@@ -130,13 +124,13 @@ export function TwoFactorSettings({ enabled, onChange }: { enabled: boolean; onC
               Código
               <input className="input font-mono tracking-[0.3em]" name="code" inputMode="numeric" autoComplete="one-time-code" required />
             </label>
-            <button className="btn-primary" type="submit">
+            <ActionButton type="submit" pending={pending} pendingLabel="Confirmando…">
               Confirmar
-            </button>
+            </ActionButton>
           </form>
         )}
 
-        {error && <Notice tone="error">{error}</Notice>}
+        {error && <Notice tone="error">{errorMessage(error)}</Notice>}
       </div>
     </Panel>
   );

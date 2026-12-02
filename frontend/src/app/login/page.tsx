@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
 import { BrandMark } from "@/components/ui/Brand";
-import { api, ApiError, tokenStore, unwrap } from "@/lib/api/client";
+import { ActionButton } from "@/components/ui/feedback";
+import { api, ApiError, errorMessage, tokenStore, unwrap } from "@/lib/api/client";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
 
 type Step = { kind: "password" } | { kind: "two-factor"; challenge: string; useRecovery: boolean };
@@ -37,8 +38,11 @@ export default function LoginPage() {
 
         if (result.two_factor && result.challenge) {
           setStep({ kind: "two-factor", challenge: result.challenge, useRecovery: false });
+          setBusy(false);
         } else if (result.token) {
           enter(result.token);
+        } else {
+          setBusy(false);
         }
       } else {
         const value = String(form.get("code"));
@@ -55,8 +59,7 @@ export default function LoginPage() {
       if (caught instanceof ApiError && caught.field("challenge")) {
         setStep({ kind: "password" });
       }
-      setError(caught instanceof ApiError ? (Object.values(caught.errors)[0]?.[0] ?? caught.message) : "No se pudo ingresar.");
-    } finally {
+      setError(errorMessage(caught, "No se pudo ingresar."));
       setBusy(false);
     }
   }
@@ -156,9 +159,9 @@ export default function LoginPage() {
               </p>
             )}
 
-            <button className="btn-primary h-11 w-full" type="submit" disabled={busy}>
-              {busy ? "Ingresando…" : "Ingresar"}
-            </button>
+            <ActionButton className="btn-primary h-11 w-full" type="submit" pending={busy} pendingLabel={step.kind === "password" ? "Ingresando…" : "Verificando…"}>
+              {step.kind === "password" ? "Ingresar" : "Verificar"}
+            </ActionButton>
           </form>
         </div>
       </section>
