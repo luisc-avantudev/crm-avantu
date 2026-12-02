@@ -30,7 +30,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('me/two-factor', [TwoFactorController::class, 'store']);
     Route::post('me/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:two-factor');
     Route::post('me/two-factor/recovery-codes', [TwoFactorController::class, 'recoveryCodes']);
-    Route::delete('me/two-factor', [TwoFactorController::class, 'destroy']);
+    // POST, not DELETE: the password goes in the body, never in the URL.
+    Route::post('me/two-factor/disable', [TwoFactorController::class, 'destroy']);
 
     /*
     | Tenant API: the X-Tenant header selects the tenant (README section 6).

@@ -134,8 +134,8 @@ describe('two-factor authentication', function () {
         enableTwoFactor($this->user, $this->engine);
         Sanctum::actingAs($this->user->fresh());
 
-        $this->deleteJson('/api/me/two-factor', ['password' => 'wrong'])->assertUnprocessable();
-        $this->deleteJson('/api/me/two-factor', ['password' => 'password'])->assertNoContent();
+        $this->postJson('/api/me/two-factor/disable', ['password' => 'wrong'])->assertUnprocessable();
+        $this->postJson('/api/me/two-factor/disable', ['password' => 'password'])->assertNoContent();
 
         expect($this->user->fresh()?->hasTwoFactorEnabled())->toBeFalse();
     });
