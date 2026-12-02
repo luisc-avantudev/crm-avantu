@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+
+import { tenantSlugFromHost } from "./tenant";
+
+describe("tenantSlugFromHost", () => {
+  it("reads the slug from a production subdomain", () => {
+    expect(tenantSlugFromHost("holanda-pets.crm.com", "crm.com")).toBe("holanda-pets");
+  });
+
+  it("ignores the port in local development", () => {
+    expect(tenantSlugFromHost("demo.localhost:3000", "localhost")).toBe("demo");
+  });
+
+  it("is case insensitive", () => {
+    expect(tenantSlugFromHost("Demo.Localhost:3000", "localhost")).toBe("demo");
+  });
+
+  it.each([
+    ["crm.com", "crm.com"],
+    ["localhost:3000", "localhost"],
+    ["www.crm.com", "crm.com"],
+    ["api.crm.com", "crm.com"],
+    ["a.b.crm.com", "crm.com"],
+    ["evil.com", "crm.com"],
+    ["notcrm.com", "crm.com"],
+    ["-bad.crm.com", "crm.com"],
+  ])("returns null for %s", (host, root) => {
+    expect(tenantSlugFromHost(host, root)).toBeNull();
+  });
+
+  it("returns null without a host", () => {
+    expect(tenantSlugFromHost(null, "crm.com")).toBeNull();
+    expect(tenantSlugFromHost(undefined, "crm.com")).toBeNull();
+  });
+});

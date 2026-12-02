@@ -1,0 +1,9 @@
+# Local overrides for docker compose
+.env
+docker-compose.override.yml
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
