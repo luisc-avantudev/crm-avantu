@@ -13,12 +13,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isActive, type NavSection } from "@/lib/navigation";
 
 import { Brand } from "./Brand";
 import { type Command, CommandPalette } from "./CommandPalette";
+import { Spinner } from "./feedback";
 import { NAV_ICONS } from "./icons";
 
 export type CreateAction = { label: string; href: string };
@@ -30,7 +31,7 @@ type Props = {
   notice?: ReactNode;
   createActions?: CreateAction[];
   securityHref?: string;
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
   children: ReactNode;
 };
 
@@ -64,6 +65,13 @@ export function AppShell({ caption, sections, user, notice, createActions = [], 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [menu, setMenu] = useState<"create" | "user" | null>(null);
   const menuArea = useRef<HTMLDivElement>(null);
+  const [leaving, setLeaving] = useState(false);
+
+  // Navigation away unmounts the shell, so the flag never needs resetting on success.
+  const logout = useCallback(() => {
+    setLeaving(true);
+    void onLogout().catch(() => setLeaving(false));
+  }, [onLogout]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -122,9 +130,9 @@ export function AppShell({ caption, sections, user, notice, createActions = [], 
         icon: Plus,
         run: () => router.push(action.href),
       })),
-      { id: "logout", label: "Cerrar sesión", group: "Cuenta", icon: LogOut, run: onLogout },
+      { id: "logout", label: "Cerrar sesión", group: "Cuenta", icon: LogOut, run: logout },
     ],
-    [sections, createActions, router, onLogout],
+    [sections, createActions, router, logout],
   );
 
   const sidebar = (compact: boolean) => (
@@ -307,11 +315,12 @@ export function AppShell({ caption, sections, user, notice, createActions = [], 
                   )}
                   <button
                     type="button"
-                    onClick={onLogout}
+                    onClick={logout}
+                    disabled={leaving}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
                   >
-                    <LogOut className="size-4" aria-hidden="true" />
-                    Cerrar sesión
+                    {leaving ? <Spinner /> : <LogOut className="size-4" aria-hidden="true" />}
+                    {leaving ? "Cerrando sesión…" : "Cerrar sesión"}
                   </button>
                 </div>
               )}

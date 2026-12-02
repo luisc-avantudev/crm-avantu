@@ -1,43 +1,43 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
 
 import { RequirePermission } from "@/components/RequirePermission";
 import { useTenantSession } from "@/components/session";
+import { ActionButton, FieldError } from "@/components/ui/feedback";
 import { Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
-import { api, ApiError, tenantParams, unwrap } from "@/lib/api/client";
+import { api, tenantParams, unwrap } from "@/lib/api/client";
+import { useAction } from "@/lib/useAction";
 
 function SettingsScreen() {
   const { tenant, reload } = useTenantSession();
-  const [error, setError] = useState<ApiError | null>(null);
-  const [saved, setSaved] = useState(false);
+  const saving = useAction();
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setError(null);
-    setSaved(false);
 
-    try {
-      unwrap(
-        await api.PATCH("/tenant", {
-          params: tenantParams(),
-          body: {
-            name: String(form.get("name")),
-            currency: String(form.get("currency")).toUpperCase(),
-            timezone: String(form.get("timezone")),
-            locale: String(form.get("locale")),
-          },
-        }),
-      );
-      setSaved(true);
-      await reload();
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught : new ApiError("No se pudo guardar.", 0));
-    }
+    await saving.run(
+      async () => {
+        unwrap(
+          await api.PATCH("/tenant", {
+            params: tenantParams(),
+            body: {
+              name: String(form.get("name")),
+              currency: String(form.get("currency")).toUpperCase(),
+              timezone: String(form.get("timezone")),
+              locale: String(form.get("locale")),
+            },
+          }),
+        );
+        await reload();
+      },
+      { success: "Configuración guardada.", fallback: "No se pudo guardar." },
+    );
   }
 
-  const fieldError = (name: string) => error?.field(name) && <span className="error-text font-normal">{error.field(name)}</span>;
+  const error = saving.error;
+  const fieldError = (name: string) => <FieldError message={error?.field(name)} />;
 
   return (
     <>
@@ -75,15 +75,10 @@ function SettingsScreen() {
               <Notice tone="error">{error.message}</Notice>
             </div>
           )}
-          {saved && (
-            <div className="sm:col-span-2">
-              <Notice tone="success">Guardado.</Notice>
-            </div>
-          )}
           <div className="sm:col-span-2">
-            <button className="btn-primary" type="submit">
+            <ActionButton type="submit" pending={saving.pending} pendingLabel="Guardando…">
               Guardar cambios
-            </button>
+            </ActionButton>
           </div>
         </form>
       </Panel>

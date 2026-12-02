@@ -75,7 +75,7 @@ export function TenantShell({ children }: { children: ReactNode }) {
   );
 
   if (state.status === "loading") {
-    return <ScreenMessage>Cargando…</ScreenMessage>;
+    return <ScreenMessage loading>Cargando…</ScreenMessage>;
   }
 
   if (state.status === "no-tenant") {
@@ -107,7 +107,7 @@ export function TenantShell({ children }: { children: ReactNode }) {
         user={{ name: session.me.name, detail: role }}
         createActions={session.tenant.permissions.includes("users.manage") ? [{ label: "Nuevo usuario", href: "/usuarios#nuevo" }] : []}
         securityHref="/seguridad"
-        onLogout={() => void logout()}
+        onLogout={logout}
         notice={
           session.tenant.support_access && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
