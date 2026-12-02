@@ -34,6 +34,13 @@ return [
 
     'stores' => [
 
+        // Keys prefixed with t:{tenant_id}: on top of the default store.
+        // Cache::store('tenant')->remember(...). Throws without a tenant context.
+        'tenant' => [
+            'driver' => 'tenant',
+            'wraps' => env('TENANT_CACHE_STORE'), // null = the default store
+        ],
+
         'array' => [
             'driver' => 'array',
             'serialize' => false,
