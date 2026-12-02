@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatDateTime, formatMoney, formatNumber } from "./format";
+import { formatDate, formatDateTime, formatLongDate, formatMoney, formatNumber, greeting } from "./format";
 
 // Exact Spanish output varies a little between ICU versions (browsers, Node),
 // so those cases check the parts that matter; en-US output is stable.
@@ -40,5 +40,28 @@ describe("dates", () => {
     expect(formatDateTime(instant, colombia)).toContain("10:30");
     expect(formatDateTime(instant, { ...colombia, timezone: "Europe/Madrid" })).toContain("4:30");
     expect(formatDateTime(instant, usa).replace(/\s/g, " ")).toBe("Jan 14, 2026, 10:30 PM");
+  });
+});
+
+describe("greeting", () => {
+  // 2026-12-02 13:30 UTC is 08:30 in Bogotá and 14:30 in Madrid.
+  const instant = new Date("2026-12-02T13:30:00Z");
+
+  it("follows the hour in the tenant's time zone", () => {
+    expect(greeting(instant, { timezone: "America/Bogota" })).toBe("Buenos días");
+    expect(greeting(instant, { timezone: "Europe/Madrid" })).toBe("Buenas tardes");
+    expect(greeting(new Date("2026-12-03T03:00:00Z"), { timezone: "America/Bogota" })).toBe("Buenas noches");
+  });
+});
+
+describe("formatLongDate", () => {
+  it("writes weekday, day and month in the tenant's language and time zone", () => {
+    // 03:00 UTC on the 3rd is still the 2nd in Bogotá.
+    const text = formatLongDate("2026-12-03T03:00:00Z", colombia);
+
+    expect(text).toContain("miércoles");
+    expect(text).toContain("2");
+    expect(text).toContain("diciembre");
+    expect(formatLongDate("2026-12-03T03:00:00Z", usa)).toBe("Wednesday, December 2");
   });
 });

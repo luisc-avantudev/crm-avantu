@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TENANT_NAV, visibleNavItems } from "./navigation";
+import { groupNavItems, isActive, TENANT_NAV, visibleNavItems } from "./navigation";
 
 const labels = (permissions: string[], features: Record<string, boolean>) =>
   visibleNavItems(TENANT_NAV, { permissions, features }).map((item) => item.label);
@@ -16,5 +16,37 @@ describe("visibleNavItems", () => {
 
   it("adds module entries only when the flag is on", () => {
     expect(labels([], { b2c: true, b2b: false })).toEqual(["Inicio", "Retail y recurrencia", "Mi seguridad"]);
+  });
+});
+
+describe("groupNavItems", () => {
+  it("groups visible entries by section in menu order", () => {
+    const sections = groupNavItems(visibleNavItems(TENANT_NAV, { permissions: ["users.view"], features: { b2b: true } }));
+
+    expect(sections.map((section) => [section.title, section.items.map((item) => item.label)])).toEqual([
+      ["Trabajo", ["Inicio"]],
+      ["Módulos", ["Ventas B2B"]],
+      ["Administración", ["Usuarios"]],
+      ["Mi cuenta", ["Mi seguridad"]],
+    ]);
+  });
+
+  it("drops sections with no visible entries", () => {
+    expect(groupNavItems(visibleNavItems(TENANT_NAV, { permissions: [], features: {} })).map((section) => section.title)).toEqual([
+      "Trabajo",
+      "Mi cuenta",
+    ]);
+  });
+});
+
+describe("isActive", () => {
+  it("matches the home entry only on the home page", () => {
+    expect(isActive("/", "/")).toBe(true);
+    expect(isActive("/", "/usuarios")).toBe(false);
+  });
+
+  it("matches nested routes of a section", () => {
+    expect(isActive("/usuarios", "/usuarios/42")).toBe(true);
+    expect(isActive("/usuarios", "/usuarios-otros")).toBe(false);
   });
 });

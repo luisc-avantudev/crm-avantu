@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { api, tokenStore, unwrap } from "@/lib/api/client";
+import { ADMIN_NAV, groupNavItems } from "@/lib/navigation";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
 
 import type { Me } from "./session";
-import styles from "./shell.module.css";
 import { TwoFactorSettings } from "./TwoFactorSettings";
+import { AppShell } from "./ui/AppShell";
+import { ScreenMessage } from "./ui/ScreenMessage";
 
 /**
  * Superadmin panel, served on admin.{root domain}.
@@ -46,49 +48,42 @@ export function AdminShell({ children }: { children: ReactNode }) {
     void load();
   }, [load]);
 
-  async function logout() {
+  const logout = useCallback(async () => {
     await api.POST("/auth/logout").catch(() => undefined);
     tokenStore.clear();
     router.replace("/login");
-  }
+  }, [router]);
 
   if (message) {
     return (
-      <div className={styles.center}>
-        <p>{message}</p>
-        <button type="button" onClick={() => void logout()}>
-          Salir
-        </button>
-      </div>
+      <ScreenMessage
+        action={
+          <button type="button" className="btn-secondary" onClick={() => void logout()}>
+            Salir
+          </button>
+        }
+      >
+        {message}
+      </ScreenMessage>
     );
   }
 
   if (me === null) {
-    return <p className={styles.center}>Cargando…</p>;
+    return <ScreenMessage>Cargando…</ScreenMessage>;
   }
 
   return (
-    <div className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <div className={styles.brand}>Superadmin</div>
-        <ul className={styles.nav}>
-          <li>
-            <span className={styles.active}>Empresas</span>
-          </li>
-        </ul>
-      </aside>
-      <div className={styles.main}>
-        <header className={styles.header}>
-          <span className={styles.user}>{me.name}</span>
-          <button type="button" onClick={() => void logout()}>
-            Salir
-          </button>
-        </header>
-        <main className={styles.content}>
-          {children}
-          <TwoFactorSettings enabled={me.two_factor_enabled} onChange={load} />
-        </main>
+    <AppShell
+      caption="Superadmin"
+      sections={groupNavItems(ADMIN_NAV)}
+      user={{ name: me.name, detail: "Superadministrador" }}
+      createActions={[{ label: "Nueva empresa", href: "/admin#nueva-empresa" }]}
+      onLogout={() => void logout()}
+    >
+      <div className="space-y-8">
+        {children}
+        <TwoFactorSettings enabled={me.two_factor_enabled} onChange={load} />
       </div>
-    </div>
+    </AppShell>
   );
 }

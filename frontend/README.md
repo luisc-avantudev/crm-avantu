@@ -10,4 +10,6 @@ npm test                          # Vitest
 npm run build                     # production build (standalone)
 ```
 
+Styles use Tailwind CSS v4 (`src/app/globals.css` holds the color, font and component tokens). Fonts (Plus Jakarta Sans, Fraunces) and icons (lucide-react) come from npm, so the build needs no external network.
+
 See the main [README](../README.md).

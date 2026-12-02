@@ -1,15 +1,16 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, ApiError, currentTenantSlug, tenantParams, tokenStore, unwrap } from "@/lib/api/client";
-import { TENANT_NAV, visibleNavItems } from "@/lib/navigation";
+import { roleLabel } from "@/lib/labels";
+import { groupNavItems, TENANT_NAV, visibleNavItems } from "@/lib/navigation";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
 
 import { type CurrentTenant, type Me, TenantSessionContext } from "./session";
-import styles from "./shell.module.css";
+import { AppShell } from "./ui/AppShell";
+import { ScreenMessage } from "./ui/ScreenMessage";
 
 type State =
   | { status: "loading" }
@@ -23,7 +24,6 @@ type State =
  */
 export function TenantShell({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [state, setState] = useState<State>({ status: "loading" });
 
   const load = useCallback(async () => {
@@ -75,54 +75,49 @@ export function TenantShell({ children }: { children: ReactNode }) {
   );
 
   if (state.status === "loading") {
-    return <p className={styles.center}>Cargando…</p>;
+    return <ScreenMessage>Cargando…</ScreenMessage>;
   }
 
   if (state.status === "no-tenant") {
-    return <p className={styles.center}>Abre el CRM desde el subdominio de tu empresa.</p>;
+    return <ScreenMessage>Abre el CRM desde el subdominio de tu empresa.</ScreenMessage>;
   }
 
   if (state.status === "error" || session === null) {
     return (
-      <div className={styles.center}>
-        <p>{state.status === "error" ? state.message : ""}</p>
-        <button type="button" onClick={() => void logout()}>
-          Salir
-        </button>
-      </div>
+      <ScreenMessage
+        action={
+          <button type="button" className="btn-secondary" onClick={() => void logout()}>
+            Salir
+          </button>
+        }
+      >
+        {state.status === "error" ? state.message : ""}
+      </ScreenMessage>
     );
   }
 
-  const nav = visibleNavItems(TENANT_NAV, session.tenant);
+  const sections = groupNavItems(visibleNavItems(TENANT_NAV, session.tenant));
+  const role = session.tenant.roles.map(roleLabel).join(", ") || "Soporte";
 
   return (
     <TenantSessionContext.Provider value={session}>
-      <div className={styles.shell}>
-        <aside className={styles.sidebar}>
-          <div className={styles.brand}>{session.tenant.name}</div>
-          <nav>
-            <ul className={styles.nav}>
-              {nav.map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} className={pathname === item.href ? styles.active : undefined}>
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </aside>
-        <div className={styles.main}>
-          <header className={styles.header}>
-            {session.tenant.support_access && <span className={styles.badge}>Acceso de soporte (auditado)</span>}
-            <span className={styles.user}>{session.me.name}</span>
-            <button type="button" onClick={() => void logout()}>
-              Salir
-            </button>
-          </header>
-          <main className={styles.content}>{children}</main>
-        </div>
-      </div>
+      <AppShell
+        caption={session.tenant.name}
+        sections={sections}
+        user={{ name: session.me.name, detail: role }}
+        createActions={session.tenant.permissions.includes("users.manage") ? [{ label: "Nuevo usuario", href: "/usuarios#nuevo" }] : []}
+        securityHref="/seguridad"
+        onLogout={() => void logout()}
+        notice={
+          session.tenant.support_access && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+              Acceso de soporte (auditado)
+            </span>
+          )
+        }
+      >
+        {children}
+      </AppShell>
     </TenantSessionContext.Provider>
   );
 }
