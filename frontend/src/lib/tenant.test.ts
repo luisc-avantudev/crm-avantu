@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { tenantSlugFromHost } from "./tenant";
+import { isAdminHost, tenantSlugFromHost } from "./tenant";
 
 describe("tenantSlugFromHost", () => {
   it("reads the slug from a production subdomain", () => {
@@ -31,5 +31,18 @@ describe("tenantSlugFromHost", () => {
   it("returns null without a host", () => {
     expect(tenantSlugFromHost(null, "crm.com")).toBeNull();
     expect(tenantSlugFromHost(undefined, "crm.com")).toBeNull();
+  });
+});
+
+describe("isAdminHost", () => {
+  it("recognizes the superadmin subdomain", () => {
+    expect(isAdminHost("admin.localhost:3000", "localhost")).toBe(true);
+    expect(isAdminHost("admin.crm.com", "crm.com")).toBe(true);
+  });
+
+  it("rejects other hosts", () => {
+    expect(isAdminHost("demo.crm.com", "crm.com")).toBe(false);
+    expect(isAdminHost("admin.evil.com", "crm.com")).toBe(false);
+    expect(isAdminHost(null, "crm.com")).toBe(false);
   });
 });
