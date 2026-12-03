@@ -19,6 +19,15 @@ Every create or edit form opens in a modal over the screen it belongs to, never 
 - Use `Modal` and `ModalActions` from `src/components/ui/Modal.tsx`. The screen shows a primary button in its `PageHeader` ("Nueva empresa", "Agregar persona") that opens it.
 - Run the request with `useAction` (`src/lib/useAction.ts`): pass `busy={action.pending}` to the modal so it can't be closed mid-request, show field errors with `FieldError` next to each input, a general error in `ModalActions`, and a success toast. Close the modal and reload the list only when the action succeeds; clear the error (`clearError`) when it is cancelled.
 - To open a screen's create modal from a link (the "Crear" menu, Ctrl K), use `createHref("/ruta")` from `src/lib/useModalParam.ts`, which adds `?nuevo=1`; the screen reads it with `useModalParam()` and must render inside `<Suspense>`.
-- Exceptions: the login screen, and settings screens whose only content is one form (`/configuracion`, two-step verification in `/seguridad`). Quick inline changes in a table row (a role or status `<select>`) stay inline.
+- Exceptions: the login screen, and settings screens whose only content is one form (`/configuracion`, two-step verification in `/seguridad`). Quick inline changes in a table row (a role or status selector) stay inline.
+
+## Selectors
+
+Every dropdown uses `Select` from `src/components/ui/Select.tsx`, never a native `<select>`:
+
+- It is searchable: typing filters by label, value and hint (accents and case ignored); ↑ ↓ and Enter pick, Esc closes the list without closing the modal around it.
+- Pass `options` as `{ value, label, hint? }` (`Option` in `src/lib/options.ts`); `hint` shows on the right, like a time zone's offset. Use `name` + `defaultValue` inside a form (submitted through a hidden input), or `value` + `onChange` for a controlled field such as a role in a table row. `className` replaces the default `input` look (e.g. a status pill).
+- The list is drawn in a floating layer over the page, so a modal's scroll area or a table never cuts it; it opens upwards when there is no room below.
+- When a saved value might be missing from the list, wrap the options with `withCurrent(options, value)` so it still shows. Regional fields (currency, time zone, language) are ready-made in `src/components/ui/RegionalFields.tsx`.
 
 See the main [README](../README.md).

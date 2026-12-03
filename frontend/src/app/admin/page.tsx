@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { PageHeader, Panel } from "@/components/ui/PageHeader";
+import { Select } from "@/components/ui/Select";
 import { CurrencySelect, LocaleSelect, TimezoneSelect } from "@/components/ui/RegionalFields";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api/client";
 import { useAction } from "@/lib/useAction";
@@ -192,32 +193,24 @@ function TenantsAdmin() {
                   </div>
                 </td>
                 <td>
-                  <select
-                    className="input w-auto py-1.5"
+                  <Select
+                    className="input w-36 py-1.5"
                     aria-label={`Plan de ${tenant.name}`}
                     value={tenant.plan}
                     disabled={updating === tenant.id}
-                    onChange={(event) => void update(tenant, { plan: event.target.value as Plan })}
-                  >
-                    {(plans?.plans ?? [tenant.plan]).map((plan) => (
-                      <option key={plan}>{plan}</option>
-                    ))}
-                  </select>
+                    options={(plans?.plans ?? [tenant.plan]).map((plan) => ({ value: plan, label: plan }))}
+                    onChange={(plan) => void update(tenant, { plan: plan as Plan })}
+                  />
                 </td>
                 <td>
-                  <select
+                  <Select
                     aria-label={`Estado de ${tenant.name}`}
-                    className={`rounded-full border-0 py-1 pr-7 pl-3 text-xs font-semibold ${STATUS_TONES[tenant.status] ?? ""}`}
+                    className={`w-32 rounded-full border-0 py-1 pl-3 text-xs font-semibold ${STATUS_TONES[tenant.status] ?? ""}`}
                     value={tenant.status}
                     disabled={updating === tenant.id}
-                    onChange={(event) => void update(tenant, { status: event.target.value as Tenant["status"] })}
-                  >
-                    {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                    options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+                    onChange={(status) => void update(tenant, { status: status as Tenant["status"] })}
+                  />
                 </td>
                 <td>{tenant.users_count}</td>
                 <td className="whitespace-nowrap text-muted">
@@ -250,11 +243,12 @@ function TenantsAdmin() {
           </label>
           <label className="field">
             Plan
-            <select className="input" name="plan" defaultValue={plans?.default} key={plans?.default}>
-              {(plans?.plans ?? []).map((plan) => (
-                <option key={plan}>{plan}</option>
-              ))}
-            </select>
+            <Select
+              name="plan"
+              defaultValue={plans?.default}
+              key={plans?.default}
+              options={(plans?.plans ?? []).map((plan) => ({ value: plan, label: plan }))}
+            />
             {fieldError("plan")}
           </label>
           <label className="field">
