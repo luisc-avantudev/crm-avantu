@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { PageHeader, Panel } from "@/components/ui/PageHeader";
+import { CurrencySelect, LocaleSelect, TimezoneSelect } from "@/components/ui/RegionalFields";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api/client";
 import { useAction } from "@/lib/useAction";
 import { useModalParam } from "@/lib/useModalParam";
@@ -83,7 +84,7 @@ function TenantsAdmin() {
               slug: text("slug"),
               name: text("name"),
               plan: text("plan") as Plan,
-              currency: text("currency").toUpperCase(),
+              currency: text("currency"),
               timezone: text("timezone"),
               locale: text("locale"),
               owner_email: text("owner_email"),
@@ -258,17 +259,17 @@ function TenantsAdmin() {
           </label>
           <label className="field">
             Moneda
-            <input className="input uppercase" name="currency" defaultValue="COP" maxLength={3} required />
+            <CurrencySelect />
             {fieldError("currency")}
           </label>
           <label className="field">
             Zona horaria
-            <input className="input" name="timezone" defaultValue="America/Bogota" required />
+            <TimezoneSelect />
             {fieldError("timezone")}
           </label>
           <label className="field">
             Idioma
-            <input className="input" name="locale" defaultValue="es-CO" required />
+            <LocaleSelect />
             {fieldError("locale")}
           </label>
           <label className="field">
