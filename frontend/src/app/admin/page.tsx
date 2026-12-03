@@ -1,14 +1,16 @@
 "use client";
 
-import { Building2 } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { Building2, Plus } from "lucide-react";
+import { type FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 
 import { toast } from "sonner";
 
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
+import { Modal, ModalActions } from "@/components/ui/Modal";
 import { PageHeader, Panel } from "@/components/ui/PageHeader";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api/client";
 import { useAction } from "@/lib/useAction";
+import { useModalParam } from "@/lib/useModalParam";
 
 type Tenant = Schemas["AdminTenantResource"];
 type Plan = Schemas["StoreTenantRequest"]["plan"];
@@ -21,12 +23,13 @@ const STATUS_TONES: Record<string, string> = {
   suspended: "bg-red-50 text-red-700",
 };
 
-export default function TenantsAdminPage() {
+function TenantsAdmin() {
   const [tenants, setTenants] = useState<Tenant[] | null>(null);
   const [plans, setPlans] = useState<Plans | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [updating, setUpdating] = useState<number | null>(null);
   const creating = useAction();
+  const createModal = useModalParam();
 
   const load = useCallback(async () => {
     try {
@@ -95,8 +98,14 @@ export default function TenantsAdminPage() {
 
     if (created) {
       formElement.reset();
+      createModal.hide();
       await load();
     }
+  }
+
+  function closeCreate() {
+    createModal.hide();
+    creating.clearError();
   }
 
   const fieldError = (name: string) => <FieldError message={creating.error?.field(name)} />;
@@ -106,7 +115,16 @@ export default function TenantsAdminPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Empresas" description="Empresas cliente de la plataforma, su plan y su estado." />
+      <PageHeader
+        title="Empresas"
+        description="Empresas cliente de la plataforma, su plan y su estado."
+        actions={
+          <button type="button" className="btn-primary" onClick={createModal.show}>
+            <Plus className="size-4" aria-hidden="true" />
+            Nueva empresa
+          </button>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
@@ -152,7 +170,7 @@ export default function TenantsAdminPage() {
             {tenants?.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-10 text-center text-muted">
-                  Aún no hay empresas. Crea la primera abajo.
+                  Aún no hay empresas. Crea la primera con “Nueva empresa”.
                 </td>
               </tr>
             )}
@@ -210,69 +228,86 @@ export default function TenantsAdminPage() {
         </table>
       </Panel>
 
-      <div id="nueva-empresa" className="scroll-mt-24">
-        <Panel title="Nueva empresa" description="Crea la empresa y su propietario. Si el correo ya tiene cuenta, se reutiliza.">
-          <form className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" onSubmit={create}>
-            <label className="field">
-              Nombre
-              <input className="input" name="name" required />
-              {fieldError("name")}
-            </label>
-            <label className="field">
-              Subdominio
-              <input className="input" name="slug" pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?" required />
-              {fieldError("slug")}
-            </label>
-            <label className="field">
-              Plan
-              <select className="input" name="plan" defaultValue={plans?.default} key={plans?.default}>
-                {(plans?.plans ?? []).map((plan) => (
-                  <option key={plan}>{plan}</option>
-                ))}
-              </select>
-              {fieldError("plan")}
-            </label>
-            <label className="field">
-              Moneda
-              <input className="input uppercase" name="currency" defaultValue="COP" maxLength={3} required />
-              {fieldError("currency")}
-            </label>
-            <label className="field">
-              Zona horaria
-              <input className="input" name="timezone" defaultValue="America/Bogota" required />
-              {fieldError("timezone")}
-            </label>
-            <label className="field">
-              Idioma
-              <input className="input" name="locale" defaultValue="es-CO" required />
-              {fieldError("locale")}
-            </label>
-            <label className="field">
-              Correo del propietario
-              <input className="input" name="owner_email" type="email" required />
-              {fieldError("owner_email")}
-            </label>
-            <label className="field">
-              Nombre (si es nuevo)
-              <input className="input" name="owner_name" />
-              {fieldError("owner_name")}
-            </label>
-            <label className="field">
-              Contraseña (si es nuevo)
-              <input className="input" name="owner_password" type="password" autoComplete="new-password" />
-              {fieldError("owner_password")}
-            </label>
-            <div className="flex flex-wrap items-center gap-4 sm:col-span-2 lg:col-span-3">
+      <Modal
+        open={createModal.open}
+        onClose={closeCreate}
+        busy={creating.pending}
+        size="lg"
+        title="Nueva empresa"
+        description="Crea la empresa y su propietario. Si el correo ya tiene cuenta, se reutiliza."
+      >
+        <form className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" onSubmit={create}>
+          <label className="field">
+            Nombre
+            <input className="input" name="name" required />
+            {fieldError("name")}
+          </label>
+          <label className="field">
+            Subdominio
+            <input className="input" name="slug" pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?" required />
+            {fieldError("slug")}
+          </label>
+          <label className="field">
+            Plan
+            <select className="input" name="plan" defaultValue={plans?.default} key={plans?.default}>
+              {(plans?.plans ?? []).map((plan) => (
+                <option key={plan}>{plan}</option>
+              ))}
+            </select>
+            {fieldError("plan")}
+          </label>
+          <label className="field">
+            Moneda
+            <input className="input uppercase" name="currency" defaultValue="COP" maxLength={3} required />
+            {fieldError("currency")}
+          </label>
+          <label className="field">
+            Zona horaria
+            <input className="input" name="timezone" defaultValue="America/Bogota" required />
+            {fieldError("timezone")}
+          </label>
+          <label className="field">
+            Idioma
+            <input className="input" name="locale" defaultValue="es-CO" required />
+            {fieldError("locale")}
+          </label>
+          <label className="field">
+            Correo del propietario
+            <input className="input" name="owner_email" type="email" required />
+            {fieldError("owner_email")}
+          </label>
+          <label className="field">
+            Nombre (si es nuevo)
+            <input className="input" name="owner_name" />
+            {fieldError("owner_name")}
+          </label>
+          <label className="field">
+            Contraseña (si es nuevo)
+            <input className="input" name="owner_password" type="password" autoComplete="new-password" />
+            {fieldError("owner_password")}
+          </label>
+          <div className="sm:col-span-2 lg:col-span-3">
+            <ModalActions
+              error={creating.error && Object.keys(creating.error.errors).length === 0 ? creating.error.message : null}
+            >
+              <button type="button" className="btn-secondary" disabled={creating.pending} onClick={closeCreate}>
+                Cancelar
+              </button>
               <ActionButton type="submit" pending={creating.pending} pendingLabel="Creando empresa…">
                 Crear empresa
               </ActionButton>
-              {creating.error && Object.keys(creating.error.errors).length === 0 && (
-                <span className="error-text">{creating.error.message}</span>
-              )}
-            </div>
-          </form>
-        </Panel>
-      </div>
+            </ModalActions>
+          </div>
+        </form>
+      </Modal>
     </div>
+  );
+}
+
+export default function TenantsAdminPage() {
+  return (
+    <Suspense>
+      <TenantsAdmin />
+    </Suspense>
   );
 }

@@ -1,16 +1,18 @@
 "use client";
 
 import { UserPlus } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
+import { Modal, ModalActions } from "@/components/ui/Modal";
 import { PageHeader, Panel } from "@/components/ui/PageHeader";
 import { api, errorMessage, type Schemas, tenantParams, unwrap } from "@/lib/api/client";
 import { ROLE_LABELS } from "@/lib/labels";
 import { useAction } from "@/lib/useAction";
+import { useModalParam } from "@/lib/useModalParam";
 
 type User = Schemas["UserResource"];
 
@@ -25,6 +27,7 @@ function UsersScreen() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const adding = useAction();
+  const addModal = useModalParam();
 
   const load = useCallback(async () => {
     try {
@@ -87,8 +90,14 @@ function UsersScreen() {
 
     if (added) {
       formElement.reset();
+      addModal.hide();
       await load();
     }
+  }
+
+  function closeAdd() {
+    addModal.hide();
+    adding.clearError();
   }
 
   const roleSelect = (props: {
@@ -99,7 +108,7 @@ function UsersScreen() {
     onChange?: (role: string) => void;
   }) => (
     <select
-      className="input w-auto min-w-36 py-1.5"
+      className={props.name ? "input" : "input w-auto min-w-36 py-1.5"}
       name={props.name}
       value={props.value}
       defaultValue={props.defaultValue}
@@ -119,7 +128,18 @@ function UsersScreen() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Usuarios" description="Personas con acceso al CRM de tu empresa y su rol." />
+      <PageHeader
+        title="Usuarios"
+        description="Personas con acceso al CRM de tu empresa y su rol."
+        actions={
+          canManage && (
+            <button type="button" className="btn-primary" onClick={addModal.show}>
+              <UserPlus className="size-4" aria-hidden="true" />
+              Agregar persona
+            </button>
+          )
+        }
+      />
 
       <Panel
         title="Personas con acceso"
@@ -225,44 +245,53 @@ function UsersScreen() {
       </Panel>
 
       {canManage && (
-        <div id="nuevo" className="scroll-mt-24">
-          <Panel title="Agregar persona" description="Si el correo ya tiene cuenta, solo se le da acceso a esta empresa.">
-            <form className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr_auto_auto] xl:items-start" onSubmit={add}>
-              <label className="field">
-                Correo
-                <input className="input" name="email" type="email" required />
-                <FieldError message={adding.error?.field("email")} />
-              </label>
-              <label className="field">
-                Nombre (si es nuevo)
-                <input className="input" name="name" />
-                <FieldError message={adding.error?.field("name")} />
-              </label>
-              <label className="field">
-                Contraseña (si es nuevo)
-                <input className="input" name="password" type="password" autoComplete="new-password" />
-                <FieldError message={adding.error?.field("password")} />
-              </label>
-              <label className="field">
-                Rol
-                {roleSelect({ name: "role", defaultValue: "member" })}
-                <FieldError message={adding.error?.field("role")} />
-              </label>
-              <ActionButton
-                type="submit"
-                className="btn-primary h-[38px] xl:mt-[26px]"
-                pending={adding.pending}
-                pendingLabel="Agregando…"
-                icon={<UserPlus className="size-4" aria-hidden="true" />}
+        <Modal
+          open={addModal.open}
+          onClose={closeAdd}
+          busy={adding.pending}
+          title="Agregar persona"
+          description="Si el correo ya tiene cuenta, solo se le da acceso a esta empresa."
+        >
+          <form className="grid gap-4 sm:grid-cols-2" onSubmit={add}>
+            <label className="field sm:col-span-2">
+              Correo
+              <input className="input" name="email" type="email" required />
+              <FieldError message={adding.error?.field("email")} />
+            </label>
+            <label className="field">
+              Nombre (si es nuevo)
+              <input className="input" name="name" />
+              <FieldError message={adding.error?.field("name")} />
+            </label>
+            <label className="field">
+              Contraseña (si es nuevo)
+              <input className="input" name="password" type="password" autoComplete="new-password" />
+              <FieldError message={adding.error?.field("password")} />
+            </label>
+            <label className="field sm:col-span-2">
+              Rol
+              {roleSelect({ name: "role", defaultValue: "member" })}
+              <FieldError message={adding.error?.field("role")} />
+            </label>
+            <div className="sm:col-span-2">
+              <ModalActions
+                error={adding.error && Object.keys(adding.error.errors).length === 0 ? adding.error.message : null}
               >
-                Agregar
-              </ActionButton>
-            </form>
-            {adding.error && Object.keys(adding.error.errors).length === 0 && (
-              <p className="error-text mt-3">{adding.error.message}</p>
-            )}
-          </Panel>
-        </div>
+                <button type="button" className="btn-secondary" disabled={adding.pending} onClick={closeAdd}>
+                  Cancelar
+                </button>
+                <ActionButton
+                  type="submit"
+                  pending={adding.pending}
+                  pendingLabel="Agregando…"
+                  icon={<UserPlus className="size-4" aria-hidden="true" />}
+                >
+                  Agregar
+                </ActionButton>
+              </ModalActions>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );
@@ -271,7 +300,9 @@ function UsersScreen() {
 export default function UsersPage() {
   return (
     <RequirePermission permission="users.view">
-      <UsersScreen />
+      <Suspense>
+        <UsersScreen />
+      </Suspense>
     </RequirePermission>
   );
 }

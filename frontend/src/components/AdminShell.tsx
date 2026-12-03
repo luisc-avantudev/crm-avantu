@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, tokenStore, unwrap } from "@/lib/api/client";
 import { ADMIN_NAV, groupNavItems } from "@/lib/navigation";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
+import { createHref } from "@/lib/useModalParam";
 
 import type { Me } from "./session";
 import { TwoFactorSettings } from "./TwoFactorSettings";
@@ -77,7 +78,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       caption="Superadmin"
       sections={groupNavItems(ADMIN_NAV)}
       user={{ name: me.name, detail: "Superadministrador" }}
-      createActions={[{ label: "Nueva empresa", href: "/admin#nueva-empresa" }]}
+      createActions={[{ label: "Nueva empresa", href: createHref("/admin") }]}
       onLogout={logout}
     >
       <div className="space-y-8">

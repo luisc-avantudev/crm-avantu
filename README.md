@@ -730,6 +730,7 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 - **Tests:** cada endpoint tiene al menos una prueba de aislamiento entre tenants.
 - **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`…).
 - **Ramas:** `main` (producción), `develop` (staging) y ramas `feature/*`.
+- **Formularios en modales (frontend):** todo formulario de crear o editar se abre en un modal (`Modal` en `frontend/src/components/ui/Modal.tsx`), con estado de carga, errores por campo y toast, nunca al final de la página ni en una página aparte. Solo el login y las pantallas de configuración de un único formulario quedan en página. Detalle en [`frontend/README.md`](frontend/README.md).
 - **Nada específico de un cliente en el código.** Lo de cada cliente va en `docs/clientes/` y en su configuración o paquete.
 
 ---
