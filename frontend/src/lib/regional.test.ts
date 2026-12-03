@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { CURRENCIES, DEFAULT_REGIONAL, filterTimeZones, LOCALES, timeZones, utcOffset, withCurrent } from "./regional";
+import { CURRENCIES, DEFAULT_REGIONAL, LOCALES, timeZoneOptions, timeZones, utcOffset } from "./regional";
 
 function backendList(key: string): string[] {
   const config = readFileSync(new URL("../../../backend/config/regional.php", import.meta.url), "utf8");
@@ -28,20 +28,12 @@ describe("regional options", () => {
     }
     for (const { value } of LOCALES) expect(Intl.getCanonicalLocales(value)).toEqual([value]);
   });
-
-  it("keeps an unlisted current value visible", () => {
-    expect(withCurrent(CURRENCIES, "JPY")[0]).toEqual({ value: "JPY", label: "JPY" });
-    expect(withCurrent(CURRENCIES, "COP")).toBe(CURRENCIES);
-  });
 });
 
 describe("time zones", () => {
-  it("filters by any part of the name", () => {
-    const zones = ["America/Bogota", "America/New_York", "Europe/Madrid"];
-    expect(filterTimeZones(zones, "bogotá")).toEqual(["America/Bogota"]);
-    expect(filterTimeZones(zones, "new york")).toEqual(["America/New_York"]);
-    expect(filterTimeZones(zones, "america")).toHaveLength(2);
-    expect(filterTimeZones(zones, "  ")).toEqual(zones);
+  it("become options with a readable name and the offset", () => {
+    const bogota = timeZoneOptions(new Date("2026-06-01T12:00:00Z")).find((o) => o.value === "America/New_York");
+    expect(bogota).toEqual({ value: "America/New_York", label: "America/New York", hint: "GMT-4" });
   });
 
   it("shows the current UTC offset", () => {

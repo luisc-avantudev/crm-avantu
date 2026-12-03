@@ -9,6 +9,7 @@ import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { PageHeader, Panel } from "@/components/ui/PageHeader";
+import { Select } from "@/components/ui/Select";
 import { api, errorMessage, type Schemas, tenantParams, unwrap } from "@/lib/api/client";
 import { ROLE_LABELS } from "@/lib/labels";
 import { useAction } from "@/lib/useAction";
@@ -107,21 +108,17 @@ function UsersScreen() {
     disabled?: boolean;
     onChange?: (role: string) => void;
   }) => (
-    <select
-      className={props.name ? "input" : "input w-auto min-w-36 py-1.5"}
+    <Select
+      aria-label="Rol"
+      className={props.name ? "input" : "input w-40 py-1.5"}
       name={props.name}
       value={props.value}
       defaultValue={props.defaultValue}
       disabled={props.disabled}
       key={props.defaultValue !== undefined ? roles.join(",") : undefined}
-      onChange={props.onChange ? (event) => props.onChange?.(event.target.value) : undefined}
-    >
-      {roles.map((role) => (
-        <option key={role} value={role}>
-          {ROLE_LABELS[role] ?? role}
-        </option>
-      ))}
-    </select>
+      options={roles.map((role) => ({ value: role, label: ROLE_LABELS[role] ?? role }))}
+      onChange={props.onChange}
+    />
   );
 
   const columns = canManage ? 5 : 4;

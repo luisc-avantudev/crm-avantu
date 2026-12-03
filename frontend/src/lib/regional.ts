@@ -4,7 +4,7 @@
  * zones come from the runtime's IANA list.
  */
 
-export type Option = { value: string; label: string };
+import type { Option } from "./options";
 
 export const DEFAULT_REGIONAL = { currency: "COP", timezone: "America/Bogota", locale: "es-CO" } as const;
 
@@ -57,15 +57,6 @@ export const LOCALES: Option[] = [
   { value: "pt-BR", label: "Portugués (Brasil)" },
 ];
 
-/**
- * The options plus `current` when it isn't one of them, so a value saved
- * before the list existed still shows instead of silently changing.
- */
-export function withCurrent(options: Option[], current: string | undefined): Option[] {
-  if (!current || options.some((option) => option.value === current)) return options;
-  return [{ value: current, label: current }, ...options];
-}
-
 /** Every IANA time zone the runtime knows, with the defaults guaranteed present. */
 export function timeZones(): string[] {
   const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
@@ -84,18 +75,7 @@ export function utcOffset(zone: string, at: Date = new Date()): string {
   }
 }
 
-/** Zones whose name matches every word of `query` (accents, case, "_" and "/" ignored). */
-export function filterTimeZones(zones: string[], query: string): string[] {
-  const normalize = (text: string) =>
-    text
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[_/]/g, " ")
-      .toLowerCase();
-  const words = normalize(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return zones;
-  return zones.filter((zone) => {
-    const name = normalize(zone);
-    return words.every((word) => name.includes(word));
-  });
+/** Time zones as `Select` options: readable name and current offset as hint. */
+export function timeZoneOptions(at: Date = new Date()): Option[] {
+  return timeZones().map((zone) => ({ value: zone, label: zone.replaceAll("_", " "), hint: utcOffset(zone, at) }));
 }
