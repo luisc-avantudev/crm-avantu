@@ -75,4 +75,9 @@ it('updates the tenant regional settings', function () {
     actingInTenant($this->owner, $this->tenant)->patchJson('/api/tenant', ['currency' => 'pesos', 'timezone' => 'Mars/Base'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['currency', 'timezone']);
+
+    // Valid-looking codes outside the supported lists are rejected too.
+    actingInTenant($this->owner, $this->tenant)->patchJson('/api/tenant', ['currency' => 'XYZ', 'locale' => 'fr-FR'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['currency', 'locale']);
 });

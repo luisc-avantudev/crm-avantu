@@ -6,6 +6,7 @@ import { RequirePermission } from "@/components/RequirePermission";
 import { useTenantSession } from "@/components/session";
 import { ActionButton, FieldError } from "@/components/ui/feedback";
 import { Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
+import { CurrencySelect, LocaleSelect, TimezoneSelect } from "@/components/ui/RegionalFields";
 import { api, tenantParams, unwrap } from "@/lib/api/client";
 import { useAction } from "@/lib/useAction";
 
@@ -24,7 +25,7 @@ function SettingsScreen() {
             params: tenantParams(),
             body: {
               name: String(form.get("name")),
-              currency: String(form.get("currency")).toUpperCase(),
+              currency: String(form.get("currency")),
               timezone: String(form.get("timezone")),
               locale: String(form.get("locale")),
             },
@@ -49,25 +50,18 @@ function SettingsScreen() {
             <input className="input" name="name" defaultValue={tenant.name} required />
           </label>
           <label className="field">
-            Moneda (ISO 4217)
-            <input className="input uppercase" name="currency" defaultValue={tenant.currency} maxLength={3} required />
+            Moneda
+            <CurrencySelect defaultValue={tenant.currency} />
             {fieldError("currency")}
           </label>
           <label className="field">
             Idioma y región
-            <input className="input" name="locale" defaultValue={tenant.locale} placeholder="es-CO" required />
+            <LocaleSelect defaultValue={tenant.locale} />
             {fieldError("locale")}
           </label>
           <label className="field sm:col-span-2">
             Zona horaria
-            <input className="input" name="timezone" defaultValue={tenant.timezone} list="timezones" required />
-            <datalist id="timezones">
-              {["America/Bogota", "America/Lima", "America/Mexico_City", "America/Santiago", "America/New_York", "Europe/Madrid"].map(
-                (zone) => (
-                  <option key={zone} value={zone} />
-                ),
-              )}
-            </datalist>
+            <TimezoneSelect defaultValue={tenant.timezone} />
             {fieldError("timezone")}
           </label>
           {error && Object.keys(error.errors).length === 0 && (
