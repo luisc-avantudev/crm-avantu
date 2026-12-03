@@ -7,6 +7,7 @@ import { api, ApiError, currentTenantSlug, tenantParams, tokenStore, unwrap } fr
 import { roleLabel } from "@/lib/labels";
 import { groupNavItems, TENANT_NAV, visibleNavItems } from "@/lib/navigation";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
+import { createHref } from "@/lib/useModalParam";
 
 import { type CurrentTenant, type Me, TenantSessionContext } from "./session";
 import { AppShell } from "./ui/AppShell";
@@ -105,7 +106,7 @@ export function TenantShell({ children }: { children: ReactNode }) {
         caption={session.tenant.name}
         sections={sections}
         user={{ name: session.me.name, detail: role }}
-        createActions={session.tenant.permissions.includes("users.manage") ? [{ label: "Nuevo usuario", href: "/usuarios#nuevo" }] : []}
+        createActions={session.tenant.permissions.includes("users.manage") ? [{ label: "Nuevo usuario", href: createHref("/usuarios") }] : []}
         securityHref="/seguridad"
         onLogout={logout}
         notice={
