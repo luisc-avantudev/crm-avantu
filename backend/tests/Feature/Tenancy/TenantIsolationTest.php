@@ -127,7 +127,7 @@ describe('platform tables under RLS', function () {
 });
 
 it('has RLS enabled and forced on every table with a tenant_id column', function () {
-    $platformTables = ['tenant_user']; // read before a tenant context exists; see the tenants migration
+    $platformTables = ['tenant_user', 'api_keys']; // read before a tenant context exists; see the tenants and integrations migrations
 
     $tables = collect(DB::select(<<<'SQL'
         SELECT c.relname AS name, c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced,

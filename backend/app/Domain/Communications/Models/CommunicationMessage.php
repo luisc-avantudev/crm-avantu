@@ -5,6 +5,7 @@ namespace App\Domain\Communications\Models;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Models\Contact;
 use App\Domain\Accounts\Models\Product;
+use App\Domain\Integrations\Webhooks\WebhookPublisher;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -13,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One message for one contact: its dedupe_key makes scheduling idempotent.
  *
- * Status: scheduled (sending paused) · simulated (test mode) · queued · sent ·
- * delivered · replied · suppressed (with suppression_reason) · failed.
+ * Status: scheduled (sending paused) · simulated (test mode) · postponed (product out of
+ * stock, see StockGate) · queued · sent · delivered · replied · suppressed (with
+ * suppression_reason) · failed.
  *
  * @property int $id
  * @property int $tenant_id
@@ -43,12 +45,31 @@ class CommunicationMessage extends Model
 {
     use BelongsToTenant;
 
-    public const STATUSES = ['scheduled', 'simulated', 'queued', 'sent', 'delivered', 'replied', 'suppressed', 'failed'];
+    public const STATUSES = ['scheduled', 'simulated', 'postponed', 'queued', 'sent', 'delivered', 'replied', 'suppressed', 'failed'];
+
+    /** Statuses of a message that has not left yet and can still be cancelled. */
+    public const PENDING = ['scheduled', 'simulated', 'postponed', 'queued'];
 
     /** Statuses that are final: nothing changes them again except a provider webhook. */
     public const FINAL = ['sent', 'delivered', 'replied', 'suppressed'];
 
     protected $fillable = ['account_id', 'contact_id', 'journey_id', 'template_id', 'product_id', 'channel', 'status', 'dedupe_key', 'anchor_order_at', 'scheduled_at', 'sent_at', 'provider_message_id', 'suppression_reason', 'error', 'metadata'];
+
+    /** Status changes worth telling the tenant's systems about (outgoing webhook). */
+    public const NOTIFIED = ['sent', 'delivered', 'replied', 'failed'];
+
+    protected static function booted(): void
+    {
+        static::updated(function (self $message): void {
+            if ($message->wasChanged('status') && in_array($message->status, self::NOTIFIED, true)) {
+                app(WebhookPublisher::class)->publish('communication.status_changed', [
+                    'message_id' => $message->id, 'status' => $message->status, 'channel' => $message->channel,
+                    'account_id' => $message->account_id, 'contact_id' => $message->contact_id, 'journey_id' => $message->journey_id,
+                    'product_id' => $message->product_id, 'error' => $message->error,
+                ]);
+            }
+        });
+    }
 
     protected function casts(): array
     {

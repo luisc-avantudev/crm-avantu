@@ -654,17 +654,19 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 
 ### Fase 6: Integraciones y recompra
 
-- [ ] `InventoryProvider` y `PriceProvider` en el conector
-- [ ] Consulta de disponibilidad antes de cada envío; posponer o sugerir un sustituto
-- [ ] Alertas de agotados con demanda estimada
-- [ ] Enlaces de recompra (producto habitual o última canasta)
-- [ ] Precios, promociones y condiciones de domicilio en los mensajes
-- [ ] Reservas, solo si el sistema de origen las permite
-- [ ] Reglas de venta cruzada (`cross_sell_rules`)
-- [ ] Next Best Action por reglas: segmento + estado del ciclo + puntajes + venta cruzada
-- [ ] API pública y webhooks salientes
+- [x] `InventoryProvider` y `PriceProvider` en el conector (`app/Domain/Integrations`): conector `snapshot` (el sistema de origen envía el stock a `POST /api/v1/inventory/sync`; precios desde las listas de precio) y conector `http` en vivo, elegidos con un Manager según `integrations.provider`
+- [x] Consulta de disponibilidad antes de programar y antes de enviar cada recordatorio; posponer o sugerir un sustituto del mismo grupo (`StockGate`)
+- [x] Alertas de agotados con demanda estimada (`stock_alerts`, cada hora con `integrations:check-stock`)
+- [x] Enlaces de recompra (producto habitual o última canasta) con enlace corto y conteo de clics (`/r/{tenant}/{token}`)
+- [x] Precios, promociones y condiciones de domicilio en los mensajes (`{{ product.price }}`, `{{ product.promotion }}`, `{{ delivery.conditions }}`)
+- [x] Reservas, solo si el sistema de origen las permite (contrato `ReservationProvider`; el conector `snapshot` no reserva)
+- [x] Reglas de venta cruzada (`cross_sell_rules`)
+- [x] Next Best Action por reglas: segmento + estado del ciclo + puntajes + venta cruzada, configurable por tenant
+- [x] API pública (`/api/v1`, claves por tenant con permiso de lectura o escritura) y webhooks salientes firmados
 
 **Criterio de salida:** ningún recordatorio sale para un producto agotado y el enlace lleva al carrito con el producto correcto.
+
+> Estado: funcionalidad completa y probada (`tests/Feature/Crm/IntegrationsAndRepurchaseTest.php`); detalle en `docs/integrations/inventory-and-repurchase.md` y `docs/integrations/public-api.md`. El criterio de salida queda pendiente de validar con el inventario real de Holanda Pets: falta el adaptador de eSuite (API por revisar) y la URL del carrito de su tienda virtual.
 
 ### Fase 7: Analítica y medición
 

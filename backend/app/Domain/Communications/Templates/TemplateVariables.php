@@ -7,7 +7,8 @@ use App\Domain\Accounts\Models\FieldDefinition;
 
 /**
  * The variables a message template can use, written as {{ name }}:
- * account, contact, product and purchase data, the account's custom fields
+ * account, contact, product and purchase data, prices and promotions, delivery
+ * conditions, repurchase links, a cross-sell suggestion, the account's custom fields
  * (account.fields.<key>) and the records linked to the account
  * (object.<object key>.<field key>, e.g. object.mascota.nombre).
  */
@@ -33,6 +34,14 @@ final class TemplateVariables
         'purchase.next_date' => 'Fecha estimada de recompra',
         'purchase.habitual_brand' => 'Marca habitual',
         'purchase.habitual_presentation' => 'Presentación habitual',
+        'product.price' => 'Precio actual',
+        'product.list_price' => 'Precio de lista',
+        'product.promotion' => 'Promoción vigente',
+        'product.original_name' => 'Producto agotado que se reemplaza',
+        'delivery.conditions' => 'Condiciones de domicilio',
+        'repurchase.link' => 'Enlace de recompra (producto habitual)',
+        'repurchase.basket_link' => 'Enlace de recompra (última canasta)',
+        'cross_sell.product' => 'Producto sugerido (venta cruzada)',
     ];
 
     /** Earlier name kept so saved templates still render. */

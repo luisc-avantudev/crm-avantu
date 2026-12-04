@@ -14,6 +14,8 @@ import {
   Upload,
   Box,
   ReceiptText,
+  RefreshCcw,
+  Plug,
 } from "lucide-react";
 
 import type { NavIcon } from "@/lib/navigation";
@@ -33,4 +35,6 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   upload: Upload,
   catalog: Box,
   orders: ReceiptText,
+  repurchase: RefreshCcw,
+  integrations: Plug,
 };

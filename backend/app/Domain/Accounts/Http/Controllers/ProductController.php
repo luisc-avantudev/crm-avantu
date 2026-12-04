@@ -2,6 +2,8 @@
 
 namespace App\Domain\Accounts\Http\Controllers;
 
+use App\Domain\Accounts\Actions\SyncProducts;
+use App\Domain\Accounts\Http\Requests\SyncProductsRequest;
 use App\Domain\Accounts\Http\Resources\ProductResource;
 use App\Domain\Accounts\Models\Product;
 use App\Domain\Identity\Permissions;
@@ -11,7 +13,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -59,44 +60,13 @@ class ProductController extends Controller
         return response()->noContent();
     }
 
-    public function sync(Request $request): JsonResponse
+    public function sync(SyncProductsRequest $request, SyncProducts $sync): JsonResponse
     {
         Gate::authorize(Permissions::ACCOUNTS_MANAGE);
-        $data = $request->validate([
-            'source' => ['required', 'string', 'max:80', 'regex:/^[a-zA-Z0-9_.-]+$/'],
-            'products' => ['required', 'array', 'min:1', 'max:1000'],
-            'products.*.external_id' => ['required', 'string', 'max:160'],
-            'products.*.sku' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'products.*.name' => ['required', 'string', 'max:255'],
-            'products.*.category' => ['sometimes', 'nullable', 'string', 'max:160'],
-            'products.*.brand' => ['sometimes', 'nullable', 'string', 'max:160'],
-            'products.*.presentation' => ['sometimes', 'nullable', 'string', 'max:160'],
-            'products.*.recurrence_type' => ['sometimes', Rule::in(['consumption', 'replenishment', 'periodic_administration', 'follow_up', 'occasional'])],
-            'products.*.cycle_days' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:3650'],
-            'products.*.reminder_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:3650'],
-            'products.*.substitute_group' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'products.*.is_active' => ['sometimes', 'boolean'],
-            'products.*.attributes' => ['sometimes', 'array'],
-        ]);
-        $created = 0;
-        $updated = 0;
-        $records = DB::transaction(function () use ($data, &$created, &$updated) {
-            foreach ($data['products'] as $row) {
-                DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [app(TenantContext::class)->id().':product:'.$data['source'].':'.$row['external_id']]);
-                $product = Product::query()->where('source', $data['source'])->where('external_id', $row['external_id'])->first();
-                if ($product === null) {
-                    Product::query()->create(['source' => $data['source'], ...$row]);
-                    $created++;
-                } else {
-                    $product->update($row);
-                    $updated++;
-                }
-            }
+        $data = $request->validated();
+        $result = $sync->handle($data['source'], $data['products']);
 
-            return Product::query()->where('source', $data['source'])->whereIn('external_id', array_column($data['products'], 'external_id'))->get();
-        });
-
-        return response()->json(['data' => ProductResource::collection($records), 'meta' => compact('created', 'updated')]);
+        return response()->json(['data' => ProductResource::collection($result['records']), 'meta' => ['created' => $result['created'], 'updated' => $result['updated']]]);
     }
 
     /** @return array<string, list<mixed>> */

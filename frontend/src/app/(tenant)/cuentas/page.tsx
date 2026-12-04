@@ -4,8 +4,9 @@ import { Check, ContactRound, GitMerge, Pencil, Plus, Search, UserRoundPlus } fr
 import Link from "next/link";
 import { type FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 
+import { AccountRepurchasePanel } from "@/components/AccountRepurchasePanel";
 import { RequirePermission } from "@/components/RequirePermission";
-import { useCan } from "@/components/session";
+import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, SkeletonRows } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
@@ -74,6 +75,7 @@ const accountTypes = [
 
 function AccountsScreen() {
   const canManage = useCan("accounts.manage");
+  const b2c = useTenantSession().tenant.features?.b2c === true;
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [accountTotal, setAccountTotal] = useState(0);
   const [fieldDefinitions, setFieldDefinitions] = useState<FieldDefinition[]>([]);
@@ -351,6 +353,8 @@ function AccountsScreen() {
           </div>
         </Panel>
       )}
+
+      {selected && b2c && <AccountRepurchasePanel key={selected.id} accountId={selected.id} />}
 
       {selected && <Panel title="Historial de compras" description={`${recentOrders.length} órdenes recientes`} bodyClassName="p-0">
         {recentOrders.length === 0 ? <p className="px-6 py-6 text-center text-sm text-muted">Esta cuenta todavía no tiene compras asociadas.</p> : <div className="overflow-x-auto"><table className="table"><thead><tr><th>Fecha</th><th>Canal</th><th>Productos</th><th>Total</th></tr></thead><tbody>{recentOrders.map((order) => <tr key={order.id}><td>{new Date(order.occurred_at).toLocaleDateString("es-CO")}</td><td>{order.channel || "—"}</td><td>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(", ")}</td><td>{order.currency} {order.total}</td></tr>)}</tbody></table></div>}

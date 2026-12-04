@@ -99,7 +99,8 @@ describe('queued jobs', function () {
 
         expect(app(TenantContext::class)->check())->toBeFalse();
 
-        Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true]);
+        // A high memory limit: the worker stops after any job once the test process passes it (128 MB by default).
+        Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--memory' => 2048]);
 
         expect(RecordsTenantJob::$seen)->toBe([$this->a->id, $this->b->id])
             ->and(app(TenantContext::class)->check())->toBeFalse()

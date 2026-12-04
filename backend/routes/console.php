@@ -3,6 +3,7 @@
 use App\Domain\Accounts\Actions\GenerateCommercialTasks;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
 use App\Domain\Insights\Actions\RecalculateAccountInsights;
+use App\Domain\Integrations\Actions\CheckStockAlerts;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Laravel\Pennant\Feature;
@@ -42,3 +43,12 @@ Artisan::command('communications:dispatch-due', function (MaterializeDueJourneys
     $this->info('Queued '.$materialize->handle().' communication(s).');
 })->purpose('Schedule and queue the journey messages that are due');
 Schedule::command('tenants:run communications:dispatch-due')->dailyAt('06:30')->onOneServer();
+
+Artisan::command('integrations:check-stock', function (CheckStockAlerts $check): void {
+    if (Feature::active('b2c')) {
+        $result = $check->handle();
+        $this->info("Stock alerts: {$result['opened']} opened, {$result['resolved']} resolved, {$result['open']} open.");
+    }
+})->purpose('Open or resolve out-of-stock alerts for products with expected demand');
+// Hourly, and right before the reminders are scheduled (06:30) so they see fresh stock.
+Schedule::command('tenants:run integrations:check-stock')->hourlyAt(15)->onOneServer();

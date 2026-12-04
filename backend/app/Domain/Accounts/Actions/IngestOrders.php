@@ -5,13 +5,14 @@ namespace App\Domain\Accounts\Actions;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Models\Order;
 use App\Domain\Accounts\Models\Product;
+use App\Domain\Integrations\Webhooks\WebhookPublisher;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 final class IngestOrders
 {
-    public function __construct(private readonly ResolveAccountIdentity $identity) {}
+    public function __construct(private readonly ResolveAccountIdentity $identity, private readonly WebhookPublisher $webhooks) {}
 
     /**
      * @param  list<array<string, mixed>>  $orders
@@ -129,6 +130,10 @@ final class IngestOrders
             });
         }
         $result['account_ids'] = array_values($result['account_ids']);
+        $this->webhooks->publish('orders.ingested', [
+            'source' => $source, 'created' => $result['created'], 'updated' => $result['updated'], 'unmatched' => $result['unmatched'],
+            'external_ids' => array_column($orders, 'external_id'),
+        ]);
 
         return $result;
     }

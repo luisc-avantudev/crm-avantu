@@ -6,6 +6,7 @@ use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Communications\Support\CommunicationSettings;
 use App\Domain\Communications\Support\SendingRules;
 use App\Domain\Communications\Templates\TemplateRenderer;
+use App\Domain\Repurchase\Actions\StockGate;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -33,7 +34,7 @@ class DeliverCommunicationMessage implements ShouldQueue
 
     public function __construct(public readonly int $messageId) {}
 
-    public function handle(TenantContext $context, SendingRules $rules, TemplateRenderer $renderer): void
+    public function handle(TenantContext $context, SendingRules $rules, TemplateRenderer $renderer, StockGate $stock): void
     {
         if (! Feature::active('b2c')) {
             return;
@@ -46,10 +47,10 @@ class DeliverCommunicationMessage implements ShouldQueue
 
         // One delivery at a time per contact and channel, so two messages can't both slip under the frequency cap.
         Cache::lock("communications:{$message->tenant_id}:{$message->contact_id}:{$message->channel}", 60)
-            ->block(30, fn () => $this->deliver($message->refresh(), $settings, $rules, $renderer));
+            ->block(30, fn () => $this->deliver($message->refresh(), $settings, $rules, $renderer, $stock));
     }
 
-    private function deliver(CommunicationMessage $message, CommunicationSettings $settings, SendingRules $rules, TemplateRenderer $renderer): void
+    private function deliver(CommunicationMessage $message, CommunicationSettings $settings, SendingRules $rules, TemplateRenderer $renderer, StockGate $stock): void
     {
         if (in_array($message->status, CommunicationMessage::FINAL, true)) {
             return;
@@ -58,6 +59,10 @@ class DeliverCommunicationMessage implements ShouldQueue
         if ($outcome !== null) {
             $message->update($outcome);
 
+            return;
+        }
+        // Stock is asked again right before sending: it may have run out since the message was scheduled.
+        if ($message->product_id !== null && ! $stock->apply($message, $stock->decide($message->account_id, $message->product_id))) {
             return;
         }
 
