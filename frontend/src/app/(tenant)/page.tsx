@@ -11,7 +11,8 @@ import { formatLongDate, formatMoney, formatNumber, formatTime, greeting } from 
 import { roleLabel } from "@/lib/labels";
 import { can, TENANT_NAV, visibleNavItems } from "@/lib/navigation";
 
-const MODULE_PHASES: Record<string, number> = { b2c: 4, b2b: 8, analytics: 7 };
+/** Modules whose screens are still a placeholder, with the plan phase that builds them. */
+const PENDING_PHASES: Record<string, number> = { "/ventas": 8, "/analitica": 7 };
 
 function Kpi({ label, value, caption }: { label: string; value: ReactNode; caption: ReactNode }) {
   return (
@@ -96,7 +97,7 @@ export default function DashboardPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold text-ink">{item.label}</span>
                         <span className="block text-xs text-muted">
-                          Pantallas en la fase {MODULE_PHASES[item.feature ?? ""] ?? "—"} del plan
+                          {PENDING_PHASES[item.href] ? `Pantallas en la fase ${PENDING_PHASES[item.href]} del plan` : "Disponible"}
                         </span>
                       </span>
                       <ArrowRight className="size-4 text-muted transition group-hover:translate-x-0.5 group-hover:text-brand-600" />

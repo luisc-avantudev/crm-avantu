@@ -49,8 +49,7 @@ export const TENANT_NAV: readonly NavItem[] = [
   { href: "/bandeja-comercial", label: "Bandeja comercial", section: "Trabajo", icon: "sales", permission: "accounts.view", feature: "b2c" },
   { href: "/comunicaciones", label: "Comunicaciones", section: "Módulos", icon: "orders", permission: "accounts.view", feature: "b2c" },
   { href: "/importaciones", label: "Importar datos", section: "Trabajo", icon: "upload", permission: "accounts.manage" },
-  // Modules: the screens arrive in later phases; the menu already follows the flags.
-  { href: "/retail", label: "Retail y recurrencia", section: "Módulos", icon: "retail", feature: "b2c" },
+  // Modules whose screens arrive in later phases; the menu already follows the flags.
   { href: "/ventas", label: "Ventas B2B", section: "Módulos", icon: "sales", feature: "b2b" },
   { href: "/analitica", label: "Analítica", section: "Módulos", icon: "analytics", feature: "analytics" },
   { href: "/usuarios", label: "Usuarios", section: "Administración", icon: "users", permission: "users.view" },
