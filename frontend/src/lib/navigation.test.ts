@@ -15,7 +15,9 @@ describe("visibleNavItems", () => {
   });
 
   it("adds module entries only when the flag is on", () => {
-    expect(labels([], { b2c: true, b2b: false })).toEqual(["Inicio", "Retail y recurrencia", "Mi seguridad"]);
+    expect(labels([], { b2c: false, b2b: true })).toEqual(["Inicio", "Ventas B2B", "Mi seguridad"]);
+    expect(labels(["accounts.view"], { b2c: true })).toContain("Bandeja comercial");
+    expect(labels(["accounts.view"], { b2c: false })).not.toContain("Bandeja comercial");
   });
 });
 
