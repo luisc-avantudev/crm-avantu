@@ -105,7 +105,7 @@ describe('cross-tenant access through the API', function () {
 
         actingInTenant($user, $this->a)->getJson('/api/audit-log')->assertOk();
         actingInTenant($user, $this->b)->getJson('/api/audit-log')->assertForbidden();
-        actingInTenant($user, $this->b)->getJson('/api/tenant')->assertJsonPath('data.permissions', [Permissions::USERS_VIEW]);
+        actingInTenant($user, $this->b)->getJson('/api/tenant')->assertJsonPath('data.permissions', [Permissions::USERS_VIEW, Permissions::ACCOUNTS_VIEW]);
     });
 });
 

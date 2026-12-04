@@ -22,6 +22,10 @@ final class Permissions
 
     public const AUDIT_VIEW = 'audit.view';
 
+    public const ACCOUNTS_VIEW = 'accounts.view';
+
+    public const ACCOUNTS_MANAGE = 'accounts.manage';
+
     public const ROLE_OWNER = 'owner';
 
     public const ROLE_ADMIN = 'admin';
@@ -39,6 +43,8 @@ final class Permissions
             self::ROLES_VIEW,
             self::SETTINGS_MANAGE,
             self::AUDIT_VIEW,
+            self::ACCOUNTS_VIEW,
+            self::ACCOUNTS_MANAGE,
         ];
     }
 
@@ -49,8 +55,8 @@ final class Permissions
     {
         return [
             self::ROLE_OWNER => self::all(),
-            self::ROLE_ADMIN => [self::USERS_VIEW, self::USERS_MANAGE, self::ROLES_VIEW, self::AUDIT_VIEW],
-            self::ROLE_MEMBER => [self::USERS_VIEW],
+            self::ROLE_ADMIN => [self::USERS_VIEW, self::USERS_MANAGE, self::ROLES_VIEW, self::AUDIT_VIEW, self::ACCOUNTS_VIEW, self::ACCOUNTS_MANAGE],
+            self::ROLE_MEMBER => [self::USERS_VIEW, self::ACCOUNTS_VIEW],
         ];
     }
 

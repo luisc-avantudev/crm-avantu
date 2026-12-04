@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/accounts/{account}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accounts.accountMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["accounts.accountOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["accountActivity.index"];
+        put?: never;
+        post: operations["accountActivity.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/activities/{activity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["accountActivity.update"];
+        trace?: never;
+    };
     "/audit-log": {
         parameters: {
             query?: never;
@@ -76,6 +140,382 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/commercial/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["commercialInbox.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/inbox/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runs the inbox rules now (they also run every day at 06:00) */
+        post: operations["commercialInbox.generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/inbox-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["domain.accounts.commercialInbox.settings_51"];
+        put: operations["domain.accounts.commercialInbox.settings_52"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/activities/{activity}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["commercialInbox.outcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["fieldDefinition.index"];
+        put?: never;
+        post: operations["fieldDefinition.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-definitions/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["fieldDefinition.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["fieldDefinition.update"];
+        trace?: never;
+    };
+    "/webhooks/communications/{tenantSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["communications.communicationWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["communicationSettings.show"];
+        put: operations["communicationSettings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/settings/rotate-webhook-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generates a new webhook signing secret and shows it this one time */
+        post: operations["communicationSettings.rotateWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/variables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Variables a template can use for this tenant, with their labels */
+        get: operations["communicationTemplate.variables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["communicationTemplate.index"];
+        put?: never;
+        post: operations["communicationTemplate.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/templates/{template}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Templates are deactivated, never deleted: sent messages keep pointing to them */
+        delete: operations["communicationTemplate.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["communicationTemplate.update"];
+        trace?: never;
+    };
+    "/communications/journeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["communicationJourney.index"];
+        put?: never;
+        post: operations["communicationJourney.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/journeys/{journey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Journeys are paused, never deleted: their messages stay in the log */
+        delete: operations["communicationJourney.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["communicationJourney.update"];
+        trace?: never;
+    };
+    "/communications/journeys/{journey}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renders the journey's template with fictitious data: a preview never exposes a customer */
+        post: operations["communicationJourney.preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The message log, newest first */
+        get: operations["communicationMessage.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/messages/{message}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["communicationMessage.retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/dispatch-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runs the daily scheduling now */
+        post: operations["communicationMessage.dispatchDue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/contacts/{contact}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["contactPreference.index"];
+        put: operations["contactPreference.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["contact.index"];
+        put?: never;
+        post: operations["contact.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/contacts/{contact}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["contact.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["contact.update"];
+        trace?: never;
+    };
+    "/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["account.index"];
+        put?: never;
+        post: operations["account.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["account.show"];
+        put?: never;
+        post?: never;
+        delete: operations["account.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["account.update"];
+        trace?: never;
+    };
     "/tenant": {
         parameters: {
             query?: never;
@@ -92,6 +532,216 @@ export interface paths {
         head?: never;
         /** Update the tenant's name and regional settings */
         patch: operations["currentTenant.update"];
+        trace?: never;
+    };
+    "/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["tenantExport.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/{export}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tenantExport.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/{export}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tenant-exports.download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dataImport.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dataImport.preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import}/process": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dataImport.process"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dataImport.show"];
+        put?: never;
+        post?: never;
+        delete: operations["dataImport.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/orders/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accounts.orderIngestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["insights.scores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/cycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["insights.cycles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/backtest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far the estimated next purchase was from the real one, over the purchase history */
+        get: operations["insights.backtest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/recalculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recalculates now (it also runs every night at 02:00) */
+        post: operations["insights.recalculate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/scoring-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["domain.insights.insights.scoringRules_75"];
+        put: operations["domain.insights.insights.scoringRules_76"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/me": {
@@ -179,6 +829,263 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/custom-objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customObjectType.index"];
+        put?: never;
+        post: operations["customObjectType.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/custom-objects/{object}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["customObjectType.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["customObjectType.update"];
+        trace?: never;
+    };
+    "/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["order.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["order.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["priceList.index"];
+        put?: never;
+        post: operations["priceList.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/price-lists/{priceList}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["priceList.update"];
+        trace?: never;
+    };
+    "/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["product.index"];
+        put?: never;
+        post: operations["product.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{product}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["product.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["product.update"];
+        trace?: never;
+    };
+    "/integrations/products/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["product.sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/custom-objects/{object}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customRecord.index"];
+        put?: never;
+        post: operations["customRecord.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/custom-objects/{object}/records/{record}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["customRecord.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["customRecord.update"];
+        trace?: never;
+    };
+    "/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["segment.index"];
+        put?: never;
+        post: operations["segment.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/segments/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fields and operators the rule builder can use */
+        get: operations["segment.fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/segments/{segment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["segment.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["segment.update"];
+        trace?: never;
+    };
+    "/segments/{segment}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["segment.members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/segments/{segment}/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["segment.evaluate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/plans": {
         parameters: {
             query?: never;
@@ -225,7 +1132,8 @@ export interface paths {
         get: operations["tenantAdmin.show"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete all tenant records after the operator confirms its slug */
+        delete: operations["tenantAdmin.destroy"];
         options?: never;
         head?: never;
         /** Update a tenant: plan, status (suspend/reactivate), limits, modules, regional settings */
@@ -289,6 +1197,55 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountActivityResource */
+        AccountActivityResource: {
+            id: number;
+            account_id: number;
+            account_name?: string | null;
+            priority: number | null;
+            actor?: string | null;
+            assigned_to: number | null;
+            assignee?: string | null;
+            product_id: number | null;
+            product_name?: string | null;
+            segment_id: number | null;
+            segment_name?: string | null;
+            queue: string | null;
+            channel: string | null;
+            outcome: string | null;
+            outcome_note: string | null;
+            type: string;
+            title: string;
+            description: string | null;
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: date-time */
+            due_at: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /** Format: date-time */
+            created_at: string | null;
+        };
+        /** AccountResource */
+        AccountResource: {
+            id: number;
+            type: string;
+            name: string;
+            email: string | null;
+            phone: string | null;
+            document_type: string | null;
+            document_number: string | null;
+            zone: string | null;
+            custom_fields: {
+                [key: string]: unknown;
+            };
+            contacts_count?: number;
+            contacts?: components["schemas"]["ContactResource"][];
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
         /** ActivityResource */
         ActivityResource: {
             id: number;
@@ -330,6 +1287,101 @@ export interface components {
             users_count?: number;
             created_at: string;
         };
+        /** CommunicationJourney */
+        CommunicationJourney: {
+            id: number;
+            tenant_id: number;
+            template_id: number;
+            key: string;
+            name: string;
+            channel: string;
+            anchor: string;
+            offset_days: number;
+            is_active: boolean;
+            settings: {
+                segment_id?: number | null;
+            };
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        /** CommunicationMessage */
+        CommunicationMessage: {
+            id: number;
+            tenant_id: number;
+            account_id: number;
+            contact_id: number | null;
+            journey_id: number | null;
+            template_id: number | null;
+            product_id: number | null;
+            channel: string;
+            status: string;
+            dedupe_key: string;
+            /** Format: date-time */
+            anchor_order_at: string | null;
+            /** Format: date-time */
+            scheduled_at: string;
+            /** Format: date-time */
+            sent_at: string | null;
+            provider_message_id: string | null;
+            suppression_reason: string | null;
+            error: string | null;
+            metadata: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        /** CommunicationTemplate */
+        CommunicationTemplate: {
+            id: number;
+            tenant_id: number;
+            key: string;
+            name: string;
+            channel: string;
+            subject: string | null;
+            body: string;
+            is_active: boolean;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        /** ContactPreferenceResource */
+        ContactPreferenceResource: {
+            id: number;
+            account_id: number;
+            contact_id: number;
+            channel: string;
+            is_allowed: boolean;
+            consent_status: string;
+            /** Format: date-time */
+            consented_at: string | null;
+            consent_source: string | null;
+            legal_basis: string | null;
+            preferences: {
+                [key: string]: unknown;
+            };
+        };
+        /** ContactResource */
+        ContactResource: {
+            id: number;
+            account_id: number;
+            first_name: string;
+            last_name: string | null;
+            email: string | null;
+            phone: string | null;
+            job_title: string | null;
+            is_primary: boolean;
+            communication_preferences?: components["schemas"]["ContactPreferenceResource"][];
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
         /** CurrentTenantResource */
         CurrentTenantResource: {
             slug: string;
@@ -348,6 +1400,75 @@ export interface components {
             permissions: string[];
             roles: string[];
             support_access: boolean;
+        };
+        /** CustomObjectTypeResource */
+        CustomObjectTypeResource: {
+            id: number;
+            key: string;
+            label: string;
+            plural_label: string;
+            is_catalog: boolean;
+            fields: {
+                key: string;
+                label: string;
+                type: string;
+                required?: boolean;
+                options?: string[];
+                formula?: {
+                    [key: string]: unknown;
+                };
+            }[];
+            records_count?: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        /** CustomRecordResource */
+        CustomRecordResource: {
+            id: number;
+            object_type_id: number;
+            account_id: number | null;
+            account_name?: string | null;
+            data: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        /** DataImportResource */
+        DataImportResource: {
+            id: number;
+            original_name: string;
+            headers: string[] | null;
+            status: string;
+            total_rows: number;
+            imported_rows: number;
+            failed_rows: number;
+            errors: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /** Format: date-time */
+            created_at: string | null;
+        };
+        /** FieldDefinitionResource */
+        FieldDefinitionResource: {
+            id: number;
+            key: string;
+            label: string;
+            type: string;
+            is_required: boolean;
+            is_active: boolean;
+            options: string[];
+            position: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -368,11 +1489,109 @@ export interface components {
                 name: string;
             }[];
         };
+        /** OrderItemResource */
+        OrderItemResource: {
+            id: number;
+            product_id: number | null;
+            product_name: string;
+            sku: string | null;
+            quantity: string;
+            list_price: string;
+            unit_price: string;
+            discount: string;
+            total: string;
+            promotion: {
+                [key: string]: unknown;
+            } | null;
+            pet_record_id: number | null;
+        };
+        /** OrderResource */
+        OrderResource: {
+            id: number;
+            source: string;
+            external_id: string | null;
+            account_id: number | null;
+            account_name: string | null;
+            channel: string | null;
+            store: string | null;
+            status: string;
+            currency: string;
+            /** Format: date-time */
+            occurred_at: string;
+            subtotal: string;
+            discount_total: string;
+            total: string;
+            margin: string | null;
+            promotion: {
+                [key: string]: unknown;
+            } | null;
+            items?: components["schemas"]["OrderItemResource"][];
+        };
+        /** PriceListResource */
+        PriceListResource: {
+            id: number;
+            key: string;
+            name: string;
+            currency: string;
+            /** Format: date-time */
+            starts_at: string | null;
+            /** Format: date-time */
+            ends_at: string | null;
+            is_active: boolean;
+            items?: {
+                product_id: number;
+                product_name: string;
+                sku: string | null;
+                unit_price: string;
+            }[];
+        };
+        /** ProductResource */
+        ProductResource: {
+            id: number;
+            source: string;
+            external_id: string | null;
+            sku: string | null;
+            name: string;
+            category: string | null;
+            brand: string | null;
+            presentation: string | null;
+            recurrence_type: string;
+            cycle_days: number | null;
+            reminder_days: number | null;
+            substitute_group: string | null;
+            is_active: boolean;
+            attributes: unknown;
+        };
+        /** Segment */
+        Segment: {
+            id: number;
+            tenant_id: number;
+            key: string;
+            name: string;
+            description: string | null;
+            rules: {
+                operator?: string;
+                conditions?: {
+                    field: string;
+                    operator: string;
+                    value?: string | null;
+                }[];
+            };
+            is_active: boolean;
+            /** Format: date-time */
+            evaluated_at: string | null;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
         /** StoreTenantRequest */
         StoreTenantRequest: {
-            currency?: string;
+            /** @enum {string} */
+            currency?: "COP" | "USD" | "EUR" | "MXN" | "PEN" | "CLP" | "ARS" | "BRL" | "UYU" | "PYG" | "BOB" | "VES" | "CRC" | "GTQ" | "HNL" | "NIO" | "PAB" | "DOP" | "CAD" | "GBP";
             timezone?: string;
-            locale?: string;
+            /** @enum {string} */
+            locale?: "es-CO" | "es-MX" | "es-PE" | "es-CL" | "es-AR" | "es-EC" | "es-VE" | "es-UY" | "es-PY" | "es-BO" | "es-CR" | "es-PA" | "es-GT" | "es-HN" | "es-NI" | "es-SV" | "es-DO" | "es-PR" | "es-US" | "es-ES" | "en-US" | "en-GB" | "pt-BR";
             slug: string;
             name: string;
             /** @enum {string} */
@@ -392,6 +1611,17 @@ export interface components {
             password?: string | null;
             role: string;
         };
+        /** TenantExportResource */
+        TenantExportResource: {
+            id: number;
+            status: string;
+            error: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /** Format: date-time */
+            created_at: string | null;
+            download_url: string | null;
+        };
         /**
          * TenantStatus
          * @enum {string}
@@ -405,9 +1635,11 @@ export interface components {
         };
         /** UpdateTenantRequest */
         UpdateTenantRequest: {
-            currency?: string;
+            /** @enum {string} */
+            currency?: "COP" | "USD" | "EUR" | "MXN" | "PEN" | "CLP" | "ARS" | "BRL" | "UYU" | "PYG" | "BOB" | "VES" | "CRC" | "GTQ" | "HNL" | "NIO" | "PAB" | "DOP" | "CAD" | "GBP";
             timezone?: string;
-            locale?: string;
+            /** @enum {string} */
+            locale?: "es-CO" | "es-MX" | "es-PE" | "es-CL" | "es-AR" | "es-EC" | "es-VE" | "es-UY" | "es-PY" | "es-BO" | "es-CR" | "es-PA" | "es-GT" | "es-HN" | "es-NI" | "es-SV" | "es-DO" | "es-PR" | "es-US" | "es-ES" | "en-US" | "en-GB" | "pt-BR";
             name?: string;
             /** @enum {string} */
             plan?: "starter" | "growth" | "enterprise";
@@ -424,9 +1656,11 @@ export interface components {
         };
         /** UpdateTenantSettingsRequest */
         UpdateTenantSettingsRequest: {
-            currency?: string;
+            /** @enum {string} */
+            currency?: "COP" | "USD" | "EUR" | "MXN" | "PEN" | "CLP" | "ARS" | "BRL" | "UYU" | "PYG" | "BOB" | "VES" | "CRC" | "GTQ" | "HNL" | "NIO" | "PAB" | "DOP" | "CAD" | "GBP";
             timezone?: string;
-            locale?: string;
+            /** @enum {string} */
+            locale?: "es-CO" | "es-MX" | "es-PE" | "es-CL" | "es-AR" | "es-EC" | "es-VE" | "es-UY" | "es-PY" | "es-BO" | "es-CR" | "es-PA" | "es-GT" | "es-HN" | "es-NI" | "es-SV" | "es-DO" | "es-PR" | "es-US" | "es-ES" | "en-US" | "en-GB" | "pt-BR";
             name?: string;
         };
         /** UpdateTenantUserRequest */
@@ -503,6 +1737,345 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "accounts.accountMerge": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    duplicate_account_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description `AccountResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "accounts.accountOverview": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            type: string;
+                            name: string;
+                            email: string | null;
+                            phone: string | null;
+                            document_type: string | null;
+                            document_number: string | null;
+                            zone: string | null;
+                            custom_fields: {
+                                [key: string]: unknown;
+                            };
+                            contacts_count: number | Record<string, never>;
+                            contacts: components["schemas"]["ContactResource"][];
+                            /** Format: date-time */
+                            created_at: string | null;
+                            /** Format: date-time */
+                            updated_at: string | null;
+                        };
+                        activities: {
+                            id: number;
+                            account_id: number;
+                            account_name: string | null | Record<string, never>;
+                            priority: number | null;
+                            actor: string | null | Record<string, never>;
+                            assigned_to: number | null;
+                            assignee: string | null | Record<string, never>;
+                            product_id: number | null;
+                            product_name: string | null | Record<string, never>;
+                            segment_id: number | null;
+                            segment_name: string | null | Record<string, never>;
+                            queue: string | null;
+                            channel: string | null;
+                            outcome: string | null;
+                            outcome_note: string | null;
+                            type: string;
+                            title: string;
+                            description: string | null;
+                            /** Format: date-time */
+                            occurred_at: string;
+                            /** Format: date-time */
+                            due_at: string | null;
+                            /** Format: date-time */
+                            completed_at: string | null;
+                            /** Format: date-time */
+                            created_at: string | null;
+                        }[];
+                        orders: {
+                            id: number;
+                            source: string;
+                            external_id: string | null;
+                            account_id: number | null;
+                            account_name: string | null;
+                            channel: string | null;
+                            store: string | null;
+                            status: string;
+                            currency: string;
+                            /** Format: date-time */
+                            occurred_at: string;
+                            subtotal: string;
+                            discount_total: string;
+                            total: string;
+                            margin: string | null;
+                            promotion: {
+                                [key: string]: unknown;
+                            } | null;
+                            items: components["schemas"]["OrderItemResource"][];
+                        }[];
+                        linked_objects: {
+                            object: string;
+                            key: string;
+                            records: {
+                                id: number;
+                                data: {
+                                    [key: string]: unknown;
+                                };
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "accountActivity.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `AccountActivityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["AccountActivityResource"] & Record<string, never>)[];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "accountActivity.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    type: "note" | "task" | "call" | "email" | "meeting";
+                    title: string;
+                    description?: string | null;
+                    /** Format: date-time */
+                    occurred_at?: string;
+                    /** Format: date-time */
+                    due_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description `AccountActivityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountActivityResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "accountActivity.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+                activity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    completed: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description `AccountActivityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountActivityResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "auditLog.index": {
         parameters: {
             query?: {
@@ -669,6 +2242,1769 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "commercialInbox.index": {
+        parameters: {
+            query?: {
+                queue?: "upcoming_replenishment" | "overdue_repurchase" | "lagging_segments" | "upsell";
+                assigned_to?: number;
+                channel?: "phone" | "email" | "sms" | "whatsapp";
+                product_id?: number;
+                segment_id?: number;
+                status?: "open" | "overdue" | "completed" | "all";
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `AccountActivityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountActivityResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                            queues: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "commercialInbox.generate": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @constant */
+                            created: 0;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "domain.accounts.commercialInbox.settings_51": {
+        parameters: {
+            query: {
+                "upcoming_replenishment[enabled]": boolean;
+                "upcoming_replenishment[days_ahead]": number;
+                "overdue_repurchase[enabled]": boolean;
+                "overdue_repurchase[grace_days]": number;
+                "overdue_repurchase[max_days_overdue]": number;
+                "lagging_segments[enabled]": boolean;
+                "lagging_segments[segment_ids][]"?: number[];
+                "lagging_segments[days_without_purchase]": number;
+                "upsell[enabled]": boolean;
+                "upsell[min_orders]": number;
+                "upsell[max_churn_risk]": number;
+                "upsell[below_average_ratio]": number;
+                default_channel: "phone" | "email" | "sms" | "whatsapp";
+                default_assignee: number | null;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "domain.accounts.commercialInbox.settings_52": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    upcoming_replenishment: {
+                        enabled: boolean;
+                        days_ahead: number;
+                    };
+                    overdue_repurchase: {
+                        enabled: boolean;
+                        grace_days: number;
+                        max_days_overdue: number;
+                    };
+                    lagging_segments: {
+                        enabled: boolean;
+                        segment_ids: number[];
+                        days_without_purchase: number;
+                    };
+                    upsell: {
+                        enabled: boolean;
+                        min_orders: number;
+                        max_churn_risk: number;
+                        below_average_ratio: number;
+                    };
+                    /** @enum {string} */
+                    default_channel: "phone" | "email" | "sms" | "whatsapp";
+                    default_assignee: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "commercialInbox.outcome": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                activity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    outcome: "contacted" | "no_answer" | "purchase" | "follow_up" | "not_interested";
+                    outcome_note?: string | null;
+                    /** Format: date-time */
+                    follow_up_at?: string | null;
+                    assigned_to?: number | null;
+                    /** @enum {string|null} */
+                    channel?: "phone" | "email" | "sms" | "whatsapp" | null;
+                };
+            };
+        };
+        responses: {
+            /** @description `AccountActivityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountActivityResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "fieldDefinition.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `FieldDefinitionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FieldDefinitionResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "fieldDefinition.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key?: string;
+                    label: string;
+                    /** @enum {string} */
+                    type: "text" | "number" | "date" | "boolean" | "email" | "select";
+                    is_required?: boolean;
+                    is_active?: boolean;
+                    options?: string[];
+                    position?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description `FieldDefinitionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FieldDefinitionResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "fieldDefinition.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                field: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "fieldDefinition.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                field: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    key?: string;
+                    label?: string;
+                    /** @enum {string} */
+                    type?: "text" | "number" | "date" | "boolean" | "email" | "select";
+                    is_required?: boolean;
+                    is_active?: boolean;
+                    options?: string[];
+                    position?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description `FieldDefinitionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FieldDefinitionResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communications.communicationWebhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    message_id: number;
+                    provider_message_id?: string | null;
+                    /** @enum {string} */
+                    status: "delivered" | "replied" | "failed" | "opted_out";
+                    reply?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description An error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example
+                         */
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationSettings.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            enabled: boolean;
+                            test_mode: boolean;
+                            weekly_frequency_cap: unknown;
+                            gateway_configured: boolean;
+                            gateway_endpoint: string | null;
+                            from: string | null;
+                            webhook_configured: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationSettings.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    test_mode: boolean;
+                    weekly_frequency_cap: number;
+                    gateway?: {
+                        /** Format: uri */
+                        endpoint?: string | null;
+                        token?: string | null;
+                        from?: string | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            enabled: string;
+                            test_mode: string;
+                            weekly_frequency_cap: string;
+                            gateway_configured: boolean;
+                            gateway_endpoint: string | null;
+                            from: string | null;
+                            webhook_configured: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationSettings.rotateWebhookSecret": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            webhook_secret: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationTemplate.variables": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            key: string;
+                            label: string;
+                            group: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationTemplate.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationTemplate.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CommunicationTemplate"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationTemplate.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The template ID */
+                template: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationTemplate.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The template ID */
+                template: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CommunicationTemplate"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationJourney.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationJourney.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CommunicationJourney"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationJourney.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The journey ID */
+                journey: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationJourney.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The journey ID */
+                journey: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CommunicationJourney"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationJourney.preview": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The journey ID */
+                journey: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            channel: string;
+                            subject: string;
+                            body: string;
+                            test_data: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationMessage.index": {
+        parameters: {
+            query?: {
+                status?: "scheduled" | "simulated" | "queued" | "sent" | "delivered" | "replied" | "suppressed" | "failed";
+                channel?: "email" | "sms" | "whatsapp";
+                account_id?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationMessage.retry": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The message ID */
+                message: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CommunicationMessage"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationMessage.dispatchDue": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @constant */
+                            queued: 0;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "contactPreference.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+                contact: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `ContactPreferenceResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ContactPreferenceResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "contactPreference.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+                contact: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    channel: "email" | "sms" | "whatsapp" | "phone";
+                    /** @enum {string} */
+                    consent_status: "unknown" | "granted" | "withdrawn";
+                    /** Format: date-time */
+                    consented_at?: string | null;
+                    consent_source?: string | null;
+                    legal_basis?: string | null;
+                    preferences?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description `ContactPreferenceResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ContactPreferenceResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "contact.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `ContactResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["ContactResource"] & Record<string, never>)[];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "contact.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    first_name: string;
+                    last_name?: string | null;
+                    /** Format: email */
+                    email?: string | null;
+                    phone?: string | null;
+                    job_title?: string | null;
+                    is_primary?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description `ContactResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ContactResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "contact.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+                contact: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "contact.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+                contact: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    first_name?: string;
+                    last_name?: string | null;
+                    /** Format: email */
+                    email?: string | null;
+                    phone?: string | null;
+                    job_title?: string | null;
+                    is_primary?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description `ContactResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ContactResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "account.index": {
+        parameters: {
+            query?: {
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `AccountResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "account.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    type: "person" | "organization";
+                    name: string;
+                    /** Format: email */
+                    email?: string | null;
+                    phone?: string | null;
+                    document_type?: string | null;
+                    document_number?: string | null;
+                    zone?: string | null;
+                    custom_fields?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description `AccountResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "account.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `AccountResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "account.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "account.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    type?: "person" | "organization";
+                    name?: string;
+                    /** Format: email */
+                    email?: string | null;
+                    phone?: string | null;
+                    document_type?: string | null;
+                    document_number?: string | null;
+                    zone?: string | null;
+                    custom_fields?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description `AccountResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "currentTenant.show": {
         parameters: {
             query?: never;
@@ -731,6 +4067,784 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["CurrentTenantResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "tenantExport.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `TenantExportResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TenantExportResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "tenantExport.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                export: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `TenantExportResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TenantExportResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "tenant-exports.download": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                export: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Transfer-Encoding": "chunked";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example
+                         */
+                        message: string;
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "dataImport.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `DataImportResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DataImportResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "dataImport.preview": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 10240 kilobytes.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description `DataImportResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DataImportResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "dataImport.process": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                import: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mapping: {
+                        account: {
+                            name: string;
+                            type?: string | null;
+                            email?: string | null;
+                            phone?: string | null;
+                        };
+                        contact?: {
+                            first_name?: string | null;
+                            last_name?: string | null;
+                            email?: string | null;
+                            phone?: string | null;
+                        };
+                        custom_fields?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description `DataImportResource` */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DataImportResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example Este archivo ya fue enviado a importación.
+                         */
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "dataImport.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                import: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `DataImportResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DataImportResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "dataImport.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                import: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example
+                         */
+                        message: string;
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "accounts.orderIngestion": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    source: string;
+                    orders: {
+                        external_id: string;
+                        channel?: string | null;
+                        store?: string | null;
+                        /** @enum {string} */
+                        status?: "completed" | "cancelled" | "refunded" | "pending";
+                        currency?: string;
+                        /** Format: date-time */
+                        occurred_at: string;
+                        subtotal?: number;
+                        discount_total?: number;
+                        total?: number;
+                        margin?: number | null;
+                        promotion?: string[] | null;
+                        source_payload?: string[];
+                        customer?: {
+                            name?: string | null;
+                            /** @enum {string} */
+                            type?: "person" | "organization";
+                            document_type?: string | null;
+                            document_number?: string | null;
+                            /** Format: email */
+                            email?: string | null;
+                            phone?: string | null;
+                        };
+                        items: {
+                            external_id?: string | null;
+                            product_external_id?: string | null;
+                            sku?: string | null;
+                            product_name?: string;
+                            quantity: number;
+                            list_price?: number;
+                            unit_price?: number;
+                            discount?: number;
+                            total?: number;
+                            promotion?: string[] | null;
+                            pet_record_id?: number | null;
+                            category?: string | null;
+                            brand?: string | null;
+                            presentation?: string | null;
+                            /** @enum {string} */
+                            recurrence_type?: "consumption" | "replenishment" | "periodic_administration" | "follow_up" | "occasional";
+                            cycle_days?: number | null;
+                            reminder_days?: number | null;
+                            substitute_group?: string | null;
+                            attributes?: string[];
+                        }[];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["OrderResource"] & Record<string, never>)[];
+                        meta: {
+                            /** @constant */
+                            created: 0;
+                            /** @constant */
+                            updated: 0;
+                            /** @constant */
+                            unmatched: 0;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "insights.scores": {
+        parameters: {
+            query?: {
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "insights.cycles": {
+        parameters: {
+            query?: {
+                account_id?: number;
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "insights.backtest": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            evaluated_purchases: number;
+                            average_error_days: number | null;
+                            median_error_days: number | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "insights.recalculate": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        message: "Recálculo completado.";
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "domain.insights.insights.scoringRules_75": {
+        parameters: {
+            query: {
+                "priority_weights[churn_risk]": number;
+                "priority_weights[second_purchase_probability]": number;
+                "priority_weights[promo_sensitivity]": number;
+                churn_risk_cycles: number;
+                second_purchase_prior: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string;
+                    } | {
+                        data: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "domain.insights.insights.scoringRules_76": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    priority_weights: {
+                        churn_risk: number;
+                        second_purchase_probability: number;
+                        promo_sensitivity: number;
+                    };
+                    churn_risk_cycles: number;
+                    second_purchase_prior: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string;
+                    } | {
+                        data: unknown;
                     };
                 };
             };
@@ -916,6 +5030,1285 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "customObjectType.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `CustomObjectTypeResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CustomObjectTypeResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customObjectType.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                    label: string;
+                    plural_label: string;
+                    is_catalog?: boolean;
+                    fields: {
+                        key: string;
+                        label: string;
+                        /** @enum {string} */
+                        type: "text" | "number" | "date" | "email" | "boolean" | "select" | "calculated";
+                        required?: boolean;
+                        options?: string[];
+                        formula?: {
+                            /** @enum {string} */
+                            op?: "sum" | "subtract" | "multiply" | "divide" | "days_between" | "days_since" | "add_days";
+                            fields?: string[];
+                            left?: string;
+                            right?: string;
+                            from?: string;
+                            to?: string;
+                            field?: string;
+                            date?: string;
+                            days_field?: string;
+                            days?: number;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description `CustomObjectTypeResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CustomObjectTypeResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customObjectType.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                object: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customObjectType.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                object: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    key?: string;
+                    label?: string;
+                    plural_label?: string;
+                    is_catalog?: boolean;
+                    fields?: {
+                        key: string;
+                        label: string;
+                        /** @enum {string} */
+                        type: "text" | "number" | "date" | "email" | "boolean" | "select" | "calculated";
+                        required?: boolean;
+                        options?: string[];
+                        formula?: {
+                            /** @enum {string} */
+                            op?: "sum" | "subtract" | "multiply" | "divide" | "days_between" | "days_since" | "add_days";
+                            fields?: string[];
+                            left?: string;
+                            right?: string;
+                            from?: string;
+                            to?: string;
+                            field?: string;
+                            date?: string;
+                            days_field?: string;
+                            days?: number;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description `CustomObjectTypeResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CustomObjectTypeResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "order.index": {
+        parameters: {
+            query?: {
+                account_id?: number;
+                channel?: string;
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `OrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["OrderResource"] & Record<string, never>)[];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "order.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                order: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `OrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OrderResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "priceList.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `PriceListResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["PriceListResource"] & Record<string, never>)[];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "priceList.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                    name: string;
+                    currency?: string;
+                    /** Format: date-time */
+                    starts_at?: string | null;
+                    /** Format: date-time */
+                    ends_at?: string | null;
+                    is_active?: boolean;
+                    items?: {
+                        product_id?: number;
+                        unit_price?: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description `PriceListResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PriceListResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "priceList.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                priceList: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    key?: string;
+                    name?: string;
+                    currency?: string;
+                    /** Format: date-time */
+                    starts_at?: string | null;
+                    /** Format: date-time */
+                    ends_at?: string | null;
+                    is_active?: boolean;
+                    items?: {
+                        product_id?: number;
+                        unit_price?: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description `PriceListResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PriceListResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "product.index": {
+        parameters: {
+            query?: {
+                category?: string;
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `ProductResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ProductResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "product.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sku?: string | null;
+                    name: string;
+                    category?: string | null;
+                    brand?: string | null;
+                    presentation?: string | null;
+                    /** @enum {string} */
+                    recurrence_type?: "consumption" | "replenishment" | "periodic_administration" | "follow_up" | "occasional";
+                    cycle_days?: number | null;
+                    reminder_days?: number | null;
+                    substitute_group?: string | null;
+                    is_active?: boolean;
+                    attributes?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description `ProductResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ProductResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "product.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                product: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "product.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                product: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    sku?: string | null;
+                    name?: string;
+                    category?: string | null;
+                    brand?: string | null;
+                    presentation?: string | null;
+                    /** @enum {string} */
+                    recurrence_type?: "consumption" | "replenishment" | "periodic_administration" | "follow_up" | "occasional";
+                    cycle_days?: number | null;
+                    reminder_days?: number | null;
+                    substitute_group?: string | null;
+                    is_active?: boolean;
+                    attributes?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description `ProductResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ProductResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "product.sync": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    source: string;
+                    products: {
+                        external_id: string;
+                        sku?: string | null;
+                        name: string;
+                        category?: string | null;
+                        brand?: string | null;
+                        presentation?: string | null;
+                        /** @enum {string} */
+                        recurrence_type?: "consumption" | "replenishment" | "periodic_administration" | "follow_up" | "occasional";
+                        cycle_days?: number | null;
+                        reminder_days?: number | null;
+                        substitute_group?: string | null;
+                        is_active?: boolean;
+                        attributes?: string[];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ProductResource"][];
+                        meta: unknown[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customRecord.index": {
+        parameters: {
+            query?: {
+                account_id?: number;
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                object: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `CustomRecordResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["CustomRecordResource"] & Record<string, never>)[];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description An error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example El campo de filtro no existe.
+                         */
+                        message: string;
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customRecord.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                object: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CustomRecordResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CustomRecordResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customRecord.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                object: string;
+                record: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customRecord.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                object: string;
+                record: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CustomRecordResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomRecordResource"];
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "segment.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "segment.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Segment"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "segment.fields": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            fields: unknown[];
+                            operators: [
+                                "=",
+                                "!=",
+                                ">",
+                                ">=",
+                                "<",
+                                "<=",
+                                "contains",
+                                "is_set",
+                                "is_not_set"
+                            ];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "segment.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The segment ID */
+                segment: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "segment.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The segment ID */
+                segment: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Segment"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "segment.members": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The segment ID */
+                segment: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "segment.evaluate": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The segment ID */
+                segment: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            members_count: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "plan.index": {
         parameters: {
             query?: never;
@@ -1043,6 +6436,47 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "tenantAdmin.destroy": {
+        parameters: {
+            query: {
+                confirm_slug: "";
+            };
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description An error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example No se pudieron eliminar los archivos del tenant.
+                         */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "tenantAdmin.update": {

@@ -1,5 +1,7 @@
 import {
   Building2,
+  ContactRound,
+  Database,
   ChartColumn,
   BriefcaseBusiness,
   House,
@@ -9,6 +11,9 @@ import {
   ShieldCheck,
   ShoppingBag,
   Users,
+  Upload,
+  Box,
+  ReceiptText,
 } from "lucide-react";
 
 import type { NavIcon } from "@/lib/navigation";
@@ -23,4 +28,9 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   analytics: ChartColumn,
   security: ShieldCheck,
   companies: Building2,
+  accounts: ContactRound,
+  objects: Database,
+  upload: Upload,
+  catalog: Box,
+  orders: ReceiptText,
 };

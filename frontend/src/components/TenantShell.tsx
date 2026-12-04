@@ -106,7 +106,10 @@ export function TenantShell({ children }: { children: ReactNode }) {
         caption={session.tenant.name}
         sections={sections}
         user={{ name: session.me.name, detail: role }}
-        createActions={session.tenant.permissions.includes("users.manage") ? [{ label: "Nuevo usuario", href: createHref("/usuarios") }] : []}
+        createActions={[
+          ...(session.tenant.permissions.includes("accounts.manage") ? [{ label: "Nueva cuenta", href: createHref("/cuentas") }] : []),
+          ...(session.tenant.permissions.includes("users.manage") ? [{ label: "Nuevo usuario", href: createHref("/usuarios") }] : []),
+        ]}
         securityHref="/seguridad"
         onLogout={logout}
         notice={

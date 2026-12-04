@@ -1,6 +1,11 @@
 <?php
 
+use App\Domain\Accounts\Actions\GenerateCommercialTasks;
+use App\Domain\Communications\Actions\MaterializeDueJourneys;
+use App\Domain\Insights\Actions\RecalculateAccountInsights;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Laravel\Pennant\Feature;
 
 /*
 |--------------------------------------------------------------------------
@@ -18,3 +23,22 @@ Schedule::command('tenants:run activitylog:clean')->dailyAt('03:00')->onOneServe
 Schedule::command('activitylog:clean')->dailyAt('03:30')->onOneServer();
 
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
+
+Artisan::command('insights:recalculate', function (RecalculateAccountInsights $recalculate): void {
+    if (Feature::active('b2c')) {
+        $recalculate->handle();
+    }
+})->purpose('Recalculate purchase cycles, scores and segments of the current tenant');
+Schedule::command('tenants:run insights:recalculate')->dailyAt('02:00')->onOneServer();
+
+Artisan::command('commercial:generate-tasks', function (GenerateCommercialTasks $generate): void {
+    if (Feature::active('b2c')) {
+        $this->info('Generated '.$generate->handle().' new follow-up tasks.');
+    }
+})->purpose('Fill the commercial inbox from purchase cycles, segments and scores');
+Schedule::command('tenants:run commercial:generate-tasks')->dailyAt('06:00')->onOneServer();
+
+Artisan::command('communications:dispatch-due', function (MaterializeDueJourneys $materialize): void {
+    $this->info('Queued '.$materialize->handle().' communication(s).');
+})->purpose('Schedule and queue the journey messages that are due');
+Schedule::command('tenants:run communications:dispatch-due')->dailyAt('06:30')->onOneServer();

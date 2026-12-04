@@ -386,7 +386,7 @@ Todas las tablas llevan `tenant_id`, `created_at` y `updated_at` (se omiten abaj
 | `tenant_user` | `tenant_id`, `user_id` (un usuario puede pertenecer a varios tenants) |
 | `subscriptions` | `tenant_id`, `plan`, `status`, `current_period_end`, `gateway_ref` |
 | `field_definitions` | `entity`, `key`, `type` (incluye `computed`), `options JSONB`, `formula JSONB`, `required` |
-| `custom_object_types` | `key`, `name` |
+| `custom_object_types` | `key`, `label`, `plural_label`, `is_catalog`, `fields JSONB` (incluye cálculos) |
 | `custom_records` | `object_type_id`, `account_id`, `data JSONB` |
 
 ### Cuentas y contactos
@@ -395,6 +395,7 @@ Todas las tablas llevan `tenant_id`, `created_at` y `updated_at` (se omiten abaj
 |---|---|
 | `accounts` | `type` (`organization`/`person`), `name`, `document`, `zone`, `owner_user_id`, `price_list_id`, `custom_fields JSONB` |
 | `contacts` | `account_id`, `is_primary`, `first_name`, `last_name`, `role`, `phone`, `email`, `preferred_channel`, `custom_fields JSONB` |
+| `account_activities` | `account_id`, `actor_id`, `type`, `title`, `description`, `occurred_at`, `due_at`, `completed_at` |
 | `account_identities` | `account_id`, `source`, `external_id` (para unificar canales y sistemas) |
 | `contact_consents` | `contact_id`, `channel`, `status`, `granted_at`, `source` |
 
@@ -587,67 +588,69 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 
 ### Fase 2: Extensibilidad y CRM base
 
-- [ ] **Modelo de cuentas:** `accounts` (persona u organización) y `contacts`, con ficha unificada para cuentas persona
-- [ ] `field_definitions` y `custom_fields JSONB` con índice GIN
-- [ ] Campos calculados (fórmulas o reglas sobre otros campos y fechas)
-- [ ] Validación del backend generada desde las definiciones
-- [ ] Objetos personalizados vinculados a cuentas
-- [ ] Catálogos configurables
-- [ ] Actividades y línea de tiempo
-- [ ] Importación CSV/Excel con mapeo de columnas, en segundo plano
-- [ ] Exportación y borrado completo de un tenant
-- [ ] Front: formularios y tablas dibujados desde metadatos
+- [x] **Modelo de cuentas:** `accounts` (persona u organización) y `contacts`, con ficha unificada para cuentas persona
+- [x] `field_definitions` y `custom_fields JSONB` con índice GIN
+- [x] Campos calculados (fórmulas o reglas sobre otros campos y fechas)
+- [x] Validación del backend generada desde las definiciones
+- [x] Objetos personalizados vinculados a cuentas
+- [x] Catálogos configurables
+- [x] Actividades y línea de tiempo
+- [x] Importación CSV/Excel con mapeo de columnas, en segundo plano
+- [x] Exportación y borrado completo de un tenant
+- [x] Front: formularios y tablas dibujados desde metadatos
 
 **Criterio de salida:** un usuario crea una cuenta persona y una cuenta empresa con varios contactos, crea un objeto personalizado con un campo calculado, lo vincula y filtra por él, sin tocar código.
 
 ### Fase 3: Catálogo y transacciones
 
-- [ ] Catálogo con atributos de recurrencia, marca, presentación y grupos de sustitutos
-- [ ] Listas de precio
-- [ ] `orders` y `order_items` con precio de lista, descuento y promoción por línea
-- [ ] Primer conector (eSuite: órdenes, clientes, productos) y conectores genéricos de respaldo
-- [ ] Upsert idempotente sobre `(tenant_id, source, external_id)`
-- [ ] Resolución de identidad por documento, teléfono o email, con fusión manual de duplicados
-- [ ] Vista 360 de la cuenta: objetos vinculados, historial por canal, productos habituales y observaciones
-- [ ] Preferencias de comunicación y consentimiento por contacto
-- [ ] Carga histórica (12 meses) del primer cliente
+- [x] Catálogo con atributos de recurrencia, marca, presentación y grupos de sustitutos
+- [x] Listas de precio
+- [x] `orders` y `order_items` con precio de lista, descuento y promoción por línea
+- [ ] Primer conector eSuite (pendiente revisar API y autenticación con Holanda Pets)
+- [x] API genérica de sincronización y upsert idempotente sobre `(tenant_id, source, external_id)`
+- [x] Resolución de identidad por documento, teléfono o email, con fusión manual de duplicados
+- [x] Vista 360 de la cuenta: objetos vinculados, historial de compras/canales y contactos
+- [x] Preferencias de comunicación y consentimiento por contacto
+- [ ] Carga histórica (12 meses) del primer cliente, pendiente de datos/acceso eSuite
 
 **Criterio de salida:** al menos el 80 % de las ventas reales del primer cliente queda asociado a una cuenta identificada. La meta se valida con el cliente.
 
 ### Fase 4: Recurrencia, puntajes y segmentación
 
-- [ ] Intervalos entre compras con `LAG()`
-- [ ] `account_product_cycles`: promedio, desviación, patrón y próxima fecha estimada
-- [ ] Respaldo con el ciclo del producto cuando hay menos de 3 compras
-- [ ] Marca y presentación habituales; detección de cambios y sustitutos
-- [ ] Recálculo incremental y nocturno
-- [ ] `account_scores`: riesgo de abandono, probabilidad de segunda compra, sensibilidad promocional y prioridad (por reglas configurables)
-- [ ] Motor de reglas de segmentos (JSON → query builder), que puede usar puntajes y campos personalizados
-- [ ] `segment_memberships` con historial
-- [ ] Constructor visual de reglas en el front
+- [x] Intervalos entre compras con `LAG()`
+- [x] `account_product_cycles`: promedio, desviación, patrón y próxima fecha estimada
+- [x] Respaldo con el ciclo del producto cuando hay menos de 3 compras
+- [x] Marca y presentación habituales; detección de cambios y sustitutos
+- [x] Recálculo incremental y nocturno
+- [x] `account_scores`: riesgo de abandono, probabilidad de segunda compra, sensibilidad promocional y prioridad (por reglas configurables)
+- [x] Motor de reglas de segmentos (JSON → query builder), que puede usar puntajes y campos personalizados
+- [x] `segment_memberships` con historial
+- [x] Constructor visual de reglas en el front
 
-**Criterio de salida:** una prueba hacia atrás sobre el histórico mide el error promedio en días de la próxima compra estimada, y el cliente valida los segmentos.
+**Criterio de salida:** la medición retrospectiva está implementada en `GET /api/insights/backtest`; su resultado sobre datos reales y la validación de segmentos por el cliente quedan pendientes de importar el histórico de Holanda Pets.
 
 ### Fase 5: Gestión comercial y comunicaciones
 
 **Asesores**
-- [ ] Bandejas configurables: reposición próxima, recompra vencida, segmentos atrasados, cuentas con potencial de subir
-- [ ] Ordenamiento por el puntaje de prioridad
-- [ ] Registro del resultado del contacto
-- [ ] Filtros por asesor, canal, producto y segmento
+- [x] Bandejas configurables por tenant: reposición próxima, recompra vencida, segmentos atrasados y potencial de subir (`docs/commercial-inbox.md`)
+- [x] Ordenamiento por el puntaje de prioridad
+- [x] Registro del resultado del contacto y creación de seguimientos
+- [x] Filtros por asesor, canal, producto y segmento
 
 **Comunicaciones**
-- [ ] Canales email, SMS y WhatsApp con las credenciales de cada tenant
-- [ ] Plantillas con variables de cuenta, contacto, objetos vinculados, producto y presentación
-- [ ] Journeys relativos a una fecha (antes, el mismo día o después)
-- [ ] Supresión automática si la cuenta ya compró
-- [ ] Límite de frecuencia y deduplicación con `message_log`
-- [ ] Consentimiento y bajas (Ley 1581 de 2012)
-- [ ] Webhooks de entrada para estados y respuestas
-- [ ] Modo de prueba de journeys y monitoreo de errores
-- [ ] Tareas automáticas para asesores
+- [x] Canales email, SMS y WhatsApp a través de un relay HTTP con credenciales cifradas por tenant
+- [x] Plantillas con variables de cuenta, contacto, objetos vinculados, producto y presentación (catálogo en `GET /api/communications/variables`)
+- [x] Journeys relativos a una fecha (antes, el mismo día o después)
+- [x] Supresión automática si la cuenta ya compró el mismo producto
+- [x] Límite de frecuencia y deduplicación con `communication_messages`
+- [x] Verificación de consentimiento concedido y retiro por canal
+- [x] Webhooks de entrada firmados para estados y respuestas
+- [x] Modo de prueba, vista previa ficticia, bitácora y reintento de errores
+- [x] Tareas automáticas para asesores a partir del ciclo de recompra
 
 **Criterio de salida:** un piloto con un grupo pequeño de clientes reales recibe recordatorios, sin envíos duplicados ni a contactos sin consentimiento.
+
+> Estado: funcionalidad completa y probada (`tests/Feature/Crm/CommercialInboxTest.php`, `CommunicationsTest.php`). El criterio de salida sigue pendiente: falta el piloto con clientes reales y un gateway de envío configurado.
 
 ### Fase 6: Integraciones y recompra
 

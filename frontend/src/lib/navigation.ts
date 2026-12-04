@@ -12,7 +12,12 @@ export type NavIcon =
   | "sales"
   | "analytics"
   | "security"
-  | "companies";
+  | "companies"
+  | "accounts"
+  | "objects"
+  | "upload"
+  | "catalog"
+  | "orders";
 
 export type NavItem = {
   href: string;
@@ -35,11 +40,21 @@ export type Access = {
 
 export const TENANT_NAV: readonly NavItem[] = [
   { href: "/", label: "Inicio", section: "Trabajo", icon: "home" },
+  { href: "/cuentas", label: "Cuentas", section: "Trabajo", icon: "accounts", permission: "accounts.view" },
+  { href: "/objetos-personalizados", label: "Objetos y catálogos", section: "Trabajo", icon: "objects", permission: "accounts.view" },
+  { href: "/catalogo", label: "Catálogo y precios", section: "Trabajo", icon: "catalog", permission: "accounts.view" },
+  { href: "/ordenes", label: "Órdenes", section: "Trabajo", icon: "orders", permission: "accounts.view" },
+  { href: "/inteligencia", label: "Inteligencia de compra", section: "Módulos", icon: "analytics", permission: "accounts.view", feature: "b2c" },
+  { href: "/segmentos", label: "Segmentos", section: "Módulos", icon: "users", permission: "accounts.view", feature: "b2c" },
+  { href: "/bandeja-comercial", label: "Bandeja comercial", section: "Trabajo", icon: "sales", permission: "accounts.view", feature: "b2c" },
+  { href: "/comunicaciones", label: "Comunicaciones", section: "Módulos", icon: "orders", permission: "accounts.view", feature: "b2c" },
+  { href: "/importaciones", label: "Importar datos", section: "Trabajo", icon: "upload", permission: "accounts.manage" },
   // Modules: the screens arrive in later phases; the menu already follows the flags.
   { href: "/retail", label: "Retail y recurrencia", section: "Módulos", icon: "retail", feature: "b2c" },
   { href: "/ventas", label: "Ventas B2B", section: "Módulos", icon: "sales", feature: "b2b" },
   { href: "/analitica", label: "Analítica", section: "Módulos", icon: "analytics", feature: "analytics" },
   { href: "/usuarios", label: "Usuarios", section: "Administración", icon: "users", permission: "users.view" },
+  { href: "/campos-personalizados", label: "Campos personalizados", section: "Administración", icon: "settings", permission: "accounts.manage" },
   { href: "/auditoria", label: "Auditoría", section: "Administración", icon: "audit", permission: "audit.view" },
   { href: "/configuracion", label: "Configuración", section: "Administración", icon: "settings", permission: "settings.manage" },
   { href: "/seguridad", label: "Mi seguridad", section: "Mi cuenta", icon: "security" },
