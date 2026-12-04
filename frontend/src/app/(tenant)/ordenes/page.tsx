@@ -28,7 +28,10 @@ function OrdersScreen() {
       setError("");
     } catch (caught) { setError(errorMessage(caught, "No se pudieron cargar las órdenes.")); }
   }, [queryChannel]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
   const channels = [...new Set((orders ?? []).map((order) => order.channel).filter((value): value is string => Boolean(value)))];
   return <div className="space-y-6">
     <PageHeader title="Órdenes" description="Ventas por canal, cuenta, productos, descuentos y promociones." />

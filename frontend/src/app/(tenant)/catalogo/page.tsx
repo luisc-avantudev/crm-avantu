@@ -15,7 +15,6 @@ import { useAction } from "@/lib/useAction";
 type Product = { id: number; sku: string | null; name: string; category: string | null; brand: string | null; presentation: string | null; recurrence_type: string; cycle_days: number | null; reminder_days: number | null; substitute_group: string | null; is_active: boolean };
 type PriceItem = { product_id: number; product_name: string; sku: string | null; unit_price: string };
 type PriceList = { id: number; key: string; name: string; currency: string; is_active: boolean; starts_at: string | null; ends_at: string | null; items: PriceItem[] };
-type Resource<T> = { data: T };
 type Page<T> = { data: T[]; meta: { total: number } };
 type Row = { product_id: string; unit_price: string };
 type ProductEditor = Product | "new" | null;
@@ -56,7 +55,10 @@ function CatalogScreen() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

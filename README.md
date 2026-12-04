@@ -632,14 +632,14 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 ### Fase 5: Gestión comercial y comunicaciones
 
 **Asesores**
-- [ ] Bandejas configurables: ya está implementada la reposición próxima; quedan las vistas de segmentos atrasados y potencial de subir
+- [x] Bandejas configurables por tenant: reposición próxima, recompra vencida, segmentos atrasados y potencial de subir (`docs/commercial-inbox.md`)
 - [x] Ordenamiento por el puntaje de prioridad
 - [x] Registro del resultado del contacto y creación de seguimientos
 - [x] Filtros por asesor, canal, producto y segmento
 
 **Comunicaciones**
 - [x] Canales email, SMS y WhatsApp a través de un relay HTTP con credenciales cifradas por tenant
-- [ ] Plantillas con variables de cuenta, contacto, objetos vinculados, producto y presentación
+- [x] Plantillas con variables de cuenta, contacto, objetos vinculados, producto y presentación (catálogo en `GET /api/communications/variables`)
 - [x] Journeys relativos a una fecha (antes, el mismo día o después)
 - [x] Supresión automática si la cuenta ya compró el mismo producto
 - [x] Límite de frecuencia y deduplicación con `communication_messages`
@@ -649,6 +649,8 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 - [x] Tareas automáticas para asesores a partir del ciclo de recompra
 
 **Criterio de salida:** un piloto con un grupo pequeño de clientes reales recibe recordatorios, sin envíos duplicados ni a contactos sin consentimiento.
+
+> Estado: funcionalidad completa y probada (`tests/Feature/Crm/CommercialInboxTest.php`, `CommunicationsTest.php`). El criterio de salida sigue pendiente: falta el piloto con clientes reales y un gateway de envío configurado.
 
 ### Fase 6: Integraciones y recompra
 

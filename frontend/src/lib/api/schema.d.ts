@@ -140,6 +140,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/commercial/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["commercialInbox.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/inbox/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runs the inbox rules now (they also run every day at 06:00) */
+        post: operations["commercialInbox.generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/inbox-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["domain.accounts.commercialInbox.settings_51"];
+        put: operations["domain.accounts.commercialInbox.settings_52"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commercial/activities/{activity}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["commercialInbox.outcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/field-definitions": {
         parameters: {
             query?: never;
@@ -172,23 +237,7 @@ export interface paths {
         patch: operations["fieldDefinition.update"];
         trace?: never;
     };
-    "/commercial/inbox": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["commercialInbox.index"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/commercial/activities/{activity}/outcome": {
+    "/webhooks/communications/{tenantSlug}": {
         parameters: {
             query?: never;
             header?: never;
@@ -197,7 +246,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["commercialInbox.outcome"];
+        post: operations["communications.communicationWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -211,8 +260,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["domain.communications.communication.settings_51"];
-        put: operations["domain.communications.communication.settings_52"];
+        get: operations["communicationSettings.show"];
+        put: operations["communicationSettings.update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -229,7 +278,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["communication.rotateWebhookSecret"];
+        /** Generates a new webhook signing secret and shows it this one time */
+        post: operations["communicationSettings.rotateWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/variables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Variables a template can use for this tenant, with their labels */
+        get: operations["communicationTemplate.variables"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -243,9 +310,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["communication.templates"];
+        get: operations["communicationTemplate.index"];
         put?: never;
-        post: operations["communication.storeTemplate"];
+        post: operations["communicationTemplate.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -262,10 +329,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["communication.deleteTemplate"];
+        /** Templates are deactivated, never deleted: sent messages keep pointing to them */
+        delete: operations["communicationTemplate.destroy"];
         options?: never;
         head?: never;
-        patch: operations["communication.updateTemplate"];
+        patch: operations["communicationTemplate.update"];
         trace?: never;
     };
     "/communications/journeys": {
@@ -275,25 +343,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["communication.journeys"];
+        get: operations["communicationJourney.index"];
         put?: never;
-        post: operations["communication.storeJourney"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/communications/journeys/{journey}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["communication.preview"];
+        post: operations["communicationJourney.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -310,10 +362,28 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["communication.deleteJourney"];
+        /** Journeys are paused, never deleted: their messages stay in the log */
+        delete: operations["communicationJourney.destroy"];
         options?: never;
         head?: never;
-        patch: operations["communication.updateJourney"];
+        patch: operations["communicationJourney.update"];
+        trace?: never;
+    };
+    "/communications/journeys/{journey}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renders the journey's template with fictitious data: a preview never exposes a customer */
+        post: operations["communicationJourney.preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/communications/messages": {
@@ -323,7 +393,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["communication.messages"];
+        /** The message log, newest first */
+        get: operations["communicationMessage.index"];
         put?: never;
         post?: never;
         delete?: never;
@@ -341,7 +412,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["communication.retry"];
+        post: operations["communicationMessage.retry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -357,23 +428,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["communication.dispatchDue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/webhooks/communications/{tenantSlug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["communications.communicationWebhook"];
+        /** Runs the daily scheduling now */
+        post: operations["communicationMessage.dispatchDue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -645,6 +701,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** How far the estimated next purchase was from the real one, over the purchase history */
         get: operations["insights.backtest"];
         put?: never;
         post?: never;
@@ -663,6 +720,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Recalculates now (it also runs every night at 02:00) */
         post: operations["insights.recalculate"];
         delete?: never;
         options?: never;
@@ -677,8 +735,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["domain.insights.insights.scoringRules_71"];
-        put: operations["domain.insights.insights.scoringRules_72"];
+        get: operations["domain.insights.insights.scoringRules_75"];
+        put: operations["domain.insights.insights.scoringRules_76"];
         post?: never;
         delete?: never;
         options?: never;
@@ -963,6 +1021,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/segments/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fields and operators the rule builder can use */
+        get: operations["segment.fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/segments/{segment}": {
         parameters: {
             query?: never;
@@ -1126,7 +1201,7 @@ export interface components {
         AccountActivityResource: {
             id: number;
             account_id: number;
-            account_name?: string;
+            account_name?: string | null;
             priority: number | null;
             actor?: string | null;
             assigned_to: number | null;
@@ -1135,6 +1210,7 @@ export interface components {
             product_name?: string | null;
             segment_id: number | null;
             segment_name?: string | null;
+            queue: string | null;
             channel: string | null;
             outcome: string | null;
             outcome_note: string | null;
@@ -1150,36 +1226,6 @@ export interface components {
             /** Format: date-time */
             created_at: string | null;
         };
-        /** AccountProductCycle */
-        AccountProductCycle: {
-            id: number;
-            tenant_id: number;
-            account_id: number;
-            product_id: number;
-            purchase_count: number;
-            average_days: string | null;
-            standard_deviation_days: string | null;
-            pattern: string;
-            cycle_source: string;
-            cycle_days: number | null;
-            reminder_days: number | null;
-            /** Format: date-time */
-            last_order_at: string | null;
-            /** Format: date-time */
-            next_estimated_at: string | null;
-            /** Format: date-time */
-            reminder_at: string | null;
-            habitual_brand: string | null;
-            habitual_presentation: string | null;
-            substitute_group: string | null;
-            brand_changed: boolean;
-            presentation_changed: boolean;
-            substitute_changed: boolean;
-            /** Format: date-time */
-            created_at: string | null;
-            /** Format: date-time */
-            updated_at: string | null;
-        };
         /** AccountResource */
         AccountResource: {
             id: number;
@@ -1190,30 +1236,11 @@ export interface components {
             document_type: string | null;
             document_number: string | null;
             zone: string | null;
-            custom_fields: unknown[];
+            custom_fields: {
+                [key: string]: unknown;
+            };
             contacts_count?: number;
             contacts?: components["schemas"]["ContactResource"][];
-            /** Format: date-time */
-            created_at: string | null;
-            /** Format: date-time */
-            updated_at: string | null;
-        };
-        /** AccountScore */
-        AccountScore: {
-            id: number;
-            tenant_id: number;
-            account_id: number;
-            churn_risk: string;
-            second_purchase_probability: string;
-            promo_sensitivity: string;
-            priority: string;
-            total_orders: number;
-            average_order_value: string;
-            /** Format: date-time */
-            last_order_at: string | null;
-            components: unknown[];
-            /** Format: date-time */
-            calculated_at: string | null;
             /** Format: date-time */
             created_at: string | null;
             /** Format: date-time */
@@ -1271,7 +1298,9 @@ export interface components {
             anchor: string;
             offset_days: number;
             is_active: boolean;
-            settings: unknown[];
+            settings: {
+                segment_id?: number | null;
+            };
             /** Format: date-time */
             created_at: string | null;
             /** Format: date-time */
@@ -1298,7 +1327,9 @@ export interface components {
             provider_message_id: string | null;
             suppression_reason: string | null;
             error: string | null;
-            metadata: unknown[];
+            metadata: {
+                [key: string]: unknown;
+            };
             /** Format: date-time */
             created_at: string | null;
             /** Format: date-time */
@@ -1331,7 +1362,9 @@ export interface components {
             consented_at: string | null;
             consent_source: string | null;
             legal_basis: string | null;
-            preferences: unknown[];
+            preferences: {
+                [key: string]: unknown;
+            };
         };
         /** ContactResource */
         ContactResource: {
@@ -1375,7 +1408,16 @@ export interface components {
             label: string;
             plural_label: string;
             is_catalog: boolean;
-            fields: unknown[];
+            fields: {
+                key: string;
+                label: string;
+                type: string;
+                required?: boolean;
+                options?: string[];
+                formula?: {
+                    [key: string]: unknown;
+                };
+            }[];
             records_count?: number;
             /** Format: date-time */
             created_at: string | null;
@@ -1388,7 +1430,9 @@ export interface components {
             object_type_id: number;
             account_id: number | null;
             account_name?: string | null;
-            data: unknown[];
+            data: {
+                [key: string]: unknown;
+            };
             /** Format: date-time */
             created_at: string | null;
             /** Format: date-time */
@@ -1398,12 +1442,14 @@ export interface components {
         DataImportResource: {
             id: number;
             original_name: string;
-            headers: unknown[] | null;
+            headers: string[] | null;
             status: string;
             total_rows: number;
             imported_rows: number;
             failed_rows: number;
-            errors: unknown[] | null;
+            errors: {
+                [key: string]: unknown;
+            }[] | null;
             /** Format: date-time */
             completed_at: string | null;
             /** Format: date-time */
@@ -1417,7 +1463,7 @@ export interface components {
             type: string;
             is_required: boolean;
             is_active: boolean;
-            options: unknown[];
+            options: string[];
             position: number;
             /** Format: date-time */
             created_at: string | null;
@@ -1454,7 +1500,9 @@ export interface components {
             unit_price: string;
             discount: string;
             total: string;
-            promotion: unknown[] | null;
+            promotion: {
+                [key: string]: unknown;
+            } | null;
             pet_record_id: number | null;
         };
         /** OrderResource */
@@ -1474,7 +1522,9 @@ export interface components {
             discount_total: string;
             total: string;
             margin: string | null;
-            promotion: unknown[] | null;
+            promotion: {
+                [key: string]: unknown;
+            } | null;
             items?: components["schemas"]["OrderItemResource"][];
         };
         /** PriceListResource */
@@ -1510,25 +1560,7 @@ export interface components {
             reminder_days: number | null;
             substitute_group: string | null;
             is_active: boolean;
-            attributes: {
-                id?: number;
-                tenant_id?: number;
-                source?: string;
-                external_id?: string | null;
-                sku?: string | null;
-                name?: string;
-                category?: string | null;
-                brand?: string | null;
-                presentation?: string | null;
-                recurrence_type?: string;
-                cycle_days?: number | null;
-                reminder_days?: number | null;
-                substitute_group?: string | null;
-                is_active?: string;
-                attributes?: string;
-                created_at?: string | null;
-                updated_at?: string | null;
-            };
+            attributes: unknown;
         };
         /** Segment */
         Segment: {
@@ -1537,26 +1569,17 @@ export interface components {
             key: string;
             name: string;
             description: string | null;
-            rules: unknown[];
+            rules: {
+                operator?: string;
+                conditions?: {
+                    field: string;
+                    operator: string;
+                    value?: string | null;
+                }[];
+            };
             is_active: boolean;
             /** Format: date-time */
             evaluated_at: string | null;
-            /** Format: date-time */
-            created_at: string | null;
-            /** Format: date-time */
-            updated_at: string | null;
-        };
-        /** SegmentMembership */
-        SegmentMembership: {
-            id: number;
-            tenant_id: number;
-            segment_id: number;
-            account_id: number;
-            /** Format: date-time */
-            entered_at: string;
-            /** Format: date-time */
-            exited_at: string | null;
-            snapshot: unknown[];
             /** Format: date-time */
             created_at: string | null;
             /** Format: date-time */
@@ -1792,7 +1815,9 @@ export interface operations {
                             document_type: string | null;
                             document_number: string | null;
                             zone: string | null;
-                            custom_fields: unknown[];
+                            custom_fields: {
+                                [key: string]: unknown;
+                            };
                             contacts_count: number | Record<string, never>;
                             contacts: components["schemas"]["ContactResource"][];
                             /** Format: date-time */
@@ -1803,7 +1828,7 @@ export interface operations {
                         activities: {
                             id: number;
                             account_id: number;
-                            account_name: string | Record<string, never>;
+                            account_name: string | null | Record<string, never>;
                             priority: number | null;
                             actor: string | null | Record<string, never>;
                             assigned_to: number | null;
@@ -1812,6 +1837,7 @@ export interface operations {
                             product_name: string | null | Record<string, never>;
                             segment_id: number | null;
                             segment_name: string | null | Record<string, never>;
+                            queue: string | null;
                             channel: string | null;
                             outcome: string | null;
                             outcome_note: string | null;
@@ -1843,7 +1869,9 @@ export interface operations {
                             discount_total: string;
                             total: string;
                             margin: string | null;
-                            promotion: unknown[] | null;
+                            promotion: {
+                                [key: string]: unknown;
+                            } | null;
                             items: components["schemas"]["OrderItemResource"][];
                         }[];
                         linked_objects: {
@@ -1851,7 +1879,9 @@ export interface operations {
                             key: string;
                             records: {
                                 id: number;
-                                data: unknown[];
+                                data: {
+                                    [key: string]: unknown;
+                                };
                             }[];
                         }[];
                     };
@@ -2212,6 +2242,296 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "commercialInbox.index": {
+        parameters: {
+            query?: {
+                queue?: "upcoming_replenishment" | "overdue_repurchase" | "lagging_segments" | "upsell";
+                assigned_to?: number;
+                channel?: "phone" | "email" | "sms" | "whatsapp";
+                product_id?: number;
+                segment_id?: number;
+                status?: "open" | "overdue" | "completed" | "all";
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `AccountActivityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountActivityResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                            queues: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "commercialInbox.generate": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @constant */
+                            created: 0;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "domain.accounts.commercialInbox.settings_51": {
+        parameters: {
+            query: {
+                "upcoming_replenishment[enabled]": boolean;
+                "upcoming_replenishment[days_ahead]": number;
+                "overdue_repurchase[enabled]": boolean;
+                "overdue_repurchase[grace_days]": number;
+                "overdue_repurchase[max_days_overdue]": number;
+                "lagging_segments[enabled]": boolean;
+                "lagging_segments[segment_ids][]"?: number[];
+                "lagging_segments[days_without_purchase]": number;
+                "upsell[enabled]": boolean;
+                "upsell[min_orders]": number;
+                "upsell[max_churn_risk]": number;
+                "upsell[below_average_ratio]": number;
+                default_channel: "phone" | "email" | "sms" | "whatsapp";
+                default_assignee: number | null;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "domain.accounts.commercialInbox.settings_52": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    upcoming_replenishment: {
+                        enabled: boolean;
+                        days_ahead: number;
+                    };
+                    overdue_repurchase: {
+                        enabled: boolean;
+                        grace_days: number;
+                        max_days_overdue: number;
+                    };
+                    lagging_segments: {
+                        enabled: boolean;
+                        segment_ids: number[];
+                        days_without_purchase: number;
+                    };
+                    upsell: {
+                        enabled: boolean;
+                        min_orders: number;
+                        max_churn_risk: number;
+                        below_average_ratio: number;
+                    };
+                    /** @enum {string} */
+                    default_channel: "phone" | "email" | "sms" | "whatsapp";
+                    default_assignee: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "commercialInbox.outcome": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                activity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    outcome: "contacted" | "no_answer" | "purchase" | "follow_up" | "not_interested";
+                    outcome_note?: string | null;
+                    /** Format: date-time */
+                    follow_up_at?: string | null;
+                    assigned_to?: number | null;
+                    /** @enum {string|null} */
+                    channel?: "phone" | "email" | "sms" | "whatsapp" | null;
+                };
+            };
+        };
+        responses: {
+            /** @description `AccountActivityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountActivityResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "fieldDefinition.index": {
         parameters: {
             query?: never;
@@ -2396,119 +2716,50 @@ export interface operations {
             };
         };
     };
-    "commercialInbox.index": {
-        parameters: {
-            query?: {
-                assigned_to?: number;
-                channel?: "phone" | "email" | "sms" | "whatsapp";
-                product_id?: number;
-                segment_id?: number;
-                status?: "open" | "overdue" | "completed" | "all";
-            };
-            header: {
-                /** @description Tenant slug (the subdomain the front is served from). */
-                "X-Tenant": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Paginated set of `AccountActivityResource` */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AccountActivityResource"][];
-                        links: {
-                            first: string | null;
-                            last: string | null;
-                            prev: string | null;
-                            next: string | null;
-                        };
-                        meta: {
-                            current_page: number;
-                            from: number | null;
-                            last_page: number;
-                            /** @description Generated paginator links. */
-                            links: {
-                                url: string | null;
-                                label: string;
-                                active: boolean;
-                            }[];
-                            /** @description Base path for paginator generated URLs. */
-                            path: string | null;
-                            /** @description Number of items shown per page. */
-                            per_page: number;
-                            /** @description Number of the last item in the slice. */
-                            to: number | null;
-                            /** @description Total number of items being paginated. */
-                            total: number;
-                        };
-                    };
-                };
-            };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
-            };
-        };
-    };
-    "commercialInbox.outcome": {
+    "communications.communicationWebhook": {
         parameters: {
             query?: never;
-            header: {
-                /** @description Tenant slug (the subdomain the front is served from). */
-                "X-Tenant": string;
-            };
+            header?: never;
             path: {
-                activity: number;
+                tenantSlug: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
+                    message_id: number;
+                    provider_message_id?: string | null;
                     /** @enum {string} */
-                    outcome: "contacted" | "no_answer" | "purchase" | "follow_up" | "not_interested";
-                    outcome_note?: string | null;
-                    /** Format: date-time */
-                    follow_up_at?: string | null;
-                    assigned_to?: number | null;
-                    /** @enum {string|null} */
-                    channel?: "phone" | "email" | "sms" | "whatsapp" | null;
+                    status: "delivered" | "replied" | "failed" | "opted_out";
+                    reply?: string | null;
                 };
             };
         };
         responses: {
-            /** @description `AccountActivityResource` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description An error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": {
-                        data: components["schemas"]["AccountActivityResource"];
+                        /**
+                         * @description Error overview.
+                         * @example
+                         */
+                        message: string;
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {
@@ -2524,16 +2775,9 @@ export interface operations {
             };
         };
     };
-    "domain.communications.communication.settings_51": {
+    "communicationSettings.show": {
         parameters: {
-            query: {
-                enabled: boolean;
-                test_mode: boolean;
-                weekly_frequency_cap: number;
-                "gateway[endpoint]"?: string | null;
-                "gateway[token]"?: string | null;
-                "gateway[from]"?: string | null;
-            };
+            query?: never;
             header: {
                 /** @description Tenant slug (the subdomain the front is served from). */
                 "X-Tenant": string;
@@ -2550,27 +2794,18 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            enabled: string;
-                            test_mode: string;
-                            weekly_frequency_cap: string;
-                            gateway_configured: boolean;
-                            gateway_endpoint: string | null;
-                            from: string | null;
-                        };
-                    } | {
-                        data: {
                             enabled: boolean;
                             test_mode: boolean;
-                            weekly_frequency_cap: number;
+                            weekly_frequency_cap: unknown;
                             gateway_configured: boolean;
                             gateway_endpoint: string | null;
                             from: string | null;
+                            webhook_configured: boolean;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {
                 headers: {
@@ -2585,7 +2820,7 @@ export interface operations {
             };
         };
     };
-    "domain.communications.communication.settings_52": {
+    "communicationSettings.update": {
         parameters: {
             query?: never;
             header: {
@@ -2624,15 +2859,7 @@ export interface operations {
                             gateway_configured: boolean;
                             gateway_endpoint: string | null;
                             from: string | null;
-                        };
-                    } | {
-                        data: {
-                            enabled: boolean;
-                            test_mode: boolean;
-                            weekly_frequency_cap: number;
-                            gateway_configured: boolean;
-                            gateway_endpoint: string | null;
-                            from: string | null;
+                            webhook_configured: boolean;
                         };
                     };
                 };
@@ -2653,7 +2880,7 @@ export interface operations {
             };
         };
     };
-    "communication.rotateWebhookSecret": {
+    "communicationSettings.rotateWebhookSecret": {
         parameters: {
             query?: never;
             header: {
@@ -2692,7 +2919,7 @@ export interface operations {
             };
         };
     };
-    "communication.templates": {
+    "communicationTemplate.variables": {
         parameters: {
             query?: never;
             header: {
@@ -2704,35 +2931,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Paginated set of `CommunicationTemplate` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        current_page: number;
-                        data: components["schemas"]["CommunicationTemplate"][];
-                        first_page_url: string | null;
-                        from: number | null;
-                        last_page_url: string | null;
-                        last_page: number;
-                        /** @description Generated paginator links. */
-                        links: {
-                            url: string | null;
+                        data: {
+                            key: string;
                             label: string;
-                            active: boolean;
+                            group: string;
                         }[];
-                        next_page_url: string | null;
-                        /** @description Base path for paginator generated URLs. */
-                        path: string | null;
-                        /** @description Number of items shown per page. */
-                        per_page: number;
-                        prev_page_url: string | null;
-                        /** @description Number of the last item in the slice. */
-                        to: number | null;
-                        /** @description Total number of items being paginated. */
-                        total: number;
                     };
                 };
             };
@@ -2751,7 +2960,42 @@ export interface operations {
             };
         };
     };
-    "communication.storeTemplate": {
+    "communicationTemplate.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationTemplate.store": {
         parameters: {
             query?: never;
             header: {
@@ -2788,7 +3032,7 @@ export interface operations {
             };
         };
     };
-    "communication.deleteTemplate": {
+    "communicationTemplate.destroy": {
         parameters: {
             query?: never;
             header: {
@@ -2826,7 +3070,7 @@ export interface operations {
             };
         };
     };
-    "communication.updateTemplate": {
+    "communicationTemplate.update": {
         parameters: {
             query?: never;
             header: {
@@ -2867,7 +3111,7 @@ export interface operations {
             };
         };
     };
-    "communication.journeys": {
+    "communicationJourney.index": {
         parameters: {
             query?: never;
             header: {
@@ -2879,36 +3123,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Paginated set of `CommunicationJourney` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        current_page: number;
-                        data: components["schemas"]["CommunicationJourney"][];
-                        first_page_url: string | null;
-                        from: number | null;
-                        last_page_url: string | null;
-                        last_page: number;
-                        /** @description Generated paginator links. */
-                        links: {
-                            url: string | null;
-                            label: string;
-                            active: boolean;
-                        }[];
-                        next_page_url: string | null;
-                        /** @description Base path for paginator generated URLs. */
-                        path: string | null;
-                        /** @description Number of items shown per page. */
-                        per_page: number;
-                        prev_page_url: string | null;
-                        /** @description Number of the last item in the slice. */
-                        to: number | null;
-                        /** @description Total number of items being paginated. */
-                        total: number;
-                    };
+                    "application/json": Record<string, never>;
                 };
             };
             401: components["responses"]["AuthenticationException"];
@@ -2926,7 +3146,7 @@ export interface operations {
             };
         };
     };
-    "communication.storeJourney": {
+    "communicationJourney.store": {
         parameters: {
             query?: never;
             header: {
@@ -2963,7 +3183,86 @@ export interface operations {
             };
         };
     };
-    "communication.preview": {
+    "communicationJourney.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The journey ID */
+                journey: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationJourney.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The journey ID */
+                journey: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CommunicationJourney"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communicationJourney.preview": {
         parameters: {
             query?: never;
             header: {
@@ -2986,8 +3285,8 @@ export interface operations {
                     "application/json": {
                         data: {
                             channel: string;
-                            subject: unknown[] | Record<string, never> | string;
-                            body: unknown[] | Record<string, never> | string;
+                            subject: string;
+                            body: string;
                             test_data: boolean;
                         };
                     };
@@ -3009,90 +3308,12 @@ export interface operations {
             };
         };
     };
-    "communication.deleteJourney": {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Tenant slug (the subdomain the front is served from). */
-                "X-Tenant": string;
-            };
-            path: {
-                /** @description The journey ID */
-                journey: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            /** @description Too many requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
-            };
-        };
-    };
-    "communication.updateJourney": {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Tenant slug (the subdomain the front is served from). */
-                "X-Tenant": string;
-            };
-            path: {
-                /** @description The journey ID */
-                journey: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["CommunicationJourney"];
-                    };
-                };
-            };
-            401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            /** @description Too many requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
-            };
-        };
-    };
-    "communication.messages": {
+    "communicationMessage.index": {
         parameters: {
             query?: {
                 status?: "scheduled" | "simulated" | "queued" | "sent" | "delivered" | "replied" | "suppressed" | "failed";
                 channel?: "email" | "sms" | "whatsapp";
+                account_id?: number;
             };
             header: {
                 /** @description Tenant slug (the subdomain the front is served from). */
@@ -3103,36 +3324,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Paginated set of `CommunicationMessage` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        current_page: number;
-                        data: components["schemas"]["CommunicationMessage"][];
-                        first_page_url: string | null;
-                        from: number | null;
-                        last_page_url: string | null;
-                        last_page: number;
-                        /** @description Generated paginator links. */
-                        links: {
-                            url: string | null;
-                            label: string;
-                            active: boolean;
-                        }[];
-                        next_page_url: string | null;
-                        /** @description Base path for paginator generated URLs. */
-                        path: string | null;
-                        /** @description Number of items shown per page. */
-                        per_page: number;
-                        prev_page_url: string | null;
-                        /** @description Number of the last item in the slice. */
-                        to: number | null;
-                        /** @description Total number of items being paginated. */
-                        total: number;
-                    };
+                    "application/json": Record<string, never>;
                 };
             };
             401: components["responses"]["AuthenticationException"];
@@ -3151,7 +3348,7 @@ export interface operations {
             };
         };
     };
-    "communication.retry": {
+    "communicationMessage.retry": {
         parameters: {
             query?: never;
             header: {
@@ -3192,7 +3389,7 @@ export interface operations {
             };
         };
     };
-    "communication.dispatchDue": {
+    "communicationMessage.dispatchDue": {
         parameters: {
             query?: never;
             header: {
@@ -3211,71 +3408,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            queued: string;
+                            /** @constant */
+                            queued: 0;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Too many requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
-            };
-        };
-    };
-    "communications.communicationWebhook": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    message_id: number;
-                    provider_message_id?: string | null;
-                    /** @enum {string} */
-                    status: "delivered" | "replied" | "failed";
-                    reply?: string | null;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            /** @description An error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /**
-                         * @description Error overview.
-                         * @example
-                         */
-                        message: string;
-                    };
-                };
-            };
-            422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {
                 headers: {
@@ -4474,7 +4613,9 @@ export interface operations {
     };
     "insights.scores": {
         parameters: {
-            query?: never;
+            query?: {
+                per_page?: number;
+            };
             header: {
                 /** @description Tenant slug (the subdomain the front is served from). */
                 "X-Tenant": string;
@@ -4484,36 +4625,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Paginated set of `AccountScore` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        current_page: number;
-                        data: components["schemas"]["AccountScore"][];
-                        first_page_url: string | null;
-                        from: number | null;
-                        last_page_url: string | null;
-                        last_page: number;
-                        /** @description Generated paginator links. */
-                        links: {
-                            url: string | null;
-                            label: string;
-                            active: boolean;
-                        }[];
-                        next_page_url: string | null;
-                        /** @description Base path for paginator generated URLs. */
-                        path: string | null;
-                        /** @description Number of items shown per page. */
-                        per_page: number;
-                        prev_page_url: string | null;
-                        /** @description Number of the last item in the slice. */
-                        to: number | null;
-                        /** @description Total number of items being paginated. */
-                        total: number;
-                    };
+                    "application/json": Record<string, never>;
                 };
             };
             401: components["responses"]["AuthenticationException"];
@@ -4535,6 +4652,7 @@ export interface operations {
         parameters: {
             query?: {
                 account_id?: number;
+                per_page?: number;
             };
             header: {
                 /** @description Tenant slug (the subdomain the front is served from). */
@@ -4545,36 +4663,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Paginated set of `AccountProductCycle` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        current_page: number;
-                        data: components["schemas"]["AccountProductCycle"][];
-                        first_page_url: string | null;
-                        from: number | null;
-                        last_page_url: string | null;
-                        last_page: number;
-                        /** @description Generated paginator links. */
-                        links: {
-                            url: string | null;
-                            label: string;
-                            active: boolean;
-                        }[];
-                        next_page_url: string | null;
-                        /** @description Base path for paginator generated URLs. */
-                        path: string | null;
-                        /** @description Number of items shown per page. */
-                        per_page: number;
-                        prev_page_url: string | null;
-                        /** @description Number of the last item in the slice. */
-                        to: number | null;
-                        /** @description Total number of items being paginated. */
-                        total: number;
-                    };
+                    "application/json": Record<string, never>;
                 };
             };
             401: components["responses"]["AuthenticationException"];
@@ -4657,7 +4751,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
             /** @description Too many requests */
             429: {
                 headers: {
@@ -4672,7 +4765,7 @@ export interface operations {
             };
         };
     };
-    "domain.insights.insights.scoringRules_71": {
+    "domain.insights.insights.scoringRules_75": {
         parameters: {
             query: {
                 "priority_weights[churn_risk]": number;
@@ -4698,20 +4791,7 @@ export interface operations {
                     "application/json": {
                         data: string;
                     } | {
-                        data: string | {
-                            priority_weights: {
-                                /** @constant */
-                                churn_risk: 0.5;
-                                /** @constant */
-                                second_purchase_probability: 0.3;
-                                /** @constant */
-                                promo_sensitivity: 0.2;
-                            };
-                            /** @constant */
-                            churn_risk_cycles: 1;
-                            /** @constant */
-                            second_purchase_prior: 0;
-                        };
+                        data: unknown;
                     };
                 };
             };
@@ -4732,7 +4812,7 @@ export interface operations {
             };
         };
     };
-    "domain.insights.insights.scoringRules_72": {
+    "domain.insights.insights.scoringRules_76": {
         parameters: {
             query?: never;
             header: {
@@ -4764,20 +4844,7 @@ export interface operations {
                     "application/json": {
                         data: string;
                     } | {
-                        data: string | {
-                            priority_weights: {
-                                /** @constant */
-                                churn_risk: 0.5;
-                                /** @constant */
-                                second_purchase_probability: 0.3;
-                                /** @constant */
-                                promo_sensitivity: 0.2;
-                            };
-                            /** @constant */
-                            churn_risk_cycles: 1;
-                            /** @constant */
-                            second_purchase_prior: 0;
-                        };
+                        data: unknown;
                     };
                 };
             };
@@ -5971,36 +6038,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Paginated set of `Segment` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        current_page: number;
-                        data: components["schemas"]["Segment"][];
-                        first_page_url: string | null;
-                        from: number | null;
-                        last_page_url: string | null;
-                        last_page: number;
-                        /** @description Generated paginator links. */
-                        links: {
-                            url: string | null;
-                            label: string;
-                            active: boolean;
-                        }[];
-                        next_page_url: string | null;
-                        /** @description Base path for paginator generated URLs. */
-                        path: string | null;
-                        /** @description Number of items shown per page. */
-                        per_page: number;
-                        prev_page_url: string | null;
-                        /** @description Number of the last item in the slice. */
-                        to: number | null;
-                        /** @description Total number of items being paginated. */
-                        total: number;
-                    };
+                    "application/json": Record<string, never>;
                 };
             };
             401: components["responses"]["AuthenticationException"];
@@ -6037,6 +6080,56 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["Segment"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "segment.fields": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            fields: unknown[];
+                            operators: [
+                                "=",
+                                "!=",
+                                ">",
+                                ">=",
+                                "<",
+                                "<=",
+                                "contains",
+                                "is_set",
+                                "is_not_set"
+                            ];
+                        };
                     };
                 };
             };
@@ -6149,36 +6242,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Paginated set of `SegmentMembership` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        current_page: number;
-                        data: components["schemas"]["SegmentMembership"][];
-                        first_page_url: string | null;
-                        from: number | null;
-                        last_page_url: string | null;
-                        last_page: number;
-                        /** @description Generated paginator links. */
-                        links: {
-                            url: string | null;
-                            label: string;
-                            active: boolean;
-                        }[];
-                        next_page_url: string | null;
-                        /** @description Base path for paginator generated URLs. */
-                        path: string | null;
-                        /** @description Number of items shown per page. */
-                        per_page: number;
-                        prev_page_url: string | null;
-                        /** @description Number of the last item in the slice. */
-                        to: number | null;
-                        /** @description Total number of items being paginated. */
-                        total: number;
-                    };
+                    "application/json": Record<string, never>;
                 };
             };
             401: components["responses"]["AuthenticationException"];

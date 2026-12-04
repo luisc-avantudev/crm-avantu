@@ -13,7 +13,10 @@ function InsightsScreen(){
  const [scores,setScores]=useState<Score[]>([]);const [cycles,setCycles]=useState<Cycle[]>([]);const [error,setError]=useState("");const [busy,setBusy]=useState(false);
  const [rules,setRules]=useState<Rules>({priority_weights:{churn_risk:.5,second_purchase_probability:.3,promo_sensitivity:.2},churn_risk_cycles:1,second_purchase_prior:0});const [backtest,setBacktest]=useState<{evaluated_purchases:number;average_error_days:number|null;median_error_days:number|null}|null>(null);
  const load=useCallback(async()=>{try{const [s,c,r,b]=await Promise.all([requestApi<Page<Score>>("/insights/scores?per_page=50"),requestApi<Page<Cycle>>("/insights/cycles?per_page=50"),requestApi<{data:Rules}>("/insights/scoring-rules"),requestApi<{data:{evaluated_purchases:number;average_error_days:number|null;median_error_days:number|null}}>("/insights/backtest")]);setScores(s.data);setCycles(c.data);setRules(r.data);setBacktest(b.data);setError("");}catch(e){setError(errorMessage(e,"No se pudieron cargar los indicadores."));}},[]);
- useEffect(()=>{void load();},[load]);
+ useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
  const recalculate=async()=>{setBusy(true);try{await requestApi("/insights/recalculate",{method:"POST"});await load();}catch(e){setError(errorMessage(e,"No se pudo recalcular."));}finally{setBusy(false);}};
  const saveRules=async()=>{setError("");if(Math.abs(Object.values(rules.priority_weights).reduce((a,b)=>a+Number(b),0)-1)>.001){setError("Los pesos de prioridad deben sumar 1.");return;}try{await requestApi("/insights/scoring-rules",{method:"PUT",body:JSON.stringify(rules)});setBusy(true);await recalculate();}catch(e){setError(errorMessage(e,"No se guardaron las reglas."));}finally{setBusy(false);}};
  return <div className="space-y-6"><PageHeader title="Inteligencia de compra" description="Recurrencia observada, señales de recompra y prioridad comercial." actions={<button className="btn-primary" disabled={busy} onClick={()=>void recalculate()}><RefreshCw className="mr-2 inline size-4"/>{busy?"Recalculando…":"Recalcular"}</button>}/>{error&&<p className="error-text" role="alert">{error}</p>}

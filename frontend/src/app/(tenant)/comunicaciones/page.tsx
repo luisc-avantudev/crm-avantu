@@ -1,43 +1,734 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import { MessageSquareText, Plus, RefreshCw, ShieldCheck } from "lucide-react";
+
+import { Eye, KeyRound, MessageSquareText, Pencil, Plus, RefreshCw, RotateCcw, Send, Settings2 } from "lucide-react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+
 import { RequirePermission } from "@/components/RequirePermission";
-import { ActionButton } from "@/components/ui/feedback";
-import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
+import { useCan, useTenantSession } from "@/components/session";
+import { ActionButton, FieldError } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
+import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
-import { errorMessage, requestApi } from "@/lib/api/client";
+import { apiBaseUrl, currentTenantSlug, errorMessage, requestApi } from "@/lib/api/client";
+import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
-type Template={id:number;key:string;name:string;channel:string;subject:string|null;body:string;is_active:boolean};
-type Journey={id:number;key:string;name:string;channel:string;anchor:string;offset_days:number;is_active:boolean;template_id:number;template?:{name:string}};
-type Message={id:number;channel:string;status:string;scheduled_at:string;sent_at:string|null;suppression_reason:string|null;error:string|null;metadata?:{reply?:string};account?:{name:string};contact?:{first_name:string;last_name:string};journey?:{name:string};product?:{name:string}};
-type Settings={enabled:boolean;test_mode:boolean;weekly_frequency_cap:number;gateway_configured:boolean;gateway_endpoint:string|null;from:string|null};
-type Preview={journey:string;channel:string;subject:string;body:string};
-const channels=[{value:"email",label:"Email"},{value:"sms",label:"SMS"},{value:"whatsapp",label:"WhatsApp"}];
-const anchors=[{value:"next_estimated_at",label:"Fecha estimada de recompra"},{value:"reminder_at",label:"Fecha de recordatorio"}];
-function CommunicationsScreen(){
- const [templates,setTemplates]=useState<Template[]>([]);const [journeys,setJourneys]=useState<Journey[]>([]);const [messages,setMessages]=useState<Message[]>([]);const [settings,setSettings]=useState<Settings>({enabled:false,test_mode:true,weekly_frequency_cap:3,gateway_configured:false,gateway_endpoint:null,from:null});const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [preview,setPreview]=useState<Preview|null>(null);const [templateOpen,setTemplateOpen]=useState(false);const [journeyOpen,setJourneyOpen]=useState(false);const [settingsOpen,setSettingsOpen]=useState(false);const [webhookSecret,setWebhookSecret]=useState("");
- const templateAction=useAction();const journeyAction=useAction();const settingsAction=useAction();
- const load=useCallback(async()=>{try{const [t,j,m,s]=await Promise.all([requestApi<{data:Template[]}>("/communications/templates"),requestApi<{data:Journey[]}>("/communications/journeys"),requestApi<{data:Message[]}>("/communications/messages"),requestApi<{data:Settings}>("/communications/settings")]);setTemplates(t.data);setJourneys(j.data);setMessages(m.data);setSettings(s.data);setError("");}catch(e){setError(errorMessage(e,"No se pudo cargar comunicaciones."));}},[]);useEffect(()=>{void load();},[load]);
- const submitTemplate=async(event:React.FormEvent<HTMLFormElement>)=>{event.preventDefault();const f=new FormData(event.currentTarget);const data={name:String(f.get("name")),key:String(f.get("key")),channel:String(f.get("channel")),subject:String(f.get("subject")||"")||null,body:String(f.get("body")),is_active:true};const ok=await templateAction.run(()=>requestApi("/communications/templates",{method:"POST",body:JSON.stringify(data)}),{success:"Plantilla creada."});if(ok){setTemplateOpen(false);await load();}};
- const submitJourney=async(event:React.FormEvent<HTMLFormElement>)=>{event.preventDefault();const f=new FormData(event.currentTarget);const template=templates.find(t=>String(t.id)===String(f.get("template_id")));if(!template)return;const name=String(f.get("name"));const key=name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");const ok=await journeyAction.run(()=>requestApi("/communications/journeys",{method:"POST",body:JSON.stringify({name,key,template_id:template.id,channel:template.channel,anchor:String(f.get("anchor")),offset_days:Number(f.get("offset_days")),is_active:f.get("is_active")==="on"})}),{success:"Journey creado."});if(ok){setJourneyOpen(false);await load();}};
- const submitSettings=async(event:React.FormEvent<HTMLFormElement>)=>{event.preventDefault();const f=new FormData(event.currentTarget);const token=String(f.get("token")||"");const data={enabled:f.get("enabled")==="on",test_mode:f.get("test_mode")==="on",weekly_frequency_cap:Number(f.get("weekly_frequency_cap")),gateway:{endpoint:String(f.get("endpoint")||"")||null,from:String(f.get("from")||"")||null,...(token?{token}:{})}};const ok=await settingsAction.run(async()=>{const response=await requestApi<{data:Settings}>("/communications/settings",{method:"PUT",body:JSON.stringify(data)});setSettings(response.data);},{success:"Configuración guardada."});if(ok){setSettingsOpen(false);await load();}};
- const rotateSecret=async()=>{setError("");try{const r=await requestApi<{data:{webhook_secret:string}}>("/communications/settings/rotate-webhook-secret",{method:"POST"});setWebhookSecret(r.data.webhook_secret);}catch(e){setError(errorMessage(e,"No se pudo generar el secreto webhook."));}};
- const toggleJourney=async(j:Journey)=>{setBusy(true);try{await requestApi(`/communications/journeys/${j.id}`,{method:"PATCH",body:JSON.stringify({is_active:!j.is_active})});await load();}catch(e){setError(errorMessage(e,"No se pudo actualizar el journey."));}finally{setBusy(false);}};
- const previewJourney=async(j:Journey)=>{setBusy(true);try{const response=await requestApi<{data:Omit<Preview,"journey">}>(`/communications/journeys/${j.id}/preview`,{method:"POST"});setPreview({...response.data,journey:j.name});}catch(e){setError(errorMessage(e,"No se pudo generar la vista previa."));}finally{setBusy(false);}};
- const processDue=async()=>{setBusy(true);try{await requestApi("/communications/dispatch-due",{method:"POST"});await load();}catch(e){setError(errorMessage(e,"No se pudieron procesar los envíos."));}finally{setBusy(false);}};
- const retryMessage=async(id:number)=>{setBusy(true);try{await requestApi(`/communications/messages/${id}/retry`,{method:"POST"});await load();}catch(e){setError(errorMessage(e,"No se pudo reintentar el envío."));}finally{setBusy(false);}};
- const statusName:Record<string,string>={scheduled:"Pausado",simulated:"Simulación",queued:"En cola",sent:"Enviado",delivered:"Entregado",replied:"Respondido",suppressed:"Suprimido",failed:"Error"};
- return <div className="space-y-6"><PageHeader title="Comunicaciones" description="Plantillas, journeys y control de envíos por tenant." actions={<><button className="btn-secondary" onClick={()=>setSettingsOpen(true)}><ShieldCheck className="mr-1 inline size-4"/>Gateway</button><button className="btn-primary" onClick={()=>setTemplateOpen(true)}><Plus className="mr-1 inline size-4"/>Plantilla</button><button className="btn-secondary" onClick={()=>setJourneyOpen(true)}><Plus className="mr-1 inline size-4"/>Journey</button></>}/>{error&&<p className="error-text" role="alert">{error}</p>}
- <Panel title="Estado de envíos" description={settings.test_mode?"Modo de prueba activo: simula journeys sin enviar mensajes.":settings.enabled?"Envíos activos; se verifican consentimiento, compra reciente y frecuencia antes de cada entrega.":"Modo pausado: se registran envíos programados, pero no se entregan mensajes."} actions={<button className="btn-secondary" disabled={busy} onClick={()=>void processDue()}><RefreshCw className="mr-1 inline size-4"/>Procesar pendientes</button>}><div className="grid gap-3 text-sm sm:grid-cols-3"><div><span className="text-muted">Gateway:</span> {settings.gateway_configured?"Configurado":"Sin configurar"}</div><div><span className="text-muted">Límite semanal:</span> {settings.weekly_frequency_cap} por contacto y canal</div><div><span className="text-muted">Canales:</span> email, SMS y WhatsApp</div></div>{webhookSecret&&<div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"><strong>Secreto nuevo — cópialo ahora:</strong><code className="mt-1 block break-all">{webhookSecret}</code><p className="mt-1">Firma los webhooks como sha256=HMAC-SHA256(cuerpo, secreto).</p></div>}</Panel>
- <div className="grid gap-6 xl:grid-cols-2"><Panel title="Plantillas" actions={<button className="btn-secondary" onClick={()=>setTemplateOpen(true)}>Nueva</button>}>{templates.length?templates.map(t=><div key={t.id} className="border-b border-line py-3 last:border-0"><div className="flex items-center justify-between"><strong>{t.name}</strong><span className="text-xs text-muted">{t.channel} · {t.is_active?"activa":"inactiva"}</span></div>{t.subject&&<p className="text-sm text-muted">{t.subject}</p>}<p className="mt-1 line-clamp-2 whitespace-pre-wrap text-sm">{t.body}</p></div>):<EmptyState icon={<MessageSquareText className="size-6"/>} title="Sin plantillas"/>}</Panel>
- <Panel title="Journeys" actions={<button className="btn-secondary" disabled={!templates.some(t=>t.is_active)} onClick={()=>setJourneyOpen(true)}>Nuevo</button>}>{journeys.length?journeys.map(j=><div key={j.id} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0"><div><strong>{j.name}</strong><p className="text-sm text-muted">{j.template?.name} · {j.channel} · {j.offset_days>0?"+":""}{j.offset_days} días de {j.anchor==="reminder_at"?"recordatorio":"recompra estimada"}</p></div><div className="flex gap-2"><button disabled={busy} className="btn-secondary" onClick={()=>void previewJourney(j)}>Vista previa</button><button disabled={busy} className="btn-secondary" onClick={()=>void toggleJourney(j)}>{j.is_active?"Pausar":"Activar"}</button></div></div>):<EmptyState icon={<RefreshCw className="size-6"/>} title="Sin journeys"/>}</Panel></div>
- {preview&&<Panel title={`Vista previa: ${preview.journey}`} description={`Datos ficticios · ${preview.channel}`}><div className="space-y-2"><p className="font-medium">{preview.subject}</p><p className="whitespace-pre-wrap text-sm">{preview.body}</p></div></Panel>}<Panel title="Registro de mensajes" description="Incluye mensajes programados, enviados, fallidos y suprimidos."><div className="overflow-x-auto"><table className="table"><thead><tr><th>Fecha</th><th>Cuenta / contacto</th><th>Journey / producto</th><th>Canal</th><th>Estado</th><th>Detalle</th></tr></thead><tbody>{messages.map(m=><tr key={m.id}><td>{new Date(m.sent_at??m.scheduled_at).toLocaleString("es-CO")}</td><td>{m.account?.name??"—"}{m.contact&&<small className="block text-muted">{m.contact.first_name} {m.contact.last_name}</small>}</td><td>{m.journey?.name??"—"}{m.product&&<small className="block text-muted">{m.product.name}</small>}</td><td>{m.channel}</td><td>{statusName[m.status]??m.status}</td><td className="max-w-xs text-xs text-muted">{m.suppression_reason??m.error??"—"}{m.status==="failed"&&<button className="ml-2 text-brand-700 underline" disabled={busy} onClick={()=>void retryMessage(m.id)}>Reintentar</button>}</td></tr>)}{messages.length===0&&<tr><td colSpan={6} className="py-8 text-center text-muted">Aún no hay mensajes registrados.</td></tr>}</tbody></table></div></Panel>
- <Panel title="Respuestas recibidas">{messages.filter(m=>m.metadata?.reply).length?messages.filter(m=>m.metadata?.reply).map(m=><div key={m.id} className="border-b border-line py-3 last:border-0"><strong>{m.account?.name??"Cuenta"} · {m.journey?.name??m.channel}</strong><p className="mt-1 whitespace-pre-wrap text-sm">{m.metadata?.reply}</p></div>):<p className="text-sm text-muted">Aún no hay respuestas recibidas por webhook.</p>}</Panel>
- <Modal open={templateOpen} onClose={()=>{setTemplateOpen(false);templateAction.clearError();}} busy={templateAction.pending} title="Nueva plantilla" description="Variables disponibles: account.name, contact.first_name, product.name, product.presentation, next_purchase_date."><form className="space-y-4" onSubmit={submitTemplate}><label className="block text-sm">Nombre<input className="input mt-1" name="name" required maxLength={160}/></label><label className="block text-sm">Clave<input className="input mt-1" name="key" required pattern="[a-z][a-z0-9_-]*" maxLength={80}/></label><label className="block text-sm">Canal<Select name="channel" options={channels} defaultValue="email"/></label><label className="block text-sm">Asunto (email)<input className="input mt-1" name="subject" maxLength={255}/></label><label className="block text-sm">Mensaje<textarea className="input mt-1 min-h-36" name="body" required maxLength={20000}/></label><ModalActions error={templateAction.error?.message}><button type="button" className="btn-secondary" onClick={()=>setTemplateOpen(false)}>Cancelar</button><ActionButton type="submit" pending={templateAction.pending} pendingLabel="Guardando…">Guardar plantilla</ActionButton></ModalActions></form></Modal>
- <Modal open={journeyOpen} onClose={()=>{setJourneyOpen(false);journeyAction.clearError();}} busy={journeyAction.pending} title="Nuevo journey" description="Se activa sobre cada ciclo estimado y respeta el consentimiento del canal elegido."><form className="space-y-4" onSubmit={submitJourney}><label className="block text-sm">Nombre<input className="input mt-1" name="name" required maxLength={160}/></label><label className="block text-sm">Plantilla<Select name="template_id" options={templates.filter(t=>t.is_active).map(t=>({value:String(t.id),label:t.name,hint:t.channel}))} defaultValue=""/></label><label className="block text-sm">Fecha de referencia<Select name="anchor" options={anchors} defaultValue="next_estimated_at"/></label><label className="block text-sm">Días relativos (negativo = antes)<input className="input mt-1" name="offset_days" type="number" min={-60} max={60} defaultValue={0}/></label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active"/>Activar journey</label><ModalActions error={journeyAction.error?.message}><button type="button" className="btn-secondary" onClick={()=>setJourneyOpen(false)}>Cancelar</button><ActionButton type="submit" pending={journeyAction.pending} pendingLabel="Guardando…">Crear journey</ActionButton></ModalActions></form></Modal>
- <Modal open={settingsOpen} onClose={()=>{setSettingsOpen(false);settingsAction.clearError();}} busy={settingsAction.pending} title="Gateway del tenant" description="El relay del tenant recibe mensajes con idempotencia; los secretos se guardan cifrados."><form className="space-y-4" onSubmit={submitSettings}><label className="block text-sm">Endpoint HTTPS<input className="input mt-1" name="endpoint" type="url" defaultValue={settings.gateway_endpoint??""}/></label><label className="block text-sm">Token bearer<input className="input mt-1" name="token" type="password" autoComplete="new-password" placeholder={settings.gateway_configured?"Configurado; vacío conserva el token":"Pega el token"}/></label><label className="block text-sm">Remitente<input className="input mt-1" name="from" defaultValue={settings.from??""}/></label><label className="block text-sm">Frecuencia máxima semanal por contacto<input className="input mt-1" name="weekly_frequency_cap" type="number" min={1} max={20} defaultValue={settings.weekly_frequency_cap}/></label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="test_mode" defaultChecked={settings.test_mode}/>Modo de prueba: simula sin enviar</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={settings.enabled}/>Habilitar envíos reales</label><div className="flex items-center gap-3"><button type="button" className="btn-secondary" onClick={()=>void rotateSecret()}>Rotar secreto webhook</button><span className="text-xs text-muted">El secreto anterior dejará de validar eventos.</span></div>{webhookSecret&&<code className="block break-all rounded bg-amber-50 p-2 text-xs">Nuevo secreto (cópialo ahora): {webhookSecret}</code>}<ModalActions error={settingsAction.error?.message}><button type="button" className="btn-secondary" onClick={()=>setSettingsOpen(false)}>Cancelar</button><ActionButton type="submit" pending={settingsAction.pending} pendingLabel="Guardando…">Guardar gateway</ActionButton></ModalActions></form></Modal>
- </div>;
+type Template = { id: number; key: string; name: string; channel: string; subject: string | null; body: string; is_active: boolean };
+type Journey = {
+  id: number;
+  key: string;
+  name: string;
+  channel: string;
+  anchor: string;
+  offset_days: number;
+  is_active: boolean;
+  template_id: number;
+  settings: { segment_id?: number | null } | null;
+  template?: { id: number; name: string; channel: string } | null;
+};
+type Message = {
+  id: number;
+  channel: string;
+  status: string;
+  scheduled_at: string;
+  sent_at: string | null;
+  suppression_reason: string | null;
+  error: string | null;
+  account?: { id: number; name: string } | null;
+  contact?: { id: number; first_name: string; last_name: string | null } | null;
+  journey?: { id: number; name: string } | null;
+  product?: { id: number; name: string } | null;
+};
+type Settings = {
+  enabled: boolean;
+  test_mode: boolean;
+  weekly_frequency_cap: number;
+  gateway_configured: boolean;
+  gateway_endpoint: string | null;
+  from: string | null;
+  webhook_configured: boolean;
+};
+type Variable = { key: string; label: string; group: string };
+type Preview = { channel: string; subject: string | null; body: string };
+type Named = { id: number; name: string };
+type Option = { value: string; label: string };
+
+const CHANNELS: Option[] = [
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "email", label: "Email" },
+  { value: "sms", label: "SMS" },
+];
+const ANCHORS: Option[] = [
+  { value: "next_estimated_at", label: "Fecha estimada de recompra" },
+  { value: "reminder_at", label: "Fecha de recordatorio" },
+];
+const STATUSES: Option[] = [
+  { value: "scheduled", label: "Programado (envíos apagados)" },
+  { value: "simulated", label: "Simulado (modo de prueba)" },
+  { value: "queued", label: "En cola" },
+  { value: "sent", label: "Enviado" },
+  { value: "delivered", label: "Entregado" },
+  { value: "replied", label: "Respondido" },
+  { value: "suppressed", label: "Suprimido" },
+  { value: "failed", label: "Fallido" },
+];
+const GROUPS: Record<string, string> = {
+  account: "Cuenta",
+  contact: "Contacto",
+  product: "Producto",
+  purchase: "Compra",
+  object: "Objetos personalizados",
+};
+const label = (list: Option[], value: string | null | undefined) => list.find((item) => item.value === value)?.label ?? value ?? "";
+const STATUS_TONE: Record<string, string> = {
+  failed: "bg-red-50 text-red-700",
+  suppressed: "bg-amber-50 text-amber-800",
+  delivered: "bg-emerald-50 text-emerald-700",
+  replied: "bg-emerald-50 text-emerald-700",
+  sent: "bg-brand-50 text-brand-800",
+};
+
+export default function CommunicationsPage() {
+  return (
+    <RequirePermission permission="accounts.view">
+      <Communications />
+    </RequirePermission>
+  );
 }
-export default function Page(){return <RequirePermission permission="accounts.view"><CommunicationsScreen/></RequirePermission>;}
+
+function Communications() {
+  const { tenant } = useTenantSession();
+  const canManage = useCan("accounts.manage");
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [templates, setTemplates] = useState<Template[] | null>(null);
+  const [journeys, setJourneys] = useState<Journey[] | null>(null);
+  const [messages, setMessages] = useState<Message[] | null>(null);
+  const [variables, setVariables] = useState<Variable[]>([]);
+  const [segments, setSegments] = useState<Named[]>([]);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [channelFilter, setChannelFilter] = useState("");
+  const [template, setTemplate] = useState<Template | "new" | null>(null);
+  const [journey, setJourney] = useState<Journey | "new" | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [webhookSecret, setWebhookSecret] = useState<string | null>(null);
+  const [dispatching, setDispatching] = useState(false);
+  const templateAction = useAction();
+  const journeyAction = useAction();
+  const settingsAction = useAction();
+  const rowAction = useAction();
+
+  const loadConfig = useCallback(async () => {
+    try {
+      const [settingsResult, templateList, journeyList] = await Promise.all([
+        requestApi<{ data: Settings }>("/communications/settings"),
+        requestApi<{ data: Template[] }>("/communications/templates"),
+        requestApi<{ data: Journey[] }>("/communications/journeys"),
+      ]);
+      setSettings(settingsResult.data);
+      setTemplates(templateList.data);
+      setJourneys(journeyList.data);
+    } catch (caught) {
+      setTemplates([]);
+      setJourneys([]);
+      toast.error(errorMessage(caught, "No se pudo cargar la configuración de comunicaciones."));
+    }
+  }, []);
+
+  const loadMessages = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (statusFilter) params.set("status", statusFilter);
+    if (channelFilter) params.set("channel", channelFilter);
+    try {
+      setMessages((await requestApi<{ data: Message[] }>(`/communications/messages?${params}`)).data);
+    } catch (caught) {
+      setMessages([]);
+      toast.error(errorMessage(caught, "No se pudo cargar el historial de mensajes."));
+    }
+  }, [statusFilter, channelFilter]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadConfig();
+  }, [loadConfig]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadMessages();
+  }, [loadMessages]);
+
+  useEffect(() => {
+    Promise.all([requestApi<{ data: Variable[] }>("/communications/variables"), requestApi<{ data: Named[] }>("/segments")])
+      .then(([variableList, segmentList]) => {
+        setVariables(variableList.data);
+        setSegments(segmentList.data);
+      })
+      .catch((caught: unknown) => toast.error(errorMessage(caught, "No se pudieron cargar las variables.")));
+  }, []);
+
+  const templateOptions = useMemo(
+    () => (templates ?? []).filter((item) => item.is_active).map((item) => ({ value: String(item.id), label: `${item.name} · ${label(CHANNELS, item.channel)}` })),
+    [templates],
+  );
+  const segmentOptions = useMemo(() => [{ value: "", label: "Todas las cuentas" }, ...segments.map((item) => ({ value: String(item.id), label: item.name }))], [segments]);
+
+  async function dispatchDue() {
+    setDispatching(true);
+    try {
+      const result = await requestApi<{ data: { queued: number } }>("/communications/dispatch-due", { method: "POST" });
+      toast.success(result.data.queued === 1 ? "Se preparó 1 mensaje." : `Se prepararon ${result.data.queued} mensajes.`);
+      await loadMessages();
+    } catch (caught) {
+      toast.error(errorMessage(caught, "No se pudieron procesar los envíos."));
+    } finally {
+      setDispatching(false);
+    }
+  }
+
+  async function retry(message: Message) {
+    const ok = await rowAction.run(() => requestApi(`/communications/messages/${message.id}/retry`, { method: "POST" }), { success: "Mensaje en cola de nuevo." });
+    if (ok) await loadMessages();
+  }
+
+  async function showPreview(item: Journey) {
+    await rowAction.run(async () => setPreview((await requestApi<{ data: Preview }>(`/communications/journeys/${item.id}/preview`, { method: "POST" })).data));
+  }
+
+  async function toggleTemplate(item: Template) {
+    const ok = await rowAction.run(
+      () =>
+        item.is_active
+          ? requestApi(`/communications/templates/${item.id}`, { method: "DELETE" })
+          : requestApi(`/communications/templates/${item.id}`, { method: "PATCH", body: JSON.stringify({ is_active: true }) }),
+      { success: item.is_active ? "Plantilla desactivada." : "Plantilla activada." },
+    );
+    if (ok) await loadConfig();
+  }
+
+  async function toggleJourney(item: Journey) {
+    const ok = await rowAction.run(
+      () =>
+        item.is_active
+          ? requestApi(`/communications/journeys/${item.id}`, { method: "DELETE" })
+          : requestApi(`/communications/journeys/${item.id}`, { method: "PATCH", body: JSON.stringify({ is_active: true }) }),
+      { success: item.is_active ? "Recorrido pausado." : "Recorrido activado." },
+    );
+    if (ok) await loadConfig();
+  }
+
+  async function saveTemplate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const body = {
+      key: String(form.get("key") ?? ""),
+      name: String(form.get("name") ?? ""),
+      channel: String(form.get("channel") ?? ""),
+      subject: String(form.get("subject") ?? "") || null,
+      body: String(form.get("body") ?? ""),
+    };
+    const editing = template !== "new" && template !== null;
+    const ok = await templateAction.run(
+      () => requestApi(editing ? `/communications/templates/${template.id}` : "/communications/templates", { method: editing ? "PATCH" : "POST", body: JSON.stringify(body) }),
+      { success: editing ? "Plantilla actualizada." : "Plantilla creada." },
+    );
+    if (ok) {
+      setTemplate(null);
+      await loadConfig();
+    }
+  }
+
+  async function saveJourney(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const segment = String(form.get("segment_id") ?? "");
+    const body = {
+      key: String(form.get("key") ?? ""),
+      name: String(form.get("name") ?? ""),
+      template_id: Number(form.get("template_id")),
+      anchor: String(form.get("anchor") ?? ""),
+      offset_days: Number(form.get("offset_days")),
+      segment_id: segment ? Number(segment) : null,
+    };
+    const editing = journey !== "new" && journey !== null;
+    const ok = await journeyAction.run(
+      () => requestApi(editing ? `/communications/journeys/${journey.id}` : "/communications/journeys", { method: editing ? "PATCH" : "POST", body: JSON.stringify(body) }),
+      { success: editing ? "Recorrido actualizado." : "Recorrido creado." },
+    );
+    if (ok) {
+      setJourney(null);
+      await loadConfig();
+    }
+  }
+
+  async function saveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const body = {
+      enabled: form.get("enabled") === "on",
+      test_mode: form.get("test_mode") === "on",
+      weekly_frequency_cap: Number(form.get("weekly_frequency_cap")),
+      gateway: {
+        endpoint: String(form.get("endpoint") ?? "") || null,
+        token: String(form.get("token") ?? "") || null,
+        from: String(form.get("from") ?? "") || null,
+      },
+    };
+    const ok = await settingsAction.run(
+      async () => setSettings((await requestApi<{ data: Settings }>("/communications/settings", { method: "PUT", body: JSON.stringify(body) })).data),
+      { success: "Ajustes de envío guardados." },
+    );
+    if (ok) setSettingsOpen(false);
+  }
+
+  async function rotateSecret() {
+    const ok = await settingsAction.run(async () => {
+      const result = await requestApi<{ data: { webhook_secret: string } }>("/communications/settings/rotate-webhook-secret", { method: "POST" });
+      setWebhookSecret(result.data.webhook_secret);
+      setSettings((current) => (current ? { ...current, webhook_configured: true } : current));
+    });
+    if (ok) toast.success("Secreto generado. Cópialo ahora: no se vuelve a mostrar.");
+  }
+
+  function closeSettings() {
+    setSettingsOpen(false);
+    setWebhookSecret(null);
+  }
+
+  const webhookUrl = `${apiBaseUrl()}/webhooks/communications/${currentTenantSlug() ?? ""}`;
+  const segmentName = (id: number | null | undefined) => segments.find((item) => item.id === id)?.name;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Comunicaciones"
+        description="Recordatorios automáticos de recompra por WhatsApp, email o SMS, con consentimiento y tope de frecuencia."
+        actions={
+          canManage && (
+            <>
+              <button type="button" className="btn-secondary" onClick={() => setSettingsOpen(true)} disabled={!settings}>
+                <Settings2 className="size-4" />
+                Ajustes de envío
+              </button>
+              <ActionButton type="button" pending={dispatching} pendingLabel="Procesando…" icon={<Send className="size-4" />} onClick={() => void dispatchDue()}>
+                Procesar envíos de hoy
+              </ActionButton>
+            </>
+          )
+        }
+      />
+
+      {settings && <SendingNotice settings={settings} />}
+
+      <Panel
+        title="Plantillas"
+        description="El texto de cada mensaje. Usa variables como {{ contact.first_name }} para personalizarlo."
+        bodyClassName="p-0"
+        actions={
+          canManage && (
+            <button type="button" className="btn-secondary" onClick={() => (templateAction.clearError(), setTemplate("new"))}>
+              <Plus className="size-4" />
+              Nueva plantilla
+            </button>
+          )
+        }
+      >
+        {templates === null ? (
+          <p className="p-6 text-sm text-muted">Cargando…</p>
+        ) : templates.length === 0 ? (
+          <div className="p-6">
+            <EmptyState icon={<MessageSquareText className="size-5" />} title="Aún no hay plantillas">
+              Crea una plantilla para poder armar un recorrido.
+            </EmptyState>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line">
+            {templates.map((item) => (
+              <li key={item.id} className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">
+                    {item.name} <span className="text-sm font-normal text-muted">· {label(CHANNELS, item.channel)}</span>
+                    {!item.is_active && <span className="ml-2 rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">Inactiva</span>}
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-sm text-muted">{item.body}</p>
+                </div>
+                {canManage && (
+                  <div className="flex shrink-0 gap-2">
+                    <button type="button" className="btn-secondary" onClick={() => (templateAction.clearError(), setTemplate(item))}>
+                      <Pencil className="size-4" />
+                      Editar
+                    </button>
+                    <button type="button" className="btn-secondary" disabled={rowAction.pending} onClick={() => void toggleTemplate(item)}>
+                      {item.is_active ? "Desactivar" : "Activar"}
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel
+        title="Recorridos"
+        description="Cuándo se envía cada plantilla: días antes o después de la fecha estimada de recompra de cada producto."
+        bodyClassName="p-0"
+        actions={
+          canManage && (
+            <button type="button" className="btn-secondary" disabled={templateOptions.length === 0} onClick={() => (journeyAction.clearError(), setJourney("new"))}>
+              <Plus className="size-4" />
+              Nuevo recorrido
+            </button>
+          )
+        }
+      >
+        {journeys === null ? (
+          <p className="p-6 text-sm text-muted">Cargando…</p>
+        ) : journeys.length === 0 ? (
+          <p className="p-6 text-sm text-muted">Aún no hay recorridos.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {journeys.map((item) => (
+              <li key={item.id} className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">
+                    {item.name}
+                    {!item.is_active && <span className="ml-2 rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">Pausado</span>}
+                  </p>
+                  <p className="mt-0.5 text-sm text-muted">
+                    {[
+                      item.template?.name ?? "Sin plantilla",
+                      label(CHANNELS, item.channel),
+                      `${describeOffset(item.offset_days)} la ${label(ANCHORS, item.anchor).toLowerCase()}`,
+                      segmentName(item.settings?.segment_id) ? `Segmento: ${segmentName(item.settings?.segment_id)}` : "Todas las cuentas",
+                    ].join(" · ")}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button type="button" className="btn-secondary" disabled={rowAction.pending} onClick={() => void showPreview(item)}>
+                    <Eye className="size-4" />
+                    Vista previa
+                  </button>
+                  {canManage && (
+                    <>
+                      <button type="button" className="btn-secondary" onClick={() => (journeyAction.clearError(), setJourney(item))}>
+                        <Pencil className="size-4" />
+                        Editar
+                      </button>
+                      <button type="button" className="btn-secondary" disabled={rowAction.pending} onClick={() => void toggleJourney(item)}>
+                        {item.is_active ? "Pausar" : "Activar"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel
+        title="Historial de mensajes"
+        description="Los últimos 50 mensajes y su estado. Un mensaje se suprime si el cliente compró antes, retiró su consentimiento o superó el tope semanal."
+        bodyClassName="p-0"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Select aria-label="Estado" className="input w-56" options={[{ value: "", label: "Todos los estados" }, ...STATUSES]} value={statusFilter} onChange={setStatusFilter} />
+            <Select aria-label="Canal" className="input w-40" options={[{ value: "", label: "Todos los canales" }, ...CHANNELS]} value={channelFilter} onChange={setChannelFilter} />
+            <button type="button" className="btn-secondary" onClick={() => void loadMessages()} aria-label="Recargar historial">
+              <RefreshCw className="size-4" />
+            </button>
+          </div>
+        }
+      >
+        {messages === null ? (
+          <p className="p-6 text-sm text-muted">Cargando…</p>
+        ) : messages.length === 0 ? (
+          <p className="p-6 text-sm text-muted">No hay mensajes con estos filtros.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Recorrido</th>
+                  <th>Canal</th>
+                  <th>Programado</th>
+                  <th>Estado</th>
+                  {canManage && <th />}
+                </tr>
+              </thead>
+              <tbody>
+                {messages.map((message) => (
+                  <tr key={message.id}>
+                    <td>
+                      <span className="font-medium text-ink">{message.account?.name ?? "—"}</span>
+                      {message.contact && <span className="block text-xs text-muted">{[message.contact.first_name, message.contact.last_name].filter(Boolean).join(" ")}</span>}
+                    </td>
+                    <td>
+                      {message.journey?.name ?? "—"}
+                      {message.product && <span className="block text-xs text-muted">{message.product.name}</span>}
+                    </td>
+                    <td>{label(CHANNELS, message.channel)}</td>
+                    <td className="whitespace-nowrap text-muted">{formatDateTime(message.sent_at ?? message.scheduled_at, tenant)}</td>
+                    <td>
+                      <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_TONE[message.status] ?? "bg-canvas text-muted"}`}>{label(STATUSES, message.status).replace(/ \(.*\)$/, "")}</span>
+                      {(message.suppression_reason ?? message.error) && <span className="mt-1 block max-w-64 text-xs text-muted">{message.suppression_reason ?? message.error}</span>}
+                    </td>
+                    {canManage && (
+                      <td className="text-right">
+                        {message.status === "failed" && (
+                          <button type="button" className="btn-secondary" disabled={rowAction.pending} onClick={() => void retry(message)}>
+                            <RotateCcw className="size-4" />
+                            Reintentar
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+
+      <Modal open={template !== null} onClose={() => setTemplate(null)} busy={templateAction.pending} size="lg" title={template === "new" ? "Nueva plantilla" : "Editar plantilla"}>
+        {template !== null && (
+          <TemplateForm
+            key={template === "new" ? "new" : template.id}
+            template={template === "new" ? null : template}
+            variables={variables}
+            action={templateAction}
+            onSubmit={saveTemplate}
+            onCancel={() => setTemplate(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal open={journey !== null} onClose={() => setJourney(null)} busy={journeyAction.pending} title={journey === "new" ? "Nuevo recorrido" : "Editar recorrido"}>
+        {journey !== null && (
+          <form key={journey === "new" ? "new" : journey.id} className="grid gap-4 sm:grid-cols-2" onSubmit={saveJourney}>
+            <label className="field">
+              Nombre
+              <input className="input" name="name" required maxLength={160} defaultValue={journey === "new" ? "" : journey.name} />
+              <FieldError message={journeyAction.error?.field("name")} />
+            </label>
+            <label className="field">
+              Clave
+              <input className="input" name="key" required maxLength={80} pattern="[a-z][a-z0-9_\-]*" placeholder="recordatorio-recompra" defaultValue={journey === "new" ? "" : journey.key} />
+              <FieldError message={journeyAction.error?.field("key")} />
+            </label>
+            <label className="field sm:col-span-2">
+              Plantilla
+              <Select name="template_id" required options={templateOptions} defaultValue={journey === "new" ? templateOptions[0]?.value : String(journey.template_id)} />
+              <FieldError message={journeyAction.error?.field("template_id") ?? journeyAction.error?.field("channel")} />
+            </label>
+            <label className="field">
+              Fecha de referencia
+              <Select name="anchor" options={ANCHORS} defaultValue={journey === "new" ? "next_estimated_at" : journey.anchor} />
+            </label>
+            <label className="field">
+              Días respecto a esa fecha
+              <input className="input" type="number" name="offset_days" min={-60} max={60} required defaultValue={journey === "new" ? -3 : journey.offset_days} />
+              <span className="text-xs text-muted">Negativo: antes. Positivo: después.</span>
+              <FieldError message={journeyAction.error?.field("offset_days")} />
+            </label>
+            <label className="field sm:col-span-2">
+              Solo para el segmento
+              <Select name="segment_id" options={segmentOptions} defaultValue={journey === "new" ? "" : String(journey.settings?.segment_id ?? "")} />
+              <FieldError message={journeyAction.error?.field("segment_id")} />
+            </label>
+            <div className="sm:col-span-2">
+              <ModalActions error={journeyAction.error && !Object.keys(journeyAction.error.errors).length ? journeyAction.error.message : undefined}>
+                <button type="button" className="btn-secondary" onClick={() => setJourney(null)} disabled={journeyAction.pending}>
+                  Cancelar
+                </button>
+                <ActionButton pending={journeyAction.pending} pendingLabel="Guardando…">
+                  Guardar
+                </ActionButton>
+              </ModalActions>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={preview !== null} onClose={() => setPreview(null)} title="Vista previa" description="Con datos de ejemplo: así se verá el mensaje para un cliente.">
+        {preview && (
+          <div className="space-y-3">
+            {preview.subject && (
+              <p className="text-sm">
+                <span className="text-muted">Asunto: </span>
+                <span className="font-medium text-ink">{preview.subject}</span>
+              </p>
+            )}
+            <div className="whitespace-pre-wrap rounded-lg border border-line bg-canvas p-4 text-sm text-ink">{preview.body}</div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={settingsOpen} onClose={closeSettings} busy={settingsAction.pending} size="lg" title="Ajustes de envío" description="Mientras el modo de prueba esté activo, los mensajes se simulan y nunca salen del CRM.">
+        {settings && (
+          <form className="space-y-5" onSubmit={saveSettings}>
+            <fieldset className="grid gap-3 rounded-lg border border-line p-4 sm:grid-cols-2">
+              <label className="flex items-center gap-2 font-medium">
+                <input type="checkbox" name="enabled" defaultChecked={settings.enabled} /> Envíos activados
+              </label>
+              <label className="flex items-center gap-2 font-medium">
+                <input type="checkbox" name="test_mode" defaultChecked={settings.test_mode} /> Modo de prueba
+              </label>
+              <label className="field sm:col-span-2">
+                Máximo de mensajes por cliente a la semana
+                <input className="input" type="number" name="weekly_frequency_cap" min={1} max={20} required defaultValue={settings.weekly_frequency_cap} />
+              </label>
+              <FieldError message={settingsAction.error?.field("enabled")} />
+            </fieldset>
+            <fieldset className="grid gap-3 rounded-lg border border-line p-4 sm:grid-cols-2">
+              <legend className="px-1 text-sm font-medium text-ink">Gateway de envío</legend>
+              <label className="field sm:col-span-2">
+                URL del gateway (https)
+                <input className="input" type="url" name="endpoint" defaultValue={settings.gateway_endpoint ?? ""} placeholder="https://" />
+                <FieldError message={settingsAction.error?.field("gateway.endpoint")} />
+              </label>
+              <label className="field">
+                Token
+                <input className="input" type="password" name="token" autoComplete="off" placeholder={settings.gateway_configured ? "Guardado. Déjalo vacío para conservarlo." : ""} />
+              </label>
+              <label className="field">
+                Remitente
+                <input className="input" name="from" maxLength={255} defaultValue={settings.from ?? ""} />
+              </label>
+            </fieldset>
+            <fieldset className="space-y-2 rounded-lg border border-line p-4">
+              <legend className="px-1 text-sm font-medium text-ink">Webhook de estados y respuestas</legend>
+              <p className="text-sm text-muted">
+                El gateway debe enviar las entregas, respuestas y bajas (opted_out) a esta URL, firmadas con el secreto. Una baja retira el consentimiento del contacto en ese canal.
+              </p>
+              <code className="block break-all rounded bg-canvas px-2 py-1 text-xs">{webhookUrl}</code>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-sm">{settings.webhook_configured ? "Secreto configurado." : "Sin secreto: el webhook rechaza todo."}</span>
+                <ActionButton type="button" className="btn-secondary" pending={settingsAction.pending} icon={<KeyRound className="size-4" />} onClick={() => void rotateSecret()}>
+                  {settings.webhook_configured ? "Generar uno nuevo" : "Generar secreto"}
+                </ActionButton>
+              </div>
+              {webhookSecret && (
+                <Notice tone="success">
+                  Copia este secreto en el gateway, no se vuelve a mostrar:
+                  <code className="mt-1 block break-all text-xs">{webhookSecret}</code>
+                </Notice>
+              )}
+            </fieldset>
+            <ModalActions error={settingsAction.error && !Object.keys(settingsAction.error.errors).length ? settingsAction.error.message : undefined}>
+              <button type="button" className="btn-secondary" onClick={closeSettings} disabled={settingsAction.pending}>
+                Cancelar
+              </button>
+              <ActionButton pending={settingsAction.pending} pendingLabel="Guardando…">
+                Guardar
+              </ActionButton>
+            </ModalActions>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function SendingNotice({ settings }: { settings: Settings }) {
+  if (settings.test_mode) {
+    return <Notice tone="info">Modo de prueba: los recorridos generan mensajes simulados para revisar a quién le llegarían, sin enviar nada.</Notice>;
+  }
+  if (!settings.enabled) {
+    return <Notice tone="info">Los envíos están apagados: los mensajes quedan programados hasta que los actives.</Notice>;
+  }
+  return <Notice tone="success">Envíos reales activos, con un máximo de {settings.weekly_frequency_cap} mensajes por cliente a la semana.</Notice>;
+}
+
+function describeOffset(days: number): string {
+  if (days === 0) return "El mismo día de";
+  const amount = Math.abs(days) === 1 ? "1 día" : `${Math.abs(days)} días`;
+  return days < 0 ? `${amount} antes de` : `${amount} después de`;
+}
+
+function TemplateForm({
+  template,
+  variables,
+  action,
+  onSubmit,
+  onCancel,
+}: {
+  template: Template | null;
+  variables: Variable[];
+  action: ReturnType<typeof useAction>;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+}) {
+  const body = useRef<HTMLTextAreaElement>(null);
+  const [channel, setChannel] = useState(template?.channel ?? "whatsapp");
+  const [variable, setVariable] = useState("");
+  const options = useMemo(() => variables.map((item) => ({ value: item.key, label: `${GROUPS[item.group] ?? item.group} · ${item.label}` })), [variables]);
+
+  function insert(key: string) {
+    setVariable(key);
+    const field = body.current;
+    if (!key || !field) return;
+    const token = `{{ ${key} }}`;
+    const start = field.selectionStart ?? field.value.length;
+    const end = field.selectionEnd ?? start;
+    field.setRangeText(token, start, end, "end");
+    field.focus();
+  }
+
+  return (
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={onSubmit}>
+      <label className="field">
+        Nombre
+        <input className="input" name="name" required maxLength={160} defaultValue={template?.name ?? ""} />
+        <FieldError message={action.error?.field("name")} />
+      </label>
+      <label className="field">
+        Clave
+        <input className="input" name="key" required maxLength={80} pattern="[a-z][a-z0-9_\-]*" placeholder="recompra-whatsapp" defaultValue={template?.key ?? ""} />
+        <FieldError message={action.error?.field("key")} />
+      </label>
+      <label className="field">
+        Canal
+        <Select name="channel" options={CHANNELS} value={channel} onChange={setChannel} />
+        <FieldError message={action.error?.field("channel")} />
+      </label>
+      {channel === "email" && (
+        <label className="field">
+          Asunto
+          <input className="input" name="subject" maxLength={255} defaultValue={template?.subject ?? ""} />
+          <FieldError message={action.error?.field("subject")} />
+        </label>
+      )}
+      <label className="field sm:col-span-2">
+        Insertar variable
+        <Select aria-label="Insertar variable" options={[{ value: "", label: "Elige una variable…" }, ...options]} value={variable} onChange={insert} />
+        <span className="text-xs text-muted">Se inserta donde está el cursor. Si el cliente no tiene el dato, la variable queda vacía.</span>
+      </label>
+      <label className="field sm:col-span-2">
+        Mensaje
+        <textarea
+          ref={body}
+          className="input min-h-40 font-mono text-sm"
+          name="body"
+          required
+          maxLength={20000}
+          defaultValue={template?.body ?? "Hola {{ contact.first_name }}, se acerca la fecha de reponer {{ product.name }} ({{ purchase.next_date }})."}
+        />
+        <FieldError message={action.error?.field("body")} />
+      </label>
+      <div className="sm:col-span-2">
+        <ModalActions error={action.error && !Object.keys(action.error.errors).length ? action.error.message : undefined}>
+          <button type="button" className="btn-secondary" onClick={onCancel} disabled={action.pending}>
+            Cancelar
+          </button>
+          <ActionButton pending={action.pending} pendingLabel="Guardando…">
+            Guardar
+          </ActionButton>
+        </ModalActions>
+      </div>
+    </form>
+  );
+}
