@@ -9,6 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** @mixin AccountActivity */
 class AccountActivityResource extends JsonResource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [
@@ -23,6 +24,7 @@ class AccountActivityResource extends JsonResource
             'product_name' => $this->whenLoaded('product', fn () => $this->product?->name),
             'segment_id' => $this->segment_id,
             'segment_name' => $this->whenLoaded('segment', fn () => $this->segment?->name),
+            'queue' => $this->queue,
             'channel' => $this->channel,
             'outcome' => $this->outcome,
             'outcome_note' => $this->outcome_note,

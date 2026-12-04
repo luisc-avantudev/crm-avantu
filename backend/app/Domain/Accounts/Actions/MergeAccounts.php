@@ -5,8 +5,12 @@ namespace App\Domain\Accounts\Actions;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Models\ContactCommunicationPreference;
 use App\Domain\Accounts\Models\CustomRecord;
+use App\Domain\Communications\Models\CommunicationMessage;
+use App\Domain\Insights\Jobs\RecalculateAccountInsightsJob;
+use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Laravel\Pennant\Feature;
 
 final class MergeAccounts
 {
@@ -19,7 +23,7 @@ final class MergeAccounts
             throw ValidationException::withMessages(['duplicate_account_id' => 'Solo se pueden fusionar cuentas del mismo tipo.']);
         }
 
-        return DB::transaction(function () use ($survivor, $duplicate): Account {
+        $merged = DB::transaction(function () use ($survivor, $duplicate): Account {
             if (! $survivor->email && $duplicate->email) {
                 $survivor->email = $duplicate->email;
             }
@@ -38,9 +42,18 @@ final class MergeAccounts
             $duplicate->orders()->update(['account_id' => $survivor->id]);
             CustomRecord::query()->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
             ContactCommunicationPreference::query()->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
+            // Message history moves too, so deduplication and frequency caps keep working after the merge.
+            CommunicationMessage::query()->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
             $duplicate->delete();
 
             return $survivor->refresh();
         });
+
+        // Cycles, scores and segment memberships of the duplicate were dropped with it: rebuild them on the survivor.
+        if (Feature::active('b2c')) {
+            RecalculateAccountInsightsJob::dispatch((int) app(TenantContext::class)->id(), [$merged->id]);
+        }
+
+        return $merged;
     }
 }

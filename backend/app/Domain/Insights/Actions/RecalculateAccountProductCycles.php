@@ -95,7 +95,7 @@ ON CONFLICT (tenant_id, account_id, product_id) DO UPDATE SET
 SQL;
             DB::statement($sql, [$tenantId]);
 
-            $groupFilter = $accountIds === null ? '' : 'AND account_id IN ('.implode(',', $ids).')';
+            $groupFilter = $accountIds === null ? '' : ' AND account_id IN ('.implode(',', $ids).')';
             DB::statement(<<<'SQL'
 WITH ranked AS (
     SELECT account_id, substitute_group,

@@ -6,6 +6,7 @@ use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Models\Order;
 use App\Domain\Accounts\Models\Product;
 use App\Domain\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 final class IngestOrders
@@ -61,7 +62,8 @@ final class IngestOrders
                     'store' => $payload['store'] ?? null,
                     'status' => $payload['status'] ?? 'completed',
                     'currency' => strtoupper($payload['currency'] ?? 'COP'),
-                    'occurred_at' => $payload['occurred_at'],
+                    // Dates without an offset are the tenant's local time.
+                    'occurred_at' => Carbon::parse($payload['occurred_at'], app(TenantContext::class)->getOrFail()->timezone)->utc(),
                     'subtotal' => $payload['subtotal'] ?? array_sum(array_map(fn (array $item) => (float) ($item['list_price'] ?? $item['unit_price'] ?? 0) * (float) $item['quantity'], $payload['items'])),
                     'discount_total' => $payload['discount_total'] ?? array_sum(array_map(fn (array $item) => (float) ($item['discount'] ?? 0), $payload['items'])),
                     'total' => $payload['total'] ?? array_sum(array_map(fn (array $item) => isset($item['total']) ? (float) $item['total'] : max(0, (float) ($item['unit_price'] ?? 0) * (float) $item['quantity'] - (float) ($item['discount'] ?? 0)), $payload['items'])),

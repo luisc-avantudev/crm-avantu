@@ -26,7 +26,7 @@ class ExportTenantDataJob implements ShouldQueue
     {
         $export = TenantExport::query()->findOrFail($this->exportId);
         $export->update(['status' => 'processing']);
-        $tenant = Tenant::query()->findOrFail($export->tenant_id)->makeVisible('settings')->toArray();
+        $tenant = $this->withoutSecrets(Tenant::query()->findOrFail($export->tenant_id)->makeVisible('settings')->toArray());
         $tables = DB::select("SELECT DISTINCT table_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name = 'tenant_id' ORDER BY table_name");
         $data = [];
         foreach ($tables as $table) {
@@ -70,6 +70,27 @@ class ExportTenantDataJob implements ShouldQueue
         } finally {
             @unlink($temporary);
         }
+    }
+
+    /**
+     * Gateway credentials stay in the platform: the export is a file anyone with it can read.
+     *
+     * @param  array<string, mixed>  $tenant
+     * @return array<string, mixed>
+     */
+    private function withoutSecrets(array $tenant): array
+    {
+        $gateway = $tenant['settings']['communications']['gateway'] ?? null;
+        if (is_array($gateway)) {
+            foreach (['token', 'webhook_secret'] as $secret) {
+                if (isset($gateway[$secret])) {
+                    $gateway[$secret] = '[removed]';
+                }
+            }
+            $tenant['settings']['communications']['gateway'] = $gateway;
+        }
+
+        return $tenant;
     }
 
     public function failed(Throwable $exception): void

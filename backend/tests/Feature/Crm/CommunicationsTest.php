@@ -1,0 +1,170 @@
+<?php
+
+use App\Domain\Communications\Actions\MaterializeDueJourneys;
+use App\Domain\Communications\Models\CommunicationMessage;
+use App\Domain\Identity\Permissions;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Http;
+
+beforeEach(function () {
+    Carbon::setTestNow('2026-12-01 12:00:00');
+    $this->tenant = createTenant(['slug' => 'pets', 'plan' => 'growth']);
+    $this->owner = ownerOf($this->tenant);
+    $this->api = fn () => actingInTenant($this->owner, $this->tenant);
+
+    ($this->api)()->postJson('/api/custom-objects', ['key' => 'mascota', 'label' => 'Mascota', 'plural_label' => 'Mascotas', 'fields' => [
+        ['key' => 'nombre', 'label' => 'Nombre', 'type' => 'text'],
+    ]])->assertCreated();
+    $sync = fn (array $orders) => ($this->api)()->postJson('/api/integrations/orders/sync', ['source' => 'esuite', 'orders' => $orders])->assertOk();
+    $this->order = fn (string $id, string $date, array $extra = []) => [
+        'external_id' => $id, 'occurred_at' => $date,
+        'customer' => ['name' => 'Ana Pérez', 'document_number' => '1', 'email' => 'ana@example.com', 'phone' => '3001112233'],
+        'items' => [['product_external_id' => 'P1', 'product_name' => 'Croquetas', 'presentation' => '8 kg', 'quantity' => 1, 'unit_price' => 100000, 'cycle_days' => 30, 'reminder_days' => 5, ...$extra]],
+    ];
+    $this->sync = $sync;
+    // Next estimated purchase: 2026-11-30, reminder 2026-11-25.
+    $sync([($this->order)('O-1', '2026-10-31')]);
+
+    $this->account = ($this->api)()->getJson('/api/accounts')->json('data.0.id');
+    $this->contact = ($this->api)()->postJson("/api/accounts/{$this->account}/contacts", ['first_name' => 'Ana', 'phone' => '3001112233', 'email' => 'ana@example.com', 'is_primary' => true])->json('data.id');
+    $pet = ($this->api)()->postJson('/api/custom-objects/mascota/records', ['account_id' => $this->account, 'data' => ['nombre' => 'Toby']])->json('data.id');
+    $this->pet = $pet;
+
+    $this->template = ($this->api)()->postJson('/api/communications/templates', [
+        'key' => 'reposicion', 'name' => 'Reposición', 'channel' => 'whatsapp',
+        'body' => 'Hola {{ contact.first_name }}, a {{ object.mascota.nombre }} se le acaba {{ product.name }} ({{ product.presentation }}) el {{ purchase.next_date }}.',
+    ])->assertCreated()->json('data.id');
+    $this->journey = ($this->api)()->postJson('/api/communications/journeys', [
+        'key' => 'reposicion', 'name' => 'Reposición', 'template_id' => $this->template, 'anchor' => 'reminder_at', 'offset_days' => 0, 'is_active' => true,
+    ])->assertCreated()->assertJsonPath('data.channel', 'whatsapp')->json('data.id');
+});
+
+function grantConsent(object $test, string $channel = 'whatsapp'): void
+{
+    ($test->api)()->putJson("/api/accounts/{$test->account}/contacts/{$test->contact}/preferences", [
+        'channel' => $channel, 'consent_status' => 'granted', 'consent_source' => 'Formulario web', 'legal_basis' => 'Autorización Ley 1581',
+    ])->assertSuccessful();
+}
+
+function goLive(object $test, int $cap = 3): void
+{
+    ($test->api)()->putJson('/api/communications/settings', [
+        'enabled' => true, 'test_mode' => false, 'weekly_frequency_cap' => $cap,
+        'gateway' => ['endpoint' => 'https://relay.example.com/send', 'token' => 'secret-token', 'from' => 'Holanda'],
+    ])->assertOk();
+}
+
+function messages(object $test): Collection
+{
+    return asTenant($test->tenant, fn () => CommunicationMessage::query()->orderBy('id')->get());
+}
+
+it('rejects unknown template variables and offers the tenant catalog', function () {
+    ($this->api)()->postJson('/api/communications/templates', ['key' => 'x', 'name' => 'X', 'channel' => 'sms', 'body' => 'Hola {{ account.password }} {{ object.gato.nombre }}'])
+        ->assertUnprocessable()->assertJsonValidationErrors('body');
+    $keys = collect(($this->api)()->getJson('/api/communications/variables')->assertOk()->json('data'))->pluck('key');
+    expect($keys)->toContain('object.mascota.nombre', 'product.presentation', 'purchase.next_date');
+});
+
+it('only schedules messages for contacts with documented consent', function () {
+    asTenant($this->tenant, fn () => app(MaterializeDueJourneys::class)->handle());
+    expect(messages($this)->pluck('suppression_reason')->all())->toBe(['no_consented_contact']);
+
+    grantConsent($this);
+    asTenant($this->tenant, fn () => app(MaterializeDueJourneys::class)->handle());
+    asTenant($this->tenant, fn () => app(MaterializeDueJourneys::class)->handle());
+    // Test mode by default: simulated, never sent, and not duplicated.
+    expect(messages($this)->where('contact_id', $this->contact)->pluck('status')->all())->toBe(['simulated']);
+});
+
+it('sends through the relay with the rendered template, once', function () {
+    Http::fake(['relay.example.com/*' => Http::response(['message_id' => 'wa-1'])]);
+    grantConsent($this);
+    goLive($this);
+
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk()->assertJsonPath('data.queued', 1);
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk()->assertJsonPath('data.queued', 0);
+
+    Http::assertSentCount(1);
+    Http::assertSent(fn (HttpRequest $request) => $request->hasHeader('Authorization', 'Bearer secret-token')
+        && $request['to'] === '3001112233'
+        && $request['body'] === 'Hola Ana, a Toby se le acaba Croquetas (8 kg) el 30 de noviembre de 2026.');
+    expect(messages($this)->first()->status)->toBe('sent')->and(messages($this)->first()->provider_message_id)->toBe('wa-1');
+});
+
+it('suppresses the reminder when the customer already bought', function () {
+    Http::fake();
+    grantConsent($this);
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk();
+    expect(messages($this)->first()->status)->toBe('simulated');
+
+    // A new purchase on Nov 28 moves the cycle forward and cancels the pending reminder.
+    ($this->sync)([($this->order)('O-2', '2026-11-28')]);
+    goLive($this);
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk()->assertJsonPath('data.queued', 0);
+
+    Http::assertNothingSent();
+    expect(messages($this)->first()->status)->toBe('suppressed');
+});
+
+it('respects consent withdrawal right before delivery and the weekly cap', function () {
+    Http::fake();
+    grantConsent($this);
+    ($this->api)()->postJson('/api/communications/dispatch-due');
+    goLive($this, cap: 1);
+    ($this->api)()->putJson("/api/accounts/{$this->account}/contacts/{$this->contact}/preferences", ['channel' => 'whatsapp', 'consent_status' => 'withdrawn'])->assertSuccessful();
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertJsonPath('data.queued', 0);
+    Http::assertNothingSent();
+
+    grantConsent($this);
+    asTenant($this->tenant, fn () => CommunicationMessage::query()->create([
+        'account_id' => $this->account, 'contact_id' => $this->contact, 'channel' => 'whatsapp', 'status' => 'sent',
+        'dedupe_key' => 'manual:1', 'scheduled_at' => now(), 'metadata' => [],
+    ]));
+    asTenant($this->tenant, fn () => CommunicationMessage::query()->where('journey_id', $this->journey)->update(['status' => 'simulated', 'suppression_reason' => null]));
+    ($this->api)()->postJson('/api/communications/dispatch-due');
+    Http::assertNothingSent();
+    expect(messages($this)->firstWhere('journey_id', $this->journey)->suppression_reason)->toBe('frequency_cap');
+});
+
+it('accepts only signed webhooks and records replies and opt-outs', function () {
+    Http::fake(['*' => Http::response(['message_id' => 'wa-1'])]);
+    grantConsent($this);
+    goLive($this);
+    ($this->api)()->postJson('/api/communications/dispatch-due');
+    $message = messages($this)->first();
+    $secret = ($this->api)()->postJson('/api/communications/settings/rotate-webhook-secret')->assertOk()->json('data.webhook_secret');
+    ($this->api)()->getJson('/api/communications/settings')->assertOk()
+        ->assertJsonMissingPath('data.gateway.token')->assertJsonPath('data.webhook_configured', true)
+        ->assertDontSee('secret-token')->assertDontSee($secret);
+
+    $post = function (array $payload, ?string $key = null) use ($secret) {
+        $body = json_encode($payload);
+
+        return $this->call('POST', '/api/webhooks/communications/pets', [], [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_WEBHOOK_SIGNATURE' => 'sha256='.hash_hmac('sha256', $body, $key ?? $secret),
+        ], $body);
+    };
+
+    $post(['message_id' => $message->id, 'status' => 'delivered'], 'wrong')->assertUnauthorized();
+    $post(['message_id' => $message->id, 'status' => 'replied', 'reply' => 'Gracias, ya pedí'])->assertOk();
+    $post(['message_id' => $message->id, 'status' => 'delivered'])->assertOk();
+    expect(messages($this)->first()->status)->toBe('replied')->and(messages($this)->first()->metadata['reply'])->toBe('Gracias, ya pedí');
+
+    $post(['message_id' => $message->id, 'status' => 'opted_out'])->assertOk();
+    $preference = ($this->api)()->getJson("/api/accounts/{$this->account}/contacts/{$this->contact}/preferences")->json('data.0');
+    expect($preference['consent_status'])->toBe('withdrawn')->and($preference['is_allowed'])->toBeFalse();
+});
+
+it('previews with fictitious data and keeps communications to managers', function () {
+    $preview = ($this->api)()->postJson("/api/communications/journeys/{$this->journey}/preview")->assertOk()->json('data');
+    expect($preview['body'])->toContain('Andrea')->toContain('[Mascota: Nombre]')->not->toContain('Toby');
+
+    $member = memberOf($this->tenant, Permissions::ROLE_MEMBER);
+    actingInTenant($member, $this->tenant)->getJson('/api/communications/messages')->assertOk();
+    actingInTenant($member, $this->tenant)->putJson('/api/communications/settings', ['enabled' => true, 'test_mode' => true, 'weekly_frequency_cap' => 3])->assertForbidden();
+    actingInTenant($member, $this->tenant)->postJson('/api/communications/dispatch-due')->assertForbidden();
+});

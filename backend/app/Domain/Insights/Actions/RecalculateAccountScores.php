@@ -41,7 +41,7 @@ order_stats AS (
     GROUP BY orders.account_id
 ),
 repeat_rate AS (
-    SELECT COALESCE(100.0 * count(*) FILTER (WHERE total_orders >= 2) / NULLIF(count(*), 0), ?) AS probability
+    SELECT COALESCE(100.0 * count(*) FILTER (WHERE total_orders >= 2) / NULLIF(count(*), 0), ?::numeric) AS probability
     FROM order_stats
 ),
 cycle_stats AS (
@@ -67,7 +67,7 @@ metrics AS (
            order_stats.last_order_at,
            COALESCE(cycle_stats.average_cycle_days, 0) AS average_cycle_days,
            CASE WHEN order_stats.last_order_at IS NULL OR COALESCE(cycle_stats.average_cycle_days, 0) <= 0 THEN 0
-                ELSE LEAST(100, GREATEST(0, (((extract(epoch FROM (now() - order_stats.last_order_at)) / 86400.0) / cycle_stats.average_cycle_days) - 1) * 100 / ?)) END AS churn_risk,
+                ELSE LEAST(100, GREATEST(0, (((extract(epoch FROM (now() - order_stats.last_order_at)) / 86400.0) / cycle_stats.average_cycle_days) - 1) * 100 / ?::numeric)) END AS churn_risk,
            CASE WHEN COALESCE(order_stats.total_orders, 0) = 0 THEN 0
                 WHEN order_stats.total_orders = 1 THEN repeat_rate.probability
                 ELSE 100 END AS second_purchase_probability,
@@ -83,7 +83,7 @@ metrics AS (
 scored AS (
     SELECT metrics.*,
            LEAST(100, GREATEST(0,
-               metrics.churn_risk * ? + metrics.second_purchase_probability * ? + metrics.promo_sensitivity * ?
+               metrics.churn_risk * ?::numeric + metrics.second_purchase_probability * ?::numeric + metrics.promo_sensitivity * ?::numeric
            )) AS priority
     FROM metrics
 )
@@ -94,7 +94,7 @@ INSERT INTO account_scores (
 SELECT ?, account_id, churn_risk, second_purchase_probability, promo_sensitivity, priority,
        total_orders, average_order_value, last_order_at,
        jsonb_build_object('average_cycle_days', average_cycle_days, 'tenant_repeat_rate', tenant_repeat_rate,
-                          'churn_risk_cycles', ?, 'second_purchase_prior', ?), now(), now(), now()
+                          'churn_risk_cycles', ?::numeric, 'second_purchase_prior', ?::numeric), now(), now(), now()
 FROM scored
 ON CONFLICT (tenant_id, account_id) DO UPDATE SET
     churn_risk = EXCLUDED.churn_risk,

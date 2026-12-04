@@ -20,7 +20,10 @@ use App\Domain\Admin\Http\Controllers\PlanController;
 use App\Domain\Admin\Http\Controllers\TenantAdminController;
 use App\Domain\Admin\Http\Middleware\EnsureSuperadmin;
 use App\Domain\Audit\Http\Controllers\AuditLogController;
-use App\Domain\Communications\Http\Controllers\CommunicationController;
+use App\Domain\Communications\Http\Controllers\CommunicationJourneyController;
+use App\Domain\Communications\Http\Controllers\CommunicationMessageController;
+use App\Domain\Communications\Http\Controllers\CommunicationSettingsController;
+use App\Domain\Communications\Http\Controllers\CommunicationTemplateController;
 use App\Domain\Communications\Http\Controllers\CommunicationWebhookController;
 use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Identity\Http\Controllers\MeController;
@@ -41,7 +44,7 @@ Route::prefix('auth')->group(function () {
     Route::post('two-factor-challenge', [AuthController::class, 'twoFactorChallenge'])->middleware('throttle:two-factor');
 });
 
-Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookController::class)->middleware('throttle:tenant')->where('tenantSlug', '[a-z0-9-]+');
+Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
 
 Route::middleware('auth:sanctum')->group(function () {
     /*
@@ -101,22 +104,26 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('orders', [OrderController::class, 'index']);
         Route::get('orders/{order}', [OrderController::class, 'show'])->whereNumber('order');
         Route::get('commercial/inbox', [CommercialInboxController::class, 'index']);
+        Route::post('commercial/inbox/generate', [CommercialInboxController::class, 'generate']);
+        Route::get('commercial/inbox-settings', [CommercialInboxController::class, 'settings']);
+        Route::put('commercial/inbox-settings', [CommercialInboxController::class, 'settings']);
         Route::post('commercial/activities/{activity}/outcome', [CommercialInboxController::class, 'outcome'])->whereNumber('activity');
-        Route::get('communications/settings', [CommunicationController::class, 'settings']);
-        Route::put('communications/settings', [CommunicationController::class, 'settings']);
-        Route::post('communications/settings/rotate-webhook-secret', [CommunicationController::class, 'rotateWebhookSecret']);
-        Route::get('communications/templates', [CommunicationController::class, 'templates']);
-        Route::post('communications/templates', [CommunicationController::class, 'storeTemplate']);
-        Route::patch('communications/templates/{template}', [CommunicationController::class, 'updateTemplate'])->whereNumber('template');
-        Route::delete('communications/templates/{template}', [CommunicationController::class, 'deleteTemplate'])->whereNumber('template');
-        Route::get('communications/journeys', [CommunicationController::class, 'journeys']);
-        Route::post('communications/journeys', [CommunicationController::class, 'storeJourney']);
-        Route::post('communications/journeys/{journey}/preview', [CommunicationController::class, 'preview'])->whereNumber('journey');
-        Route::patch('communications/journeys/{journey}', [CommunicationController::class, 'updateJourney'])->whereNumber('journey');
-        Route::delete('communications/journeys/{journey}', [CommunicationController::class, 'deleteJourney'])->whereNumber('journey');
-        Route::get('communications/messages', [CommunicationController::class, 'messages']);
-        Route::post('communications/messages/{message}/retry', [CommunicationController::class, 'retry'])->whereNumber('message');
-        Route::post('communications/dispatch-due', [CommunicationController::class, 'dispatchDue']);
+        Route::get('communications/settings', [CommunicationSettingsController::class, 'show']);
+        Route::put('communications/settings', [CommunicationSettingsController::class, 'update']);
+        Route::post('communications/settings/rotate-webhook-secret', [CommunicationSettingsController::class, 'rotateWebhookSecret']);
+        Route::get('communications/variables', [CommunicationTemplateController::class, 'variables']);
+        Route::get('communications/templates', [CommunicationTemplateController::class, 'index']);
+        Route::post('communications/templates', [CommunicationTemplateController::class, 'store']);
+        Route::patch('communications/templates/{template}', [CommunicationTemplateController::class, 'update'])->whereNumber('template');
+        Route::delete('communications/templates/{template}', [CommunicationTemplateController::class, 'destroy'])->whereNumber('template');
+        Route::get('communications/journeys', [CommunicationJourneyController::class, 'index']);
+        Route::post('communications/journeys', [CommunicationJourneyController::class, 'store']);
+        Route::patch('communications/journeys/{journey}', [CommunicationJourneyController::class, 'update'])->whereNumber('journey');
+        Route::delete('communications/journeys/{journey}', [CommunicationJourneyController::class, 'destroy'])->whereNumber('journey');
+        Route::post('communications/journeys/{journey}/preview', [CommunicationJourneyController::class, 'preview'])->whereNumber('journey');
+        Route::get('communications/messages', [CommunicationMessageController::class, 'index']);
+        Route::post('communications/messages/{message}/retry', [CommunicationMessageController::class, 'retry'])->whereNumber('message');
+        Route::post('communications/dispatch-due', [CommunicationMessageController::class, 'dispatchDue']);
         Route::post('integrations/orders/sync', OrderIngestionController::class);
         Route::get('insights/scores', [InsightsController::class, 'scores']);
         Route::get('insights/cycles', [InsightsController::class, 'cycles']);
@@ -125,6 +132,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('insights/scoring-rules', [InsightsController::class, 'scoringRules']);
         Route::put('insights/scoring-rules', [InsightsController::class, 'scoringRules']);
         Route::get('segments', [SegmentController::class, 'index']);
+        Route::get('segments/fields', [SegmentController::class, 'fields']);
         Route::post('segments', [SegmentController::class, 'store']);
         Route::patch('segments/{segment}', [SegmentController::class, 'update'])->whereNumber('segment');
         Route::delete('segments/{segment}', [SegmentController::class, 'destroy'])->whereNumber('segment');

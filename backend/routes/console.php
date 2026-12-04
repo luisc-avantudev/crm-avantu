@@ -24,36 +24,21 @@ Schedule::command('activitylog:clean')->dailyAt('03:30')->onOneServer();
 
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
 
-Artisan::command('insights:recalculate', function (): int {
+Artisan::command('insights:recalculate', function (RecalculateAccountInsights $recalculate): void {
     if (Feature::active('b2c')) {
-        app(RecalculateAccountInsights::class)->handle();
+        $recalculate->handle();
     }
-
-    return self::SUCCESS;
-})->purpose('Recalculate account cycles, scores and segments');
+})->purpose('Recalculate purchase cycles, scores and segments of the current tenant');
 Schedule::command('tenants:run insights:recalculate')->dailyAt('02:00')->onOneServer();
 
-Artisan::command('commercial:generate-tasks', function (): int {
+Artisan::command('commercial:generate-tasks', function (GenerateCommercialTasks $generate): void {
     if (Feature::active('b2c')) {
-        $this->info('Generated '.app(GenerateCommercialTasks::class)->handle().' new follow-up tasks.');
+        $this->info('Generated '.$generate->handle().' new follow-up tasks.');
     }
-
-    return self::SUCCESS;
-})->purpose('Generate commercial follow-up tasks from purchase cycles');
+})->purpose('Fill the commercial inbox from purchase cycles, segments and scores');
 Schedule::command('tenants:run commercial:generate-tasks')->dailyAt('06:00')->onOneServer();
 
-Artisan::command('communications:dispatch-due', function (): int {
-    $queued = app(MaterializeDueJourneys::class)->handle();
-    $this->info("Queued {$queued} communication(s).");
-
-    return self::SUCCESS;
-})->purpose('Materialize due tenant communication journeys');
-Schedule::command('tenants:run communications:dispatch-due')->dailyAt('06:30')->onOneServer();
-
-Artisan::command('communications:dispatch-due', function (): int {
-    $queued = app(MaterializeDueJourneys::class)->handle();
-    $this->info("Queued {$queued} communication(s).");
-
-    return self::SUCCESS;
-})->purpose('Materialize due tenant communication journeys');
+Artisan::command('communications:dispatch-due', function (MaterializeDueJourneys $materialize): void {
+    $this->info('Queued '.$materialize->handle().' communication(s).');
+})->purpose('Schedule and queue the journey messages that are due');
 Schedule::command('tenants:run communications:dispatch-due')->dailyAt('06:30')->onOneServer();
