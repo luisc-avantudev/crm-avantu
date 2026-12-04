@@ -7,7 +7,11 @@ use Illuminate\Support\Facades\DB;
 
 final class RecalculateAccountProductCycles
 {
-    /** Rebuild product-level intervals using PostgreSQL LAG() over completed orders. @param list<int>|null $accountIds */
+    /**
+     * Rebuild product-level intervals using PostgreSQL LAG() over completed orders.
+     *
+     * @param  list<int>|null  $accountIds
+     */
     public function handle(?array $accountIds = null): void
     {
         $tenantId = app(TenantContext::class)->getOrFail()->getKey();

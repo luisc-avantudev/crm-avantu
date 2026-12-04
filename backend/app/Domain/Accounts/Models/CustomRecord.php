@@ -5,8 +5,17 @@ namespace App\Domain\Accounts\Models;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
-/** @property int $tenant_id @property int $object_type_id @property int $account_id @property array<string, mixed> $data */
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $object_type_id
+ * @property int|null $account_id
+ * @property array<string, mixed> $data
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class CustomRecord extends Model
 {
     use BelongsToTenant;

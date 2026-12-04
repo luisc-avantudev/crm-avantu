@@ -74,10 +74,10 @@ class DeliverCommunicationMessage implements ShouldQueue
         $body = $renderer->render($template?->body, $values);
 
         try {
-            $response = Http::withToken((string) $settings->gateway['token'])
+            $response = Http::withToken((string) ($settings->gateway['token'] ?? ''))
                 ->withHeaders(['Idempotency-Key' => $message->dedupe_key])
                 ->timeout(15)
-                ->post((string) $settings->gateway['endpoint'], [
+                ->post((string) ($settings->gateway['endpoint'] ?? ''), [
                     'channel' => $message->channel,
                     'to' => $recipient,
                     'from' => $settings->gateway['from'] ?? null,

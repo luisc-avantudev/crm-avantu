@@ -12,7 +12,11 @@ final class SegmentFields
 {
     public const OPERATORS = ['=', '!=', '>', '>=', '<', '<=', 'contains', 'is_set', 'is_not_set'];
 
-    /** Built-in fields: SQL expression and whether it compares as a number. */
+    /**
+     * Built-in fields: SQL expression and whether it compares as a number.
+     *
+     * @var array<string, array{literal-string, bool}>
+     */
     private const BASE = [
         'name' => ['accounts.name', false],
         'type' => ['accounts.type', false],
@@ -44,7 +48,7 @@ final class SegmentFields
      * SQL expression for the field and whether it is numeric, or null when the field is unknown.
      * Custom field keys are bound as parameters, never interpolated.
      *
-     * @return array{sql: string, bindings: list<string>, numeric: bool}|null
+     * @return array{sql: literal-string, bindings: list<string>, numeric: bool}|null
      */
     public function expression(string $field): ?array
     {

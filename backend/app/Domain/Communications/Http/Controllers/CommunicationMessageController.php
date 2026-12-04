@@ -20,7 +20,11 @@ class CommunicationMessageController extends Controller
 {
     use GuardsCommunications;
 
-    /** The message log, newest first. @return LengthAwarePaginator<int, CommunicationMessage> */
+    /**
+     * The message log, newest first.
+     *
+     * @return LengthAwarePaginator<int, CommunicationMessage>
+     */
     public function index(Request $request): LengthAwarePaginator
     {
         $this->guard();

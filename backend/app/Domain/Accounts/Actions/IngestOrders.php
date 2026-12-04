@@ -13,7 +13,10 @@ final class IngestOrders
 {
     public function __construct(private readonly ResolveAccountIdentity $identity) {}
 
-    /** @param list<array<string,mixed>> $orders @return array{created:int,updated:int,unmatched:int} */
+    /**
+     * @param  list<array<string, mixed>>  $orders
+     * @return array{created: int, updated: int, unmatched: int, account_ids: list<int>}
+     */
     public function handle(string $source, array $orders): array
     {
         $result = ['created' => 0, 'updated' => 0, 'unmatched' => 0, 'account_ids' => []];
@@ -113,7 +116,7 @@ final class IngestOrders
                         'pet_record_id' => $line['pet_record_id'] ?? null,
                         'external_id' => $line['external_id'] ?? null,
                         'sku' => $line['sku'] ?? $product?->sku,
-                        'product_name' => $line['product_name'] ?? $product?->name ?? 'Producto',
+                        'product_name' => $line['product_name'] ?? $product->name ?? 'Producto',
                         'quantity' => $quantity,
                         'list_price' => $line['list_price'] ?? $unit,
                         'unit_price' => $unit,

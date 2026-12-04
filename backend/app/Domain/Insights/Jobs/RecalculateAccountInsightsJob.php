@@ -15,8 +15,10 @@ class RecalculateAccountInsightsJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** @param list<int>|null $accountIds */
     public function __construct(public int $tenantId, public ?array $accountIds = null) {}
 
+    /** @return list<object> */
     public function middleware(): array
     {
         return [new WithoutOverlapping('insights:'.$this->tenantId)];

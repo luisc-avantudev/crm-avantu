@@ -42,7 +42,7 @@ class DataImportController extends Controller
             throw ValidationException::withMessages(['file' => 'No se pudo guardar el archivo.']);
         }
         $import = DataImport::query()->create([
-            'uploaded_by' => $request->user()->getKey(),
+            'uploaded_by' => $request->user()?->getKey(),
             'original_name' => $file->getClientOriginalName(),
             'path' => $path,
             'extension' => $extension,

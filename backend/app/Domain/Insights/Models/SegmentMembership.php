@@ -4,9 +4,22 @@ namespace App\Domain\Insights\Models;
 
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $segment_id
+ * @property int $account_id
+ * @property CarbonImmutable $entered_at
+ * @property CarbonImmutable|null $exited_at
+ * @property array<string, mixed> $snapshot
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class SegmentMembership extends Model
 {
     use BelongsToTenant;

@@ -4,9 +4,27 @@ namespace App\Domain\Insights\Models;
 
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $account_id
+ * @property string $churn_risk
+ * @property string $second_purchase_probability
+ * @property string $promo_sensitivity
+ * @property string $priority
+ * @property int $total_orders
+ * @property string $average_order_value
+ * @property CarbonImmutable|null $last_order_at
+ * @property array<string, mixed> $components
+ * @property CarbonImmutable|null $calculated_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class AccountScore extends Model
 {
     use BelongsToTenant;

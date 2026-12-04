@@ -39,7 +39,7 @@ class CommunicationWebhookController extends Controller
 
         return $context->run($tenant, function () use ($data): JsonResponse {
             abort_unless(Feature::active('b2c'), 404);
-            $message = CommunicationMessage::query()->findOrFail($data['message_id']);
+            $message = CommunicationMessage::query()->whereKey($data['message_id'])->firstOrFail();
             if (isset($data['provider_message_id']) && $message->provider_message_id !== null) {
                 abort_unless(hash_equals($message->provider_message_id, $data['provider_message_id']), 404);
             }

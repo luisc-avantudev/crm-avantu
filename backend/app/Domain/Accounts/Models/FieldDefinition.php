@@ -4,8 +4,22 @@ namespace App\Domain\Accounts\Models;
 
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
-/** @property int $id @property int $tenant_id @property string $key @property string $label @property string $type @property bool $is_required @property bool $is_active @property list<string> $options */
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property string $entity_type
+ * @property string $key
+ * @property string $label
+ * @property string $type
+ * @property bool $is_required
+ * @property bool $is_active
+ * @property list<string> $options
+ * @property int $position
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class FieldDefinition extends Model
 {
     use BelongsToTenant;

@@ -5,9 +5,35 @@ namespace App\Domain\Insights\Models;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Models\Product;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $account_id
+ * @property int $product_id
+ * @property int $purchase_count
+ * @property string|null $average_days
+ * @property string|null $standard_deviation_days
+ * @property string $pattern
+ * @property string $cycle_source
+ * @property int|null $cycle_days
+ * @property int|null $reminder_days
+ * @property CarbonImmutable|null $last_order_at
+ * @property CarbonImmutable|null $next_estimated_at
+ * @property CarbonImmutable|null $reminder_at
+ * @property string|null $habitual_brand
+ * @property string|null $habitual_presentation
+ * @property string|null $substitute_group
+ * @property bool $brand_changed
+ * @property bool $presentation_changed
+ * @property bool $substitute_changed
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class AccountProductCycle extends Model
 {
     use BelongsToTenant;

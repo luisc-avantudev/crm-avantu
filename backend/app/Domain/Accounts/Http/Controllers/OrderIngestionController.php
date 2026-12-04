@@ -68,7 +68,7 @@ class OrderIngestionController extends Controller
             dispatch(new RecalculateAccountInsightsJob((int) app(TenantContext::class)->id(), $result['account_ids']));
         }
         unset($result['account_ids']);
-        $keys = collect($data['orders'])->pluck('external_id');
+        $keys = array_column($data['orders'], 'external_id');
         $records = Order::query()->with(['account', 'items'])->where('source', $data['source'])->whereIn('external_id', $keys)->orderByDesc('occurred_at')->get();
 
         return response()->json(['data' => OrderResource::collection($records), 'meta' => $result], 200);

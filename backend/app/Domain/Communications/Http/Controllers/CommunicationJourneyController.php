@@ -86,7 +86,7 @@ class CommunicationJourneyController extends Controller
             'segment_id' => ['sometimes', 'nullable', 'integer', Rule::exists('segments', 'id')->where('tenant_id', $tenantId)],
         ]);
 
-        $template = CommunicationTemplate::query()->find($data['template_id'] ?? $journey?->template_id);
+        $template = CommunicationTemplate::query()->whereKey($data['template_id'] ?? $journey?->template_id)->first();
         if ($template !== null) {
             if (isset($data['channel']) && $data['channel'] !== $template->channel) {
                 throw ValidationException::withMessages(['channel' => 'El canal debe coincidir con el de la plantilla.']);

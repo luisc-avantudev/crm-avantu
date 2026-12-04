@@ -93,12 +93,13 @@ class ProductController extends Controller
                 }
             }
 
-            return Product::query()->where('source', $data['source'])->whereIn('external_id', collect($data['products'])->pluck('external_id'))->get();
+            return Product::query()->where('source', $data['source'])->whereIn('external_id', array_column($data['products'], 'external_id'))->get();
         });
 
         return response()->json(['data' => ProductResource::collection($records), 'meta' => compact('created', 'updated')]);
     }
 
+    /** @return array<string, list<mixed>> */
     private function rules(?Product $record = null): array
     {
         return [

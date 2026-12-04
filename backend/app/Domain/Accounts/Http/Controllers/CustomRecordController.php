@@ -35,7 +35,7 @@ class CustomRecordController extends Controller
             $search = '%'.$request->string('search')->trim()->toString().'%';
             $query->where(function ($query) use ($type, $search): void {
                 foreach ($type->fields as $field) {
-                    if (in_array($field['type'] ?? '', ['text', 'email', 'select'], true)) {
+                    if (in_array($field['type'], ['text', 'email', 'select'], true)) {
                         $query->orWhereRaw('data ->> ? ILIKE ?', [$field['key'], $search]);
                     }
                 }
@@ -100,7 +100,7 @@ class CustomRecordController extends Controller
         ];
         foreach ($type->fields as $field) {
             $key = 'data.'.$field['key'];
-            if (($field['type'] ?? null) === 'calculated') {
+            if ($field['type'] === 'calculated') {
                 $rules[$key] = ['prohibited'];
 
                 continue;
@@ -121,10 +121,13 @@ class CustomRecordController extends Controller
         return $rules;
     }
 
-    /** @param array<string, mixed> $input @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
     private function userValues(CustomObjectType $type, array $input): array
     {
-        $calculated = collect($type->fields)->filter(fn (array $field) => ($field['type'] ?? null) === 'calculated')->pluck('key')->all();
+        $calculated = collect($type->fields)->filter(fn (array $field) => $field['type'] === 'calculated')->pluck('key')->all();
 
         return array_diff_key($input, array_flip($calculated));
     }

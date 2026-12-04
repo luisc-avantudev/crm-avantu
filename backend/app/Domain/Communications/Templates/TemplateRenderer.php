@@ -54,7 +54,7 @@ final class TemplateRenderer
             'product.brand' => $product->brand ?? '',
             'product.presentation' => $product->presentation ?? '',
             'product.category' => $product->category ?? '',
-            'purchase.last_date' => $this->date($cycle?->last_order_at ?? $message->anchor_order_at),
+            'purchase.last_date' => $this->date($cycle->last_order_at ?? $message->anchor_order_at),
             'purchase.next_date' => $this->date($cycle?->next_estimated_at),
             'purchase.habitual_brand' => $cycle->habitual_brand ?? $product->brand ?? '',
             'purchase.habitual_presentation' => $cycle->habitual_presentation ?? $product->presentation ?? '',
@@ -121,9 +121,8 @@ final class TemplateRenderer
         }
         $tenant = $this->context->tenant();
 
-        return Carbon::instance($date)
-            ->setTimezone($tenant->timezone ?? config('app.timezone'))
-            ->locale(str_replace('-', '_', $tenant->locale ?? 'es'))
-            ->isoFormat('LL');
+        $local = Carbon::instance($date)->setTimezone($tenant->timezone ?? 'UTC');
+
+        return $local->settings(['locale' => str_replace('-', '_', $tenant->locale ?? 'es')])->isoFormat('LL');
     }
 }

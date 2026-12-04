@@ -3,10 +3,32 @@
 namespace App\Domain\Accounts\Models;
 
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property string $source
+ * @property string|null $external_id
+ * @property int|null $account_id
+ * @property string|null $channel
+ * @property string|null $store
+ * @property string $status
+ * @property string $currency
+ * @property CarbonImmutable $occurred_at
+ * @property string $subtotal
+ * @property string $discount_total
+ * @property string $total
+ * @property string|null $margin
+ * @property array<string, mixed>|null $promotion
+ * @property array<string, mixed> $source_payload
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class Order extends Model
 {
     use BelongsToTenant;

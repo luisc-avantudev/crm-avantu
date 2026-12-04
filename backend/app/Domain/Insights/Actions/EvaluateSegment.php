@@ -20,7 +20,7 @@ final class EvaluateSegment
         $rules = $segment->rules;
         $operator = $rules['operator'] ?? 'and';
         $conditions = $rules['conditions'] ?? [];
-        if (! in_array($operator, ['and', 'or'], true) || ! is_array($conditions) || count($conditions) > 30) {
+        if (! in_array($operator, ['and', 'or'], true) || count($conditions) > 30) {
             throw ValidationException::withMessages(['rules' => 'Reglas inválidas.']);
         }
 
@@ -34,23 +34,31 @@ final class EvaluateSegment
         if ($conditions !== []) {
             $query->where(function (Builder $group) use ($conditions, $operator, $fields): void {
                 foreach ($conditions as $condition) {
-                    $this->apply($group, $fields, is_array($condition) ? $condition : [], $operator === 'or' ? 'or' : 'and');
+                    $this->apply($group, $fields, $condition, $operator === 'or' ? 'or' : 'and');
                 }
             });
         }
 
-        $matches = $query->distinct()->pluck('accounts.id')->map(fn (mixed $id): int => (int) $id)->all();
-        $this->recordMemberships($segment, $matches, $accountIds);
+        $matches = $query->distinct()->pluck('accounts.id')->map(fn (mixed $id): int => (int) $id)->values()->all();
+        $this->recordMemberships($segment, array_values($matches), $accountIds);
 
         return count($matches);
     }
 
-    /** @param array<string, mixed> $condition */
+    /**
+     * @param  Builder<Account>  $group
+     * @param  array{field: string, operator: string, value?: string|null}  $condition
+     */
     private function apply(Builder $group, SegmentFields $fields, array $condition, string $boolean): void
     {
-        $expression = $fields->expression((string) ($condition['field'] ?? ''));
-        $op = (string) ($condition['operator'] ?? '=');
-        if ($expression === null || ! in_array($op, SegmentFields::OPERATORS, true)) {
+        $expression = $fields->expression($condition['field']);
+        $op = $condition['operator'];
+        $comparison = match ($op) {
+            '=' => '=', '!=' => '!=', '>' => '>', '>=' => '>=', '<' => '<', '<=' => '<=',
+            'contains', 'is_set', 'is_not_set' => '',
+            default => null,
+        };
+        if ($expression === null || $comparison === null) {
             throw ValidationException::withMessages(['rules' => 'Campo u operador no permitido.']);
         }
         ['sql' => $sql, 'bindings' => $bindings, 'numeric' => $numeric] = $expression;
@@ -75,7 +83,7 @@ final class EvaluateSegment
         if ($numeric && ! is_numeric($value)) {
             throw ValidationException::withMessages(['rules' => 'El campo '.$condition['field'].' solo admite valores numéricos.']);
         }
-        $group->whereRaw("({$sql}) {$op} ".($numeric ? '?::numeric' : '?'), [...$bindings, $numeric ? (string) $value : (string) $value], $boolean);
+        $group->whereRaw("({$sql}) {$comparison} ".($numeric ? '?::numeric' : '?'), [...$bindings, (string) $value], $boolean);
     }
 
     /**

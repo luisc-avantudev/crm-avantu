@@ -16,6 +16,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ImportAccountsJob implements ShouldQueue
@@ -30,7 +31,7 @@ class ImportAccountsJob implements ShouldQueue
     {
         $import = DataImport::query()->findOrFail($this->importId);
         $import->update(['status' => 'processing', 'errors' => []]);
-        $contents = Storage::disk('tenant')->get($import->path);
+        $contents = Storage::disk('tenant')->get($import->path) ?? throw new \RuntimeException('El archivo de la importación ya no existe.');
         $mapping = $import->mapping ?? [];
         $fieldDefinitions = FieldDefinition::query()->where('entity_type', 'account')->where('is_active', true)->get()->keyBy('key');
         $total = 0;
@@ -59,7 +60,7 @@ class ImportAccountsJob implements ShouldQueue
                         }
                         $custom[$key] = match ($definition->type) {
                             'boolean' => in_array(mb_strtolower($value), ['1', 'true', 'yes', 'si', 'sí'], true),
-                            'date' => is_numeric($value) ? CarbonImmutable::create(1899, 12, 30)->addDays((int) $value)->toDateString() : $value,
+                            'date' => is_numeric($value) ? CarbonImmutable::createStrict(1899, 12, 30)->addDays((int) $value)->toDateString() : $value,
                             default => $value,
                         };
                     }
@@ -100,7 +101,7 @@ class ImportAccountsJob implements ShouldQueue
             } catch (Throwable $exception) {
                 $failed++;
                 if (count($errors) < 200) {
-                    $message = collect(method_exists($exception, 'errors') ? $exception->errors() : [])->flatten()->first();
+                    $message = $exception instanceof ValidationException ? collect($exception->errors())->flatten()->first() : null;
                     $errors[] = ['row' => $total + 1, 'message' => $message ?: $exception->getMessage()];
                 }
             }
@@ -130,7 +131,9 @@ class ImportAccountsJob implements ShouldQueue
         ]);
     }
 
-    /** @param array<string, string> $row @param array<string, mixed> $mapping */
+    /**
+     * @param  array<string, string>  $row
+     */
     private function mapped(array $row, ?string $header): string
     {
         return $header === null ? '' : trim((string) ($row[$header] ?? ''));

@@ -3,9 +3,28 @@
 namespace App\Domain\Accounts\Models;
 
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
-/** @property int $tenant_id @property int|null $uploaded_by @property string $path @property string $status @property array<string, mixed> $mapping @property array<string, mixed> $headers @property array<int, array{row: int, message: string}>|null $errors */
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int|null $uploaded_by
+ * @property string $original_name
+ * @property string $path
+ * @property string $extension
+ * @property list<string>|null $headers
+ * @property array{account?: array<string, string|null>, contact?: array<string, string|null>, custom_fields?: array<string, string>}|null $mapping
+ * @property string $status
+ * @property int $total_rows
+ * @property int $imported_rows
+ * @property int $failed_rows
+ * @property list<array<string, mixed>>|null $errors
+ * @property CarbonImmutable|null $completed_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class DataImport extends Model
 {
     use BelongsToTenant;

@@ -56,6 +56,7 @@ class PriceListController extends Controller
         return new PriceListResource($list->refresh()->load('items.product'));
     }
 
+    /** @param list<array{product_id: int, unit_price: numeric}> $items */
     private function syncItems(PriceList $list, array $items): void
     {
         $list->items()->delete();
@@ -65,6 +66,7 @@ class PriceListController extends Controller
         }
     }
 
+    /** @return array<string, list<mixed>> */
     private function rules(?PriceList $list = null): array
     {
         $tenantId = app(TenantContext::class)->id();

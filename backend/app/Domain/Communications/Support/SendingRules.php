@@ -50,7 +50,11 @@ final class SendingRules
             ->exists();
     }
 
-    /** Messages already sent or on their way to this contact and channel in the last 7 days. */
+    /**
+     * Messages already sent or on their way to this contact and channel in the last 7 days.
+     *
+     * @param  list<string>  $statuses
+     */
     public function recentCount(int $contactId, string $channel, ?int $except = null, array $statuses = self::COUNTED): int
     {
         return CommunicationMessage::query()

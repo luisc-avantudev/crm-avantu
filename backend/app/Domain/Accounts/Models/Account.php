@@ -8,8 +8,22 @@ use App\Domain\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
-/** @property int $id @property int $tenant_id @property string $type @property string $name @property array<string, mixed> $custom_fields */
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property string $type
+ * @property string $name
+ * @property string|null $email
+ * @property string|null $phone
+ * @property array<string, mixed> $custom_fields
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property string|null $document_type
+ * @property string|null $document_number
+ * @property string|null $zone
+ */
 class Account extends Model
 {
     use BelongsToTenant;

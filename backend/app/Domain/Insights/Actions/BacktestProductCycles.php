@@ -7,7 +7,11 @@ use Illuminate\Support\Facades\DB;
 
 final class BacktestProductCycles
 {
-    /** Average absolute error in calendar days; rows need at least two prior intervals. */
+    /**
+     * Average absolute error in days between the estimated and the real next purchase.
+     *
+     * @return array{evaluated_purchases: int, average_error_days: float|null, median_error_days: float|null}
+     */
     public function handle(): array
     {
         $tenantId = app(TenantContext::class)->getOrFail()->getKey();

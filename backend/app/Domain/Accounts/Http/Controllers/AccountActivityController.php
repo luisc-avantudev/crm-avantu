@@ -35,7 +35,7 @@ class AccountActivityController extends Controller
             'occurred_at' => ['sometimes', 'date'],
             'due_at' => ['nullable', 'date', 'required_if:type,task'],
         ]);
-        $data['actor_id'] = $request->user()->getKey();
+        $data['actor_id'] = $request->user()?->getKey();
         $data['occurred_at'] ??= now();
 
         return new AccountActivityResource($parent->activities()->create($data)->load('actor'));

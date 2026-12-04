@@ -5,7 +5,29 @@ namespace App\Domain\Accounts\Models;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $order_id
+ * @property int|null $product_id
+ * @property int|null $pet_record_id
+ * @property string|null $external_id
+ * @property string|null $sku
+ * @property string $product_name
+ * @property string $quantity
+ * @property string $list_price
+ * @property string $unit_price
+ * @property string $discount
+ * @property string $total
+ * @property array<string, mixed>|null $promotion
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property string|null $category
+ * @property string|null $brand
+ * @property string|null $presentation
+ */
 class OrderItem extends Model
 {
     use BelongsToTenant;

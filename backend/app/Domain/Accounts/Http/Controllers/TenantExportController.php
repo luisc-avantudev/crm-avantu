@@ -17,7 +17,7 @@ class TenantExportController extends Controller
     public function store(Request $request): TenantExportResource
     {
         Gate::authorize(Permissions::SETTINGS_MANAGE);
-        $export = TenantExport::query()->create(['requested_by' => $request->user()->getKey(), 'status' => 'queued']);
+        $export = TenantExport::query()->create(['requested_by' => $request->user()?->getKey(), 'status' => 'queued']);
         ExportTenantDataJob::dispatch($export->getKey());
 
         return new TenantExportResource($export);

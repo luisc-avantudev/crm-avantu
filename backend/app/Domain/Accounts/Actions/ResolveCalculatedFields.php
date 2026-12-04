@@ -7,7 +7,11 @@ use Throwable;
 
 final class ResolveCalculatedFields
 {
-    /** @param list<array<string, mixed>> $fields @param array<string, mixed> $values @return array<string, mixed> */
+    /**
+     * @param  list<array<string, mixed>>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
     public function handle(array $fields, array $values): array
     {
         $definitions = [];
@@ -24,7 +28,11 @@ final class ResolveCalculatedFields
         return $values;
     }
 
-    /** @param array<string, array<string, mixed>> $definitions @param array<string, mixed> $values @param list<string> $stack */
+    /**
+     * @param  array<string, array<string, mixed>>  $definitions
+     * @param  array<string, mixed>  $values
+     * @param  list<string>  $stack
+     */
     private function resolve(string $key, array $definitions, array &$values, array $stack): mixed
     {
         if (! isset($definitions[$key]) || in_array($key, $stack, true)) {
@@ -57,7 +65,11 @@ final class ResolveCalculatedFields
         return $values[$key];
     }
 
-    /** @param list<string> $keys @param callable(string): mixed $get @param callable(list<float>): mixed $operation */
+    /**
+     * @param  list<string>  $keys
+     * @param  callable(string): mixed  $get
+     * @param  callable(list<float>): mixed  $operation
+     */
     private function numbers(array $keys, callable $get, callable $operation): mixed
     {
         $numbers = [];
@@ -72,7 +84,11 @@ final class ResolveCalculatedFields
         return $operation($numbers);
     }
 
-    /** @param array<string, mixed> $formula @param callable(string): mixed $get @param callable(float, float): mixed $operation */
+    /**
+     * @param  array<string, mixed>  $formula
+     * @param  callable(string): mixed  $get
+     * @param  callable(float, float): mixed  $operation
+     */
     private function binary(array $formula, callable $get, callable $operation): mixed
     {
         $left = $get((string) ($formula['left'] ?? ''));
@@ -90,7 +106,7 @@ final class ResolveCalculatedFields
             return null;
         }
 
-        return CarbonImmutable::parse($from)->startOfDay()->diffInDays(CarbonImmutable::parse($to)->startOfDay(), false);
+        return (int) CarbonImmutable::parse($from)->startOfDay()->diffInDays(CarbonImmutable::parse($to)->startOfDay(), false);
     }
 
     private function addDays(mixed $date, float $days): ?string

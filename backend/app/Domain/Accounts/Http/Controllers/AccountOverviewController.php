@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Gate;
 
 class AccountOverviewController extends Controller
 {
+    /** @return array<string, mixed> */
     public function __invoke(int $account): array
     {
         Gate::authorize(Permissions::ACCOUNTS_VIEW);
