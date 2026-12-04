@@ -4,6 +4,7 @@ namespace App\Domain\Accounts\Models;
 
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -34,5 +35,11 @@ class Product extends Model
     protected function casts(): array
     {
         return ['is_active' => 'boolean', 'attributes' => 'array'];
+    }
+
+    /** @return HasMany<OrderItem, $this> */
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
     }
 }

@@ -17,7 +17,9 @@ export type NavIcon =
   | "objects"
   | "upload"
   | "catalog"
-  | "orders";
+  | "orders"
+  | "repurchase"
+  | "integrations";
 
 export type NavItem = {
   href: string;
@@ -48,6 +50,7 @@ export const TENANT_NAV: readonly NavItem[] = [
   { href: "/segmentos", label: "Segmentos", section: "Módulos", icon: "users", permission: "accounts.view", feature: "b2c" },
   { href: "/bandeja-comercial", label: "Bandeja comercial", section: "Trabajo", icon: "sales", permission: "accounts.view", feature: "b2c" },
   { href: "/comunicaciones", label: "Comunicaciones", section: "Módulos", icon: "orders", permission: "accounts.view", feature: "b2c" },
+  { href: "/recompra", label: "Recompra e inventario", section: "Módulos", icon: "repurchase", permission: "accounts.view", feature: "b2c" },
   { href: "/importaciones", label: "Importar datos", section: "Trabajo", icon: "upload", permission: "accounts.manage" },
   // Modules whose screens arrive in later phases; the menu already follows the flags.
   { href: "/ventas", label: "Ventas B2B", section: "Módulos", icon: "sales", feature: "b2b" },
@@ -55,6 +58,7 @@ export const TENANT_NAV: readonly NavItem[] = [
   { href: "/usuarios", label: "Usuarios", section: "Administración", icon: "users", permission: "users.view" },
   { href: "/campos-personalizados", label: "Campos personalizados", section: "Administración", icon: "settings", permission: "accounts.manage" },
   { href: "/auditoria", label: "Auditoría", section: "Administración", icon: "audit", permission: "audit.view" },
+  { href: "/integraciones", label: "Integraciones y API", section: "Administración", icon: "integrations", permission: "settings.manage" },
   { href: "/configuracion", label: "Configuración", section: "Administración", icon: "settings", permission: "settings.manage" },
   { href: "/seguridad", label: "Mi seguridad", section: "Mi cuenta", icon: "security" },
 ];

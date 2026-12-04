@@ -32,6 +32,20 @@ use App\Domain\Identity\Http\Controllers\TenantUserController;
 use App\Domain\Identity\Http\Controllers\TwoFactorController;
 use App\Domain\Insights\Http\Controllers\InsightsController;
 use App\Domain\Insights\Http\Controllers\SegmentController;
+use App\Domain\Integrations\Http\Controllers\ApiKeyController;
+use App\Domain\Integrations\Http\Controllers\ConnectorController;
+use App\Domain\Integrations\Http\Controllers\InventoryController;
+use App\Domain\Integrations\Http\Controllers\PublicApi\PublicAccountController;
+use App\Domain\Integrations\Http\Controllers\PublicApi\PublicRepurchaseController;
+use App\Domain\Integrations\Http\Controllers\PublicApi\PublicSyncController;
+use App\Domain\Integrations\Http\Controllers\ReservationController;
+use App\Domain\Integrations\Http\Controllers\StockAlertController;
+use App\Domain\Integrations\Http\Controllers\WebhookEndpointController;
+use App\Domain\Integrations\Http\Middleware\AuthenticateApiKey;
+use App\Domain\Repurchase\Http\Controllers\CrossSellRuleController;
+use App\Domain\Repurchase\Http\Controllers\NextBestActionController;
+use App\Domain\Repurchase\Http\Controllers\RepurchaseLinkController;
+use App\Domain\Repurchase\Http\Controllers\RepurchaseSettingsController;
 use App\Domain\Tenancy\Http\Controllers\CurrentTenantController;
 use App\Domain\Tenancy\Http\Middleware\ResolveTenant;
 use Illuminate\Support\Facades\Route;
@@ -45,6 +59,25 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
+
+/*
+| Public API v1: authenticated with a tenant API key (Authorization: Bearer crm_…),
+| not with a user session. The key sets the tenant. See docs/integrations/public-api.md.
+*/
+Route::prefix('v1')->group(function () {
+    Route::middleware(AuthenticateApiKey::class.':read')->group(function () {
+        Route::get('accounts', [PublicAccountController::class, 'index']);
+        Route::get('accounts/{account}', [PublicAccountController::class, 'show'])->whereNumber('account');
+        Route::get('accounts/{account}/next-best-actions', [PublicRepurchaseController::class, 'nextBestActions'])->whereNumber('account');
+        Route::get('stock-alerts', [PublicRepurchaseController::class, 'stockAlerts']);
+    });
+    Route::middleware(AuthenticateApiKey::class.':write')->group(function () {
+        Route::post('products/sync', [PublicSyncController::class, 'products']);
+        Route::post('orders/sync', [PublicSyncController::class, 'orders']);
+        Route::post('inventory/sync', [PublicSyncController::class, 'inventory']);
+        Route::post('accounts/{account}/repurchase-links', [PublicRepurchaseController::class, 'repurchaseLink'])->whereNumber('account');
+    });
+});
 
 Route::middleware('auth:sanctum')->group(function () {
     /*
@@ -125,6 +158,37 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('communications/messages/{message}/retry', [CommunicationMessageController::class, 'retry'])->whereNumber('message');
         Route::post('communications/dispatch-due', [CommunicationMessageController::class, 'dispatchDue']);
         Route::post('integrations/orders/sync', OrderIngestionController::class);
+        Route::post('integrations/inventory/sync', [InventoryController::class, 'sync']);
+        Route::get('integrations/connector', [ConnectorController::class, 'show']);
+        Route::put('integrations/connector', [ConnectorController::class, 'update']);
+        Route::post('integrations/connector/test', [ConnectorController::class, 'test']);
+        Route::get('integrations/runs', [ConnectorController::class, 'runs']);
+        Route::get('api-keys', [ApiKeyController::class, 'index']);
+        Route::post('api-keys', [ApiKeyController::class, 'store']);
+        Route::delete('api-keys/{key}', [ApiKeyController::class, 'destroy'])->whereNumber('key');
+        Route::get('webhook-endpoints', [WebhookEndpointController::class, 'index']);
+        Route::post('webhook-endpoints', [WebhookEndpointController::class, 'store']);
+        Route::patch('webhook-endpoints/{endpoint}', [WebhookEndpointController::class, 'update'])->whereNumber('endpoint');
+        Route::delete('webhook-endpoints/{endpoint}', [WebhookEndpointController::class, 'destroy'])->whereNumber('endpoint');
+        Route::post('webhook-endpoints/{endpoint}/rotate-secret', [WebhookEndpointController::class, 'rotateSecret'])->whereNumber('endpoint');
+        Route::post('webhook-endpoints/{endpoint}/test', [WebhookEndpointController::class, 'test'])->whereNumber('endpoint');
+        Route::get('webhook-endpoints/{endpoint}/deliveries', [WebhookEndpointController::class, 'deliveries'])->whereNumber('endpoint');
+        Route::post('webhook-deliveries/{delivery}/retry', [WebhookEndpointController::class, 'retry'])->whereNumber('delivery');
+        Route::get('repurchase/settings', [RepurchaseSettingsController::class, 'show']);
+        Route::put('repurchase/settings', [RepurchaseSettingsController::class, 'update']);
+        Route::get('stock-alerts', [StockAlertController::class, 'index']);
+        Route::post('stock-alerts/refresh', [StockAlertController::class, 'refresh']);
+        Route::get('cross-sell-rules', [CrossSellRuleController::class, 'index']);
+        Route::post('cross-sell-rules', [CrossSellRuleController::class, 'store']);
+        Route::patch('cross-sell-rules/{rule}', [CrossSellRuleController::class, 'update'])->whereNumber('rule');
+        Route::delete('cross-sell-rules/{rule}', [CrossSellRuleController::class, 'destroy'])->whereNumber('rule');
+        Route::get('next-best-action/rules', [NextBestActionController::class, 'rules']);
+        Route::put('next-best-action/rules', [NextBestActionController::class, 'updateRules']);
+        Route::get('accounts/{account}/next-best-actions', [NextBestActionController::class, 'forAccount'])->whereNumber('account');
+        Route::get('accounts/{account}/repurchase-links', [RepurchaseLinkController::class, 'index'])->whereNumber('account');
+        Route::post('accounts/{account}/repurchase-links', [RepurchaseLinkController::class, 'store'])->whereNumber('account');
+        Route::get('accounts/{account}/reservations', [ReservationController::class, 'index'])->whereNumber('account');
+        Route::post('accounts/{account}/reservations', [ReservationController::class, 'store'])->whereNumber('account');
         Route::get('insights/scores', [InsightsController::class, 'scores']);
         Route::get('insights/cycles', [InsightsController::class, 'cycles']);
         Route::get('insights/backtest', [InsightsController::class, 'backtest']);

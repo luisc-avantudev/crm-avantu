@@ -9,6 +9,7 @@ use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Communications\Support\CommunicationSettings;
 use App\Domain\Communications\Support\SendingRules;
 use App\Domain\Insights\Models\AccountProductCycle;
+use App\Domain\Repurchase\Actions\StockGate;
 use App\Domain\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Laravel\Pennant\Feature;
@@ -19,12 +20,15 @@ use Laravel\Pennant\Feature;
  *
  * Idempotent: every message has a dedupe key per journey, account, product,
  * purchase that anchors the cycle and contact, so running it twice sends nothing twice.
+ *
+ * With the stock check on (phase 6), a reminder for a product that is out of
+ * stock offers an available substitute or is postponed (StockGate).
  */
 final class MaterializeDueJourneys
 {
     private const LOOKBACK_DAYS = 30;
 
-    public function __construct(private readonly TenantContext $context, private readonly SendingRules $rules) {}
+    public function __construct(private readonly TenantContext $context, private readonly SendingRules $rules, private readonly StockGate $stock) {}
 
     /** @return int messages queued for delivery */
     public function handle(): int
@@ -98,14 +102,19 @@ final class MaterializeDueJourneys
         }
 
         $queued = 0;
+        $stock = null;
         foreach ($contacts as $contact) {
             $message = $this->record($journey, $cycle, $scheduled, $base.'|contact:'.$contact->id, $contact->id, $settings->initialStatus());
-            if (in_array($message->status, CommunicationMessage::FINAL, true) || $message->status === 'failed') {
+            if (in_array($message->status, CommunicationMessage::FINAL, true) || $message->status === 'failed' || StockGate::waiting($message)) {
                 continue;
             }
             if ($this->rules->recentCount($contact->id, $journey->channel, except: $message->id) >= $settings->weeklyCap) {
                 $message->update(['status' => 'suppressed', 'suppression_reason' => 'frequency_cap']);
 
+                continue;
+            }
+            $stock ??= $this->stock->decide($cycle->account_id, $cycle->product_id, $cycle->habitual_brand);
+            if (! $this->stock->apply($message, $stock)) {
                 continue;
             }
             // A message created while paused or in test mode follows the current mode.
@@ -143,7 +152,7 @@ final class MaterializeDueJourneys
     private function suppressOutdated(): void
     {
         CommunicationMessage::query()
-            ->whereIn('status', ['scheduled', 'simulated', 'queued'])
+            ->whereIn('status', CommunicationMessage::PENDING)
             ->whereNotNull('product_id')
             ->whereExists(fn ($cycles) => $cycles->selectRaw('1')->from('account_product_cycles')
                 ->whereColumn('account_product_cycles.tenant_id', 'communication_messages.tenant_id')
@@ -161,7 +170,7 @@ final class MaterializeDueJourneys
             ->where('account_id', $cycle->account_id)
             ->where('product_id', $cycle->product_id)
             ->where('anchor_order_at', $cycle->last_order_at)
-            ->whereIn('status', ['scheduled', 'simulated', 'queued'])
+            ->whereIn('status', CommunicationMessage::PENDING)
             ->update(['status' => 'suppressed', 'suppression_reason' => $reason]);
     }
 }

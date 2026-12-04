@@ -4,19 +4,31 @@ namespace App\Domain\Communications\Templates;
 
 use App\Domain\Accounts\Models\CustomObjectType;
 use App\Domain\Accounts\Models\CustomRecord;
+use App\Domain\Accounts\Models\Product;
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Insights\Models\AccountProductCycle;
+use App\Domain\Integrations\Connectors\ConnectorManager;
+use App\Domain\Integrations\Support\ConnectorUnavailable;
+use App\Domain\Repurchase\Actions\BuildRepurchaseLink;
+use App\Domain\Repurchase\Actions\SuggestCrossSell;
+use App\Domain\Repurchase\Support\RepurchaseSettings;
 use App\Domain\Tenancy\TenantContext;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Number;
 
 /**
  * Fills a template with the data of one message (or with sample data for a preview).
  */
 final class TemplateRenderer
 {
-    public function __construct(private readonly TenantContext $context) {}
+    public function __construct(
+        private readonly TenantContext $context,
+        private readonly ConnectorManager $connectors,
+        private readonly BuildRepurchaseLink $links,
+        private readonly SuggestCrossSell $crossSell,
+    ) {}
 
     /** @param array<string, string> $values */
     public function render(?string $text, array $values): string
@@ -37,7 +49,11 @@ final class TemplateRenderer
         $message->loadMissing(['account', 'contact', 'product']);
         $account = $message->account;
         $contact = $message->contact;
-        $product = $message->product;
+        $original = $message->product;
+        // A reminder whose product ran out offers the substitute chosen by the stock check.
+        $substituteId = $message->metadata['substitute_product_id'] ?? null;
+        $product = is_numeric($substituteId) ? (Product::query()->find((int) $substituteId) ?? $original) : $original;
+        $text = implode("\n", $texts);
         $cycle = $message->product_id === null ? null : AccountProductCycle::query()
             ->where('account_id', $message->account_id)->where('product_id', $message->product_id)->first();
 
@@ -58,12 +74,26 @@ final class TemplateRenderer
             'purchase.next_date' => $this->date($cycle?->next_estimated_at),
             'purchase.habitual_brand' => $cycle->habitual_brand ?? $product->brand ?? '',
             'purchase.habitual_presentation' => $cycle->habitual_presentation ?? $product->presentation ?? '',
+            'product.original_name' => $original->name ?? '',
+            'delivery.conditions' => RepurchaseSettings::of($this->context->getOrFail())->deliveryFor($account?->zone),
         ];
+        if ($product !== null && preg_match('/{{\s*product\.(price|list_price|promotion)\s*}}/', $text) === 1) {
+            $values = [...$values, ...$this->prices($product, $account?->document_number)];
+        }
+        if ($account !== null && str_contains($text, 'repurchase.link')) {
+            $values['repurchase.link'] = $this->links->forMessage($message, 'habitual');
+        }
+        if ($account !== null && str_contains($text, 'repurchase.basket_link')) {
+            $values['repurchase.basket_link'] = $this->links->forMessage($message, 'basket');
+        }
+        if ($account !== null && str_contains($text, 'cross_sell.product')) {
+            $values['cross_sell.product'] = $this->crossSell->forAccount($account->id, 1)[0]['name'] ?? '';
+        }
         foreach ($account->custom_fields ?? [] as $key => $value) {
             $values['account.fields.'.$key] = is_scalar($value) ? (string) $value : '';
         }
 
-        $objectKeys = TemplateVariables::objectTypes(implode("\n", $texts));
+        $objectKeys = TemplateVariables::objectTypes($text);
         if ($objectKeys !== [] && $account !== null) {
             foreach (CustomObjectType::query()->whereIn('key', $objectKeys)->get() as $type) {
                 $record = $this->linkedRecord($type, $account->id, $message->product_id);
@@ -86,6 +116,10 @@ final class TemplateRenderer
             'product.brand' => 'Marca demo', 'product.presentation' => 'Presentación demo', 'product.category' => 'Categoría demo',
             'purchase.last_date' => $this->date(now()->subDays(30)), 'purchase.next_date' => $this->date(now()->addDays(5)),
             'purchase.habitual_brand' => 'Marca demo', 'purchase.habitual_presentation' => 'Presentación demo',
+            'product.price' => $this->money(81000), 'product.list_price' => $this->money(90000), 'product.promotion' => 'Promoción de ejemplo',
+            'product.original_name' => 'Producto de prueba', 'delivery.conditions' => RepurchaseSettings::of($this->context->getOrFail())->deliveryFor(null) ?: 'Domicilio gratis en compras superiores a $100.000',
+            'repurchase.link' => rtrim((string) config('app.url'), '/').'/r/ejemplo', 'repurchase.basket_link' => rtrim((string) config('app.url'), '/').'/r/ejemplo-canasta',
+            'cross_sell.product' => 'Producto sugerido de prueba',
         ];
         foreach ($variables->catalog() as $variable) {
             $values[$variable['key']] ??= '['.$variable['label'].']';
@@ -112,6 +146,37 @@ final class TemplateRenderer
 
         return ($fromOrder !== null ? (clone $records)->whereKey($fromOrder)->first() : null)
             ?? $records->orderByDesc('updated_at')->first();
+    }
+
+    /** @return array<string, string> current price, list price and promotion from the tenant's connector */
+    private function prices(Product $product, ?string $accountRef): array
+    {
+        $key = $product->getAttribute($this->connectors->productKey());
+        if (! is_string($key) || $key === '') {
+            return [];
+        }
+        try {
+            $price = $this->connectors->prices()->prices([$key], $accountRef)[$key] ?? null;
+        } catch (ConnectorUnavailable) {
+            return [];
+        }
+        if ($price === null) {
+            return [];
+        }
+
+        return [
+            'product.price' => $this->money($price->price, $price->currency),
+            'product.list_price' => $this->money($price->listPrice ?? $price->price, $price->currency),
+            'product.promotion' => $price->discounted() ? ($price->promotion ?? 'Precio especial') : '',
+        ];
+    }
+
+    private function money(float $amount, ?string $currency = null): string
+    {
+        $tenant = $this->context->getOrFail();
+        $formatted = Number::currency($amount, $currency ?? $tenant->currency ?? 'COP', str_replace('-', '_', $tenant->locale ?? 'es'), floor($amount) === $amount ? 0 : 2);
+
+        return $formatted === false ? number_format($amount, 0, ',', '.') : str_replace("\u{a0}", ' ', $formatted);
     }
 
     private function date(?DateTimeInterface $date): string

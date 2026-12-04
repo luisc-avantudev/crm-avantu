@@ -150,6 +150,9 @@ class TenancyServiceProvider extends ServiceProvider
         // Provider webhooks arrive in bursts from one relay IP: limit per tenant slug instead.
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(600)->by('webhooks:'.$request->route('tenantSlug')));
 
+        // Repurchase links are opened by customers: a generous budget per IP.
+        RateLimiter::for('repurchase-links', fn (Request $request) => Limit::perMinute(60)->by('repurchase-links:'.$request->ip()));
+
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(5)->by('login:'.strtolower((string) $request->input('email')).'|'.$request->ip()),
             Limit::perMinute(20)->by('login-ip:'.$request->ip()),

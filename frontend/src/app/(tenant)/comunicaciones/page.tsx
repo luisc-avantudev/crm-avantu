@@ -66,6 +66,7 @@ const ANCHORS: Option[] = [
 const STATUSES: Option[] = [
   { value: "scheduled", label: "Programado (envíos apagados)" },
   { value: "simulated", label: "Simulado (modo de prueba)" },
+  { value: "postponed", label: "Pospuesto (producto agotado)" },
   { value: "queued", label: "En cola" },
   { value: "sent", label: "Enviado" },
   { value: "delivered", label: "Entregado" },
@@ -78,7 +79,20 @@ const GROUPS: Record<string, string> = {
   contact: "Contacto",
   product: "Producto",
   purchase: "Compra",
+  delivery: "Domicilio",
+  repurchase: "Recompra",
+  cross_sell: "Venta cruzada",
   object: "Objetos personalizados",
+};
+const REASONS: Record<string, string> = {
+  purchase_after_anchor: "Ya compró",
+  no_consented_contact: "Sin contacto con consentimiento",
+  consent_withdrawn: "Consentimiento retirado",
+  frequency_cap: "Tope semanal",
+  journey_or_template_paused: "Recorrido o plantilla en pausa",
+  missing_destination: "Sin teléfono o email",
+  out_of_stock: "Producto agotado",
+  stock_unknown: "Stock desconocido",
 };
 const label = (list: Option[], value: string | null | undefined) => list.find((item) => item.value === value)?.label ?? value ?? "";
 const STATUS_TONE: Record<string, string> = {
@@ -87,6 +101,7 @@ const STATUS_TONE: Record<string, string> = {
   delivered: "bg-emerald-50 text-emerald-700",
   replied: "bg-emerald-50 text-emerald-700",
   sent: "bg-brand-50 text-brand-800",
+  postponed: "bg-amber-50 text-amber-800",
 };
 
 export default function CommunicationsPage() {
@@ -429,7 +444,7 @@ function Communications() {
 
       <Panel
         title="Historial de mensajes"
-        description="Los últimos 50 mensajes y su estado. Un mensaje se suprime si el cliente compró antes, retiró su consentimiento o superó el tope semanal."
+        description="Los últimos 50 mensajes y su estado. Un mensaje se suprime si el cliente compró antes, retiró su consentimiento o superó el tope semanal, y se pospone si el producto está agotado."
         bodyClassName="p-0"
         actions={
           <div className="flex flex-wrap gap-2">
@@ -473,7 +488,9 @@ function Communications() {
                     <td className="whitespace-nowrap text-muted">{formatDateTime(message.sent_at ?? message.scheduled_at, tenant)}</td>
                     <td>
                       <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_TONE[message.status] ?? "bg-canvas text-muted"}`}>{label(STATUSES, message.status).replace(/ \(.*\)$/, "")}</span>
-                      {(message.suppression_reason ?? message.error) && <span className="mt-1 block max-w-64 text-xs text-muted">{message.suppression_reason ?? message.error}</span>}
+                      {(message.suppression_reason ?? message.error) && (
+                        <span className="mt-1 block max-w-64 text-xs text-muted">{message.suppression_reason ? (REASONS[message.suppression_reason] ?? message.suppression_reason) : message.error}</span>
+                      )}
                     </td>
                     {canManage && (
                       <td className="text-right">

@@ -4,6 +4,263 @@
  */
 
 export interface paths {
+    "/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["apiKey.index"];
+        put?: never;
+        post: operations["apiKey.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api-keys/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["apiKey.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhook-endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["webhookEndpoint.index"];
+        put?: never;
+        post: operations["webhookEndpoint.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhook-endpoints/{endpoint}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["webhookEndpoint.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["webhookEndpoint.update"];
+        trace?: never;
+    };
+    "/webhook-endpoints/{endpoint}/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["webhookEndpoint.rotateSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhook-endpoints/{endpoint}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends a "ping" event to this endpoint only */
+        post: operations["webhookEndpoint.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhook-endpoints/{endpoint}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["webhookEndpoint.deliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhook-deliveries/{delivery}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["webhookEndpoint.retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["publicAccount.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["publicAccount.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/{account}/next-best-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["publicRepurchase.nextBestActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stock-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["publicRepurchase.stockAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publicSync.products"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publicSync.orders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inventory/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publicSync.inventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/{account}/repurchase-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publicRepurchase.repurchaseLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{account}/merge": {
         parameters: {
             query?: never;
@@ -180,8 +437,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["domain.accounts.commercialInbox.settings_51"];
-        put: operations["domain.accounts.commercialInbox.settings_52"];
+        get: operations["domain.accounts.commercialInbox.settings_59"];
+        put: operations["domain.accounts.commercialInbox.settings_60"];
         post?: never;
         delete?: never;
         options?: never;
@@ -662,6 +919,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/inventory/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stock levels pushed by the source system (snapshot connector) */
+        post: operations["inventory.sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/connector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["connector.show"];
+        put: operations["connector.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/connector/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks the connector for the stock of one product, to check that it answers */
+        post: operations["connector.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["connector.runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/insights/scores": {
         parameters: {
             query?: never;
@@ -735,8 +1058,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["domain.insights.insights.scoringRules_75"];
-        put: operations["domain.insights.insights.scoringRules_76"];
+        get: operations["domain.insights.insights.scoringRules_114"];
+        put: operations["domain.insights.insights.scoringRules_115"];
         post?: never;
         delete?: never;
         options?: never;
@@ -967,6 +1290,152 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["product.sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/repurchase/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["repurchaseSettings.show"];
+        put: operations["repurchaseSettings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stockAlert.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock-alerts/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Checks stock now instead of waiting for the hourly run */
+        post: operations["stockAlert.refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cross-sell-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["crossSellRule.index"];
+        put?: never;
+        post: operations["crossSellRule.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cross-sell-rules/{rule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["crossSellRule.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["crossSellRule.update"];
+        trace?: never;
+    };
+    "/next-best-action/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["nextBestAction.rules"];
+        put: operations["nextBestAction.updateRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/next-best-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["nextBestAction.forAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/repurchase-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["repurchaseLink.index"];
+        put?: never;
+        /** A link an advisor can paste in a chat or call note */
+        post: operations["repurchaseLink.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reservation.index"];
+        put?: never;
+        post: operations["reservation.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1223,8 +1692,7 @@ export interface components {
             due_at: string | null;
             /** Format: date-time */
             completed_at: string | null;
-            /** Format: date-time */
-            created_at: string | null;
+            created_at: string;
         };
         /** AccountResource */
         AccountResource: {
@@ -1248,12 +1716,12 @@ export interface components {
         };
         /** ActivityResource */
         ActivityResource: {
-            id: number;
-            log: string | null;
-            event: string | null;
+            id: string;
+            log: string;
+            event: string;
             description: string;
             subject_type: string | null;
-            subject_id: number | null;
+            subject_id: string;
             causer: {
                 id: number;
                 name: string;
@@ -1287,69 +1755,23 @@ export interface components {
             users_count?: number;
             created_at: string;
         };
+        /** ApiKeyResource */
+        ApiKeyResource: {
+            id: number;
+            name: string;
+            prefix: string;
+            abilities: string[];
+            last_used_at: string | null;
+            expires_at: string | null;
+            revoked_at: string | null;
+            created_at: string | null;
+        };
         /** CommunicationJourney */
-        CommunicationJourney: {
-            id: number;
-            tenant_id: number;
-            template_id: number;
-            key: string;
-            name: string;
-            channel: string;
-            anchor: string;
-            offset_days: number;
-            is_active: boolean;
-            settings: {
-                segment_id?: number | null;
-            };
-            /** Format: date-time */
-            created_at: string | null;
-            /** Format: date-time */
-            updated_at: string | null;
-        };
+        CommunicationJourney: string[];
         /** CommunicationMessage */
-        CommunicationMessage: {
-            id: number;
-            tenant_id: number;
-            account_id: number;
-            contact_id: number | null;
-            journey_id: number | null;
-            template_id: number | null;
-            product_id: number | null;
-            channel: string;
-            status: string;
-            dedupe_key: string;
-            /** Format: date-time */
-            anchor_order_at: string | null;
-            /** Format: date-time */
-            scheduled_at: string;
-            /** Format: date-time */
-            sent_at: string | null;
-            provider_message_id: string | null;
-            suppression_reason: string | null;
-            error: string | null;
-            metadata: {
-                [key: string]: unknown;
-            };
-            /** Format: date-time */
-            created_at: string | null;
-            /** Format: date-time */
-            updated_at: string | null;
-        };
+        CommunicationMessage: string[];
         /** CommunicationTemplate */
-        CommunicationTemplate: {
-            id: number;
-            tenant_id: number;
-            key: string;
-            name: string;
-            channel: string;
-            subject: string | null;
-            body: string;
-            is_active: boolean;
-            /** Format: date-time */
-            created_at: string | null;
-            /** Format: date-time */
-            updated_at: string | null;
-        };
+        CommunicationTemplate: string[];
         /** ContactPreferenceResource */
         ContactPreferenceResource: {
             id: number;
@@ -1381,6 +1803,21 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+        };
+        /** CrossSellRuleRequest */
+        CrossSellRuleRequest: {
+            name: string;
+            if_product_id?: number | null;
+            if_category?: string | null;
+            suggest_product_id?: number | null;
+            suggest_category?: string | null;
+            conditions?: {
+                within_days?: number;
+                min_days_since?: number;
+                segment_id?: number | null;
+            };
+            priority?: number;
+            is_active?: boolean;
         };
         /** CurrentTenantResource */
         CurrentTenantResource: {
@@ -1429,7 +1866,7 @@ export interface components {
             id: number;
             object_type_id: number;
             account_id: number | null;
-            account_name?: string | null;
+            account_name?: string;
             data: {
                 [key: string]: unknown;
             };
@@ -1511,7 +1948,7 @@ export interface components {
             source: string;
             external_id: string | null;
             account_id: number | null;
-            account_name: string | null;
+            account_name: string;
             channel: string | null;
             store: string | null;
             status: string;
@@ -1563,27 +2000,55 @@ export interface components {
             attributes: unknown;
         };
         /** Segment */
-        Segment: {
+        Segment: string[];
+        /** StockAlertResource */
+        StockAlertResource: {
             id: number;
-            tenant_id: number;
-            key: string;
-            name: string;
-            description: string | null;
-            rules: {
-                operator?: string;
-                conditions?: {
-                    field: string;
-                    operator: string;
-                    value?: string | null;
-                }[];
+            product?: {
+                id: number | null;
+                name: string | null;
+                sku: string | null;
+                brand: string | null;
+                presentation: string | null;
+                substitute_group: string | null;
             };
-            is_active: boolean;
-            /** Format: date-time */
-            evaluated_at: string | null;
-            /** Format: date-time */
+            store: string | null;
+            quantity: number | null;
+            demand_accounts: number;
+            demand_units: number;
+            horizon_days: number;
+            opened_at: string;
+            resolved_at: string | null;
+            evaluated_at: string;
+        };
+        /** StockReservationResource */
+        StockReservationResource: {
+            id: number;
+            account_id: number;
+            product?: {
+                id: number | null;
+                name: string | null;
+            };
+            quantity: number;
+            store: string | null;
+            external_reference: string | null;
+            status: string;
+            expires_at: string | null;
             created_at: string | null;
+        };
+        /** StoreApiKeyRequest */
+        StoreApiKeyRequest: {
+            name: string;
+            abilities: ("read" | "write")[];
             /** Format: date-time */
-            updated_at: string | null;
+            expires_at?: string | null;
+        };
+        /** StoreRepurchaseLinkRequest */
+        StoreRepurchaseLinkRequest: {
+            /** @enum {string} */
+            mode: "habitual" | "basket";
+            product_id?: number | null;
+            contact_id?: number | null;
         };
         /** StoreTenantRequest */
         StoreTenantRequest: {
@@ -1611,6 +2076,102 @@ export interface components {
             password?: string | null;
             role: string;
         };
+        /**
+         * SyncInventoryRequest
+         * @description A page of stock levels from a source system. A signed-in user needs
+         *     accounts.manage; a public API call was already authorized by its key.
+         */
+        SyncInventoryRequest: {
+            source: string;
+            items: {
+                external_id?: string | null;
+                sku?: string | null;
+                store?: string | null;
+                quantity: number;
+                reserved?: number | null;
+            }[];
+        };
+        /**
+         * SyncOrdersRequest
+         * @description A page of orders from a source system (POST /api/integrations/orders/sync and
+         *     the public API). A signed-in user needs accounts.manage; a public API call
+         *     has no user and was already authorized by its key's write ability.
+         */
+        SyncOrdersRequest: {
+            source: string;
+            orders: {
+                external_id: string;
+                channel?: string | null;
+                store?: string | null;
+                /** @enum {string} */
+                status?: "completed" | "cancelled" | "refunded" | "pending";
+                currency?: string;
+                /** Format: date-time */
+                occurred_at: string;
+                subtotal?: number;
+                discount_total?: number;
+                total?: number;
+                margin?: number | null;
+                promotion?: string[] | null;
+                source_payload?: string[];
+                customer?: {
+                    name?: string | null;
+                    /** @enum {string} */
+                    type?: "person" | "organization";
+                    document_type?: string | null;
+                    document_number?: string | null;
+                    /** Format: email */
+                    email?: string | null;
+                    phone?: string | null;
+                };
+                items: {
+                    external_id?: string | null;
+                    product_external_id?: string | null;
+                    sku?: string | null;
+                    product_name?: string;
+                    quantity: number;
+                    list_price?: number;
+                    unit_price?: number;
+                    discount?: number;
+                    total?: number;
+                    promotion?: string[] | null;
+                    pet_record_id?: number | null;
+                    category?: string | null;
+                    brand?: string | null;
+                    presentation?: string | null;
+                    /** @enum {string} */
+                    recurrence_type?: "consumption" | "replenishment" | "periodic_administration" | "follow_up" | "occasional";
+                    cycle_days?: number | null;
+                    reminder_days?: number | null;
+                    substitute_group?: string | null;
+                    attributes?: string[];
+                }[];
+            }[];
+        };
+        /**
+         * SyncProductsRequest
+         * @description A page of products from a source system (POST /api/integrations/products/sync
+         *     and the public API). A signed-in user needs accounts.manage; a public API
+         *     call has no user and was already authorized by its key's write ability.
+         */
+        SyncProductsRequest: {
+            source: string;
+            products: {
+                external_id: string;
+                sku?: string | null;
+                name: string;
+                category?: string | null;
+                brand?: string | null;
+                presentation?: string | null;
+                /** @enum {string} */
+                recurrence_type?: "consumption" | "replenishment" | "periodic_administration" | "follow_up" | "occasional";
+                cycle_days?: number | null;
+                reminder_days?: number | null;
+                substitute_group?: string | null;
+                is_active?: boolean;
+                attributes?: string[];
+            }[];
+        };
         /** TenantExportResource */
         TenantExportResource: {
             id: number;
@@ -1632,6 +2193,53 @@ export interface components {
             challenge: string;
             code?: string | null;
             recovery_code?: string | null;
+        };
+        /** UpdateConnectorRequest */
+        UpdateConnectorRequest: {
+            /** @enum {string} */
+            provider: "snapshot" | "http";
+            /** @enum {string} */
+            status: "active" | "disabled";
+            /** Format: uri */
+            endpoint?: string | null;
+            token?: string | null;
+            /** @enum {string} */
+            product_key: "sku" | "external_id";
+            per_store?: boolean;
+            supports_reservations?: boolean;
+        };
+        /** UpdateNextBestActionRulesRequest */
+        UpdateNextBestActionRulesRequest: {
+            rules: {
+                key: string;
+                label: string;
+                /** @enum {string} */
+                signal: "cycle_overdue" | "cycle_upcoming" | "churn_risk" | "second_purchase" | "cross_sell" | "promo_sensitive";
+                enabled: boolean;
+                weight: number;
+                min_score?: number | null;
+                segment_id?: number | null;
+                /** @enum {string} */
+                channel: "phone" | "whatsapp" | "email" | "sms";
+            }[];
+        };
+        /** UpdateRepurchaseSettingsRequest */
+        UpdateRepurchaseSettingsRequest: {
+            stock_check: boolean;
+            /** @enum {string} */
+            out_of_stock_action: "substitute" | "postpone";
+            postpone_days: number;
+            max_postpone_days: number;
+            low_stock_threshold: number;
+            demand_horizon_days: number;
+            cart_url?: string | null;
+            item_format: string;
+            item_separator: string;
+            store_url?: string | null;
+            link_days: number;
+            price_list_key?: string | null;
+            delivery_conditions?: string | null;
+            delivery_by_zone?: (string | null)[];
         };
         /** UpdateTenantRequest */
         UpdateTenantRequest: {
@@ -1675,6 +2283,40 @@ export interface components {
             two_factor_enabled: boolean;
             roles?: string[];
         };
+        /** WebhookDeliveryResource */
+        WebhookDeliveryResource: {
+            id: number;
+            uuid: string;
+            event: string;
+            status: string;
+            attempts: number;
+            response_status: number | null;
+            error: string | null;
+            payload: {
+                [key: string]: unknown;
+            };
+            delivered_at: string | null;
+            created_at: string | null;
+        };
+        /** WebhookEndpointRequest */
+        WebhookEndpointRequest: {
+            /** Format: uri */
+            url: string;
+            description?: string | null;
+            events: ("*" | "orders.ingested" | "communication.status_changed" | "repurchase_link.clicked" | "stock.alert_opened" | "stock.alert_resolved" | "reservation.created")[];
+            is_active?: boolean;
+        };
+        /** WebhookEndpointResource */
+        WebhookEndpointResource: {
+            id: number;
+            url: string;
+            description: string | null;
+            events: string[];
+            is_active: boolean;
+            consecutive_failures: number;
+            last_delivery_at: string | null;
+            created_at: string | null;
+        };
     };
     responses: {
         /** @description Validation error */
@@ -1693,8 +2335,8 @@ export interface components {
                 };
             };
         };
-        /** @description Unauthenticated */
-        AuthenticationException: {
+        /** @description Not found */
+        ModelNotFoundException: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1717,8 +2359,8 @@ export interface components {
                 };
             };
         };
-        /** @description Not found */
-        ModelNotFoundException: {
+        /** @description Unauthenticated */
+        AuthenticationException: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1737,6 +2379,759 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "apiKey.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `ApiKeyResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApiKeyResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "apiKey.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreApiKeyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            name: string;
+                            prefix: string;
+                            abilities: string[];
+                            last_used_at: string | null;
+                            expires_at: string | null;
+                            revoked_at: string | null;
+                            created_at: string | null;
+                        };
+                        plain_key: string;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "apiKey.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "webhookEndpoint.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["WebhookEndpointResource"][];
+                        events: {
+                            key: string;
+                            label: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "webhookEndpoint.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookEndpointRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            url: string;
+                            description: string | null;
+                            events: string[];
+                            is_active: boolean;
+                            consecutive_failures: number;
+                            last_delivery_at: string | null;
+                            created_at: string | null;
+                        };
+                        secret: string;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "webhookEndpoint.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                endpoint: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "webhookEndpoint.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                endpoint: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookEndpointRequest"];
+            };
+        };
+        responses: {
+            /** @description `WebhookEndpointResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["WebhookEndpointResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "webhookEndpoint.rotateSecret": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                endpoint: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            secret: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "webhookEndpoint.test": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                endpoint: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            uuid: string;
+                            event: string;
+                            status: string;
+                            attempts: number;
+                            response_status: number | null;
+                            error: string | null;
+                            payload: {
+                                [key: string]: unknown;
+                            };
+                            delivered_at: string | null;
+                            created_at: string | null;
+                        } | null;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "webhookEndpoint.deliveries": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                endpoint: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `WebhookDeliveryResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["WebhookDeliveryResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "webhookEndpoint.retry": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                delivery: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `WebhookDeliveryResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["WebhookDeliveryResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "publicAccount.index": {
+        parameters: {
+            query?: {
+                search?: string;
+                document_number?: string;
+                email?: string;
+                phone?: string;
+                updated_since?: string;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `AccountResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "publicAccount.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `AccountResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AccountResource"] & Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    "publicRepurchase.nextBestActions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: unknown[];
+                    };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "publicRepurchase.stockAlerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `StockAlertResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["StockAlertResource"] & Record<string, never>)[];
+                    };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "publicSync.products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncProductsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        meta: {
+                            /** @constant */
+                            created: 0;
+                            /** @constant */
+                            updated: 0;
+                        };
+                    };
+                };
+            };
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "publicSync.orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncOrdersRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        meta: {
+                            /** @constant */
+                            created: 0;
+                            /** @constant */
+                            updated: 0;
+                            /** @constant */
+                            unmatched: 0;
+                        };
+                    };
+                };
+            };
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "publicSync.inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncInventoryRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        meta: {
+                            /** @constant */
+                            updated: 0;
+                            /** @constant */
+                            unmatched: 0;
+                            errors: string[];
+                        };
+                    };
+                };
+            };
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "publicRepurchase.repurchaseLink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreRepurchaseLinkRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            url: string;
+                            target_url: string;
+                            items: {
+                                product_id: number;
+                                name: string;
+                                key: string;
+                                quantity: number;
+                            }[];
+                            expires_at: string | null;
+                        };
+                    };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "accounts.accountMerge": {
         parameters: {
             query?: never;
@@ -1850,15 +3245,14 @@ export interface operations {
                             due_at: string | null;
                             /** Format: date-time */
                             completed_at: string | null;
-                            /** Format: date-time */
-                            created_at: string | null;
+                            created_at: string;
                         }[];
                         orders: {
                             id: number;
                             source: string;
                             external_id: string | null;
                             account_id: number | null;
-                            account_name: string | null;
+                            account_name: string;
                             channel: string | null;
                             store: string | null;
                             status: string;
@@ -2357,7 +3751,7 @@ export interface operations {
             };
         };
     };
-    "domain.accounts.commercialInbox.settings_51": {
+    "domain.accounts.commercialInbox.settings_59": {
         parameters: {
             query: {
                 "upcoming_replenishment[enabled]": boolean;
@@ -2411,7 +3805,7 @@ export interface operations {
             };
         };
     };
-    "domain.accounts.commercialInbox.settings_52": {
+    "domain.accounts.commercialInbox.settings_60": {
         parameters: {
             query?: never;
             header: {
@@ -3311,7 +4705,7 @@ export interface operations {
     "communicationMessage.index": {
         parameters: {
             query?: {
-                status?: "scheduled" | "simulated" | "queued" | "sent" | "delivered" | "replied" | "suppressed" | "failed";
+                status?: "scheduled" | "simulated" | "postponed" | "queued" | "sent" | "delivered" | "replied" | "suppressed" | "failed";
                 channel?: "email" | "sms" | "whatsapp";
                 account_id?: number;
             };
@@ -3835,7 +5229,6 @@ export interface operations {
                     document_type?: string | null;
                     document_number?: string | null;
                     zone?: string | null;
-                    custom_fields?: string[];
                 };
             };
         };
@@ -3971,7 +5364,6 @@ export interface operations {
                     document_type?: string | null;
                     document_number?: string | null;
                     zone?: string | null;
-                    custom_fields?: string[];
                 };
             };
         };
@@ -4522,57 +5914,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    source: string;
-                    orders: {
-                        external_id: string;
-                        channel?: string | null;
-                        store?: string | null;
-                        /** @enum {string} */
-                        status?: "completed" | "cancelled" | "refunded" | "pending";
-                        currency?: string;
-                        /** Format: date-time */
-                        occurred_at: string;
-                        subtotal?: number;
-                        discount_total?: number;
-                        total?: number;
-                        margin?: number | null;
-                        promotion?: string[] | null;
-                        source_payload?: string[];
-                        customer?: {
-                            name?: string | null;
-                            /** @enum {string} */
-                            type?: "person" | "organization";
-                            document_type?: string | null;
-                            document_number?: string | null;
-                            /** Format: email */
-                            email?: string | null;
-                            phone?: string | null;
-                        };
-                        items: {
-                            external_id?: string | null;
-                            product_external_id?: string | null;
-                            sku?: string | null;
-                            product_name?: string;
-                            quantity: number;
-                            list_price?: number;
-                            unit_price?: number;
-                            discount?: number;
-                            total?: number;
-                            promotion?: string[] | null;
-                            pet_record_id?: number | null;
-                            category?: string | null;
-                            brand?: string | null;
-                            presentation?: string | null;
-                            /** @enum {string} */
-                            recurrence_type?: "consumption" | "replenishment" | "periodic_administration" | "follow_up" | "occasional";
-                            cycle_days?: number | null;
-                            reminder_days?: number | null;
-                            substitute_group?: string | null;
-                            attributes?: string[];
-                        }[];
-                    }[];
-                };
+                "application/json": components["schemas"]["SyncOrdersRequest"];
             };
         };
         responses: {
@@ -4597,6 +5939,267 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "inventory.sync": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncInventoryRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        meta: {
+                            /** @constant */
+                            updated: 0;
+                            /** @constant */
+                            unmatched: 0;
+                            errors: string[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "connector.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            provider: string;
+                            status: string;
+                            endpoint: string | null;
+                            token_configured: boolean;
+                            /** @enum {string} */
+                            product_key: "external_id" | "sku";
+                            per_store: boolean;
+                            supports_reservations: boolean;
+                            last_synced_at: string | null;
+                            last_error: string | null;
+                            inventory_sync_url: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "connector.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateConnectorRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            provider: string;
+                            status: string;
+                            endpoint: string | null;
+                            token_configured: boolean;
+                            /** @enum {string} */
+                            product_key: "external_id" | "sku";
+                            per_store: boolean;
+                            supports_reservations: boolean;
+                            last_synced_at: string | null;
+                            last_error: string | null;
+                            inventory_sync_url: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "connector.test": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            ok: boolean;
+                            found: boolean;
+                            quantity: number | null;
+                            in_stock: boolean | null;
+                            price: number | null;
+                            list_price: number | null;
+                            promotion: string | null;
+                        };
+                    } | {
+                        data: {
+                            ok: boolean;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "connector.runs": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            operation: string;
+                            source: string | null;
+                            started_at: string;
+                            finished_at: string | null;
+                            read: number;
+                            created: number;
+                            updated: number;
+                            failed: number;
+                            errors: unknown[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             /** @description Too many requests */
             429: {
                 headers: {
@@ -4765,7 +6368,7 @@ export interface operations {
             };
         };
     };
-    "domain.insights.insights.scoringRules_75": {
+    "domain.insights.insights.scoringRules_114": {
         parameters: {
             query: {
                 "priority_weights[churn_risk]": number;
@@ -4812,7 +6415,7 @@ export interface operations {
             };
         };
     };
-    "domain.insights.insights.scoringRules_76": {
+    "domain.insights.insights.scoringRules_115": {
         parameters: {
             query?: never;
             header: {
@@ -5772,24 +7375,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    source: string;
-                    products: {
-                        external_id: string;
-                        sku?: string | null;
-                        name: string;
-                        category?: string | null;
-                        brand?: string | null;
-                        presentation?: string | null;
-                        /** @enum {string} */
-                        recurrence_type?: "consumption" | "replenishment" | "periodic_administration" | "follow_up" | "occasional";
-                        cycle_days?: number | null;
-                        reminder_days?: number | null;
-                        substitute_group?: string | null;
-                        is_active?: boolean;
-                        attributes?: string[];
-                    }[];
-                };
+                "application/json": components["schemas"]["SyncProductsRequest"];
             };
         };
         responses: {
@@ -5800,12 +7386,945 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["ProductResource"][];
-                        meta: unknown[];
+                        meta: {
+                            /** @constant */
+                            created: 0;
+                            /** @constant */
+                            updated: 0;
+                        };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "repurchaseSettings.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            stock_check: boolean;
+                            out_of_stock_action: string;
+                            postpone_days: number;
+                            max_postpone_days: number;
+                            low_stock_threshold: number;
+                            demand_horizon_days: number;
+                            cart_url: string | null;
+                            item_format: string;
+                            item_separator: string;
+                            store_url: string | null;
+                            link_days: number;
+                            price_list_key: string | null;
+                            delivery_conditions: string | null;
+                            delivery_by_zone: string;
+                            connector: string;
+                            reservations_supported: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "repurchaseSettings.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRepurchaseSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            stock_check: boolean;
+                            out_of_stock_action: string;
+                            postpone_days: number;
+                            max_postpone_days: number;
+                            low_stock_threshold: number;
+                            demand_horizon_days: number;
+                            cart_url: string | null;
+                            item_format: string;
+                            item_separator: string;
+                            store_url: string | null;
+                            link_days: number;
+                            price_list_key: string | null;
+                            delivery_conditions: string | null;
+                            delivery_by_zone: string;
+                            connector: string;
+                            reservations_supported: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "stockAlert.index": {
+        parameters: {
+            query?: {
+                status?: "open" | "resolved";
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `StockAlertResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["StockAlertResource"] & Record<string, never>)[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "stockAlert.refresh": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            opened: number;
+                            resolved: number;
+                            open: number;
+                        } | {
+                            /** @constant */
+                            opened: 0;
+                            /** @constant */
+                            resolved: 0;
+                            open: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "crossSellRule.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "crossSellRule.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrossSellRuleRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            name: string;
+                            if_product: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            if_category: string | null;
+                            suggest_product: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            suggest_category: string | null;
+                            conditions: string;
+                            priority: number;
+                            is_active: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "crossSellRule.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                rule: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "crossSellRule.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                rule: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrossSellRuleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            name: string;
+                            if_product: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            if_category: string | null;
+                            suggest_product: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            suggest_category: string | null;
+                            conditions: string;
+                            priority: number;
+                            is_active: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "nextBestAction.rules": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: unknown[] | [
+                            {
+                                /** @constant */
+                                key: "overdue_repurchase";
+                                /** @constant */
+                                label: "Llamar por recompra vencida";
+                                /** @constant */
+                                signal: "cycle_overdue";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 100;
+                                min_score: null;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "phone";
+                            },
+                            {
+                                /** @constant */
+                                key: "win_back";
+                                /** @constant */
+                                label: "Recuperar cliente en riesgo";
+                                /** @constant */
+                                signal: "churn_risk";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 90;
+                                min_score: number;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "phone";
+                            },
+                            {
+                                /** @constant */
+                                key: "upcoming_replenishment";
+                                /** @constant */
+                                label: "Recordar la reposición";
+                                /** @constant */
+                                signal: "cycle_upcoming";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 80;
+                                min_score: null;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "whatsapp";
+                            },
+                            {
+                                /** @constant */
+                                key: "second_purchase";
+                                /** @constant */
+                                label: "Impulsar la segunda compra";
+                                /** @constant */
+                                signal: "second_purchase";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 60;
+                                min_score: number;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "whatsapp";
+                            },
+                            {
+                                /** @constant */
+                                key: "cross_sell";
+                                /** @constant */
+                                label: "Ofrecer un producto complementario";
+                                /** @constant */
+                                signal: "cross_sell";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 50;
+                                min_score: null;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "whatsapp";
+                            },
+                            {
+                                /** @constant */
+                                key: "promotion";
+                                /** @constant */
+                                label: "Ofrecer una promoción";
+                                /** @constant */
+                                signal: "promo_sensitive";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 40;
+                                min_score: number;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "whatsapp";
+                            }
+                        ];
+                        signals: [
+                            "cycle_overdue",
+                            "cycle_upcoming",
+                            "churn_risk",
+                            "second_purchase",
+                            "cross_sell",
+                            "promo_sensitive"
+                        ];
+                        defaults: [
+                            {
+                                /** @constant */
+                                key: "overdue_repurchase";
+                                /** @constant */
+                                label: "Llamar por recompra vencida";
+                                /** @constant */
+                                signal: "cycle_overdue";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 100;
+                                min_score: null;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "phone";
+                            },
+                            {
+                                /** @constant */
+                                key: "win_back";
+                                /** @constant */
+                                label: "Recuperar cliente en riesgo";
+                                /** @constant */
+                                signal: "churn_risk";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 90;
+                                min_score: number;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "phone";
+                            },
+                            {
+                                /** @constant */
+                                key: "upcoming_replenishment";
+                                /** @constant */
+                                label: "Recordar la reposición";
+                                /** @constant */
+                                signal: "cycle_upcoming";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 80;
+                                min_score: null;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "whatsapp";
+                            },
+                            {
+                                /** @constant */
+                                key: "second_purchase";
+                                /** @constant */
+                                label: "Impulsar la segunda compra";
+                                /** @constant */
+                                signal: "second_purchase";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 60;
+                                min_score: number;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "whatsapp";
+                            },
+                            {
+                                /** @constant */
+                                key: "cross_sell";
+                                /** @constant */
+                                label: "Ofrecer un producto complementario";
+                                /** @constant */
+                                signal: "cross_sell";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 50;
+                                min_score: null;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "whatsapp";
+                            },
+                            {
+                                /** @constant */
+                                key: "promotion";
+                                /** @constant */
+                                label: "Ofrecer una promoción";
+                                /** @constant */
+                                signal: "promo_sensitive";
+                                enabled: boolean;
+                                /** @constant */
+                                weight: 40;
+                                min_score: number;
+                                segment_id: null;
+                                /** @constant */
+                                channel: "whatsapp";
+                            }
+                        ];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "nextBestAction.updateRules": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNextBestActionRulesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: unknown[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "nextBestAction.forAccount": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: unknown[];
+                        cross_sell: unknown[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "repurchaseLink.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            mode: string;
+                            url: string;
+                            target_url: string;
+                            items: {
+                                product_id: number;
+                                name: string;
+                                key: string;
+                                quantity: number;
+                            }[];
+                            clicks: number;
+                            message_id: number | null;
+                            last_clicked_at: string | null;
+                            expires_at: string | null;
+                            created_at: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "repurchaseLink.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreRepurchaseLinkRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            mode: string;
+                            url: string;
+                            target_url: string;
+                            items: {
+                                product_id: number;
+                                name: string;
+                                key: string;
+                                quantity: number;
+                            }[];
+                            clicks: number;
+                            message_id: number | null;
+                            last_clicked_at: string | null;
+                            expires_at: string | null;
+                            created_at: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "reservation.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `StockReservationResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["StockReservationResource"] & Record<string, never>)[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "reservation.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    product_id: number;
+                    quantity: number;
+                    store?: string | null;
+                    days?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description `StockReservationResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StockReservationResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {
