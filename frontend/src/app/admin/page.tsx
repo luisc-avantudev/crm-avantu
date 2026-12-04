@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Plus } from "lucide-react";
+import { Building2, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { Modal, ModalActions } from "@/components/ui/Modal";
 import { PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { CurrencySelect, LocaleSelect, TimezoneSelect } from "@/components/ui/RegionalFields";
-import { api, errorMessage, type Schemas, unwrap } from "@/lib/api/client";
+import { api, errorMessage, requestApi, type Schemas, unwrap } from "@/lib/api/client";
 import { useAction } from "@/lib/useAction";
 import { useModalParam } from "@/lib/useModalParam";
 
@@ -31,6 +31,8 @@ function TenantsAdmin() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [updating, setUpdating] = useState<number | null>(null);
   const creating = useAction();
+  const removing = useAction();
+  const [tenantToDelete, setTenantToDelete] = useState<Tenant | null>(null);
   const createModal = useModalParam();
 
   const load = useCallback(async () => {
@@ -85,9 +87,9 @@ function TenantsAdmin() {
               slug: text("slug"),
               name: text("name"),
               plan: text("plan") as Plan,
-              currency: text("currency"),
+              currency: text("currency") as Schemas["StoreTenantRequest"]["currency"],
               timezone: text("timezone"),
-              locale: text("locale"),
+              locale: text("locale") as Schemas["StoreTenantRequest"]["locale"],
               owner_email: text("owner_email"),
               owner_name: text("owner_name") || null,
               owner_password: text("owner_password") || null,
@@ -101,6 +103,22 @@ function TenantsAdmin() {
     if (created) {
       formElement.reset();
       createModal.hide();
+      await load();
+    }
+  }
+
+  async function removeTenant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenantToDelete) return;
+    const form = new FormData(event.currentTarget);
+    const deleted = await removing.run(async () => {
+      await requestApi<void>(`/admin/tenants/${tenantToDelete.id}`, {
+        method: "DELETE",
+        body: JSON.stringify({ confirm_slug: String(form.get("confirm_slug") ?? "") }),
+      });
+    }, { success: `${tenantToDelete.name} y sus datos fueron eliminados.`, fallback: "No se pudo eliminar la empresa." });
+    if (deleted) {
+      setTenantToDelete(null);
       await load();
     }
   }
@@ -165,13 +183,14 @@ function TenantsAdmin() {
               <th>Estado</th>
               <th>Usuarios</th>
               <th>Región</th>
+              <th />
             </tr>
           </thead>
           <tbody>
-            {tenants === null && !loadFailed && <SkeletonRows columns={5} />}
+            {tenants === null && !loadFailed && <SkeletonRows columns={6} />}
             {tenants?.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-10 text-center text-muted">
+                <td colSpan={6} className="py-10 text-center text-muted">
                   Aún no hay empresas. Crea la primera con “Nueva empresa”.
                 </td>
               </tr>
@@ -216,6 +235,7 @@ function TenantsAdmin() {
                 <td className="whitespace-nowrap text-muted">
                   {tenant.currency} · {tenant.locale} · {tenant.timezone}
                 </td>
+                <td className="text-right"><button type="button" className="btn-danger px-2.5 py-1.5" onClick={() => setTenantToDelete(tenant)} aria-label={`Eliminar ${tenant.name}`}><Trash2 className="size-4" aria-hidden="true" /></button></td>
               </tr>
             ))}
           </tbody>
@@ -293,6 +313,16 @@ function TenantsAdmin() {
               </ActionButton>
             </ModalActions>
           </div>
+        </form>
+      </Modal>
+
+      <Modal open={tenantToDelete !== null} onClose={() => { setTenantToDelete(null); removing.clearError(); }} busy={removing.pending} title="Eliminar empresa y todos sus datos" description={tenantToDelete ? `Esta acción elimina permanentemente ${tenantToDelete.name}, sus cuentas, archivos y registros.` : undefined}>
+        <form className="space-y-4" onSubmit={removeTenant}>
+          <label className="field">Escribe <code className="rounded bg-canvas px-1.5 py-0.5">{tenantToDelete?.slug}</code> para confirmar<input className="input" name="confirm_slug" required autoComplete="off" /><FieldError message={removing.error?.field("confirm_slug")} /></label>
+          <ModalActions error={removing.error && Object.keys(removing.error.errors).length === 0 ? removing.error.message : null}>
+            <button type="button" className="btn-secondary" disabled={removing.pending} onClick={() => { setTenantToDelete(null); removing.clearError(); }}>Cancelar</button>
+            <ActionButton type="submit" pending={removing.pending} pendingLabel="Eliminando…" icon={<Trash2 className="size-4" aria-hidden="true" />}>Eliminar empresa</ActionButton>
+          </ModalActions>
         </form>
       </Modal>
     </div>

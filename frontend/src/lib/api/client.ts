@@ -55,6 +55,46 @@ export function tenantParams(): { header: { "X-Tenant": string } } {
   return { header: { "X-Tenant": currentTenantSlug() ?? "" } };
 }
 
+/** Small typed escape hatch for endpoints added before the OpenAPI artifact is regenerated. */
+export async function requestApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  headers.set("X-Tenant", currentTenantSlug() ?? "");
+  const token = tokenStore.get();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+
+  const response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers });
+  if (response.status === 401) tokenStore.clear();
+  if (response.status === 204) return undefined as T;
+
+  const payload: unknown = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const body = payload as { message?: string; errors?: Record<string, string[]> };
+    throw new ApiError(body.message ?? `Error ${response.status}`, response.status, body.errors ?? {});
+  }
+
+  return payload as T;
+}
+
+export async function downloadApi(path: string, filename: string): Promise<void> {
+  const headers = new Headers({ Accept: "application/octet-stream", "X-Tenant": currentTenantSlug() ?? "" });
+  const token = tokenStore.get();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${apiBaseUrl()}${path}`, { headers });
+  if (response.status === 401) tokenStore.clear();
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({})) as { message?: string; errors?: Record<string, string[]> };
+    throw new ApiError(body.message ?? `Error ${response.status}`, response.status, body.errors ?? {});
+  }
+  const href = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(href);
+}
+
 const auth: Middleware = {
   onRequest({ request }) {
     request.headers.set("Accept", "application/json");

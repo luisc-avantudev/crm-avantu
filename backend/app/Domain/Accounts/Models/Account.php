@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Domain\Accounts\Models;
+
+use App\Domain\Insights\Models\AccountProductCycle;
+use App\Domain\Insights\Models\AccountScore;
+use App\Domain\Tenancy\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+/** @property int $id @property int $tenant_id @property string $type @property string $name @property array<string, mixed> $custom_fields */
+class Account extends Model
+{
+    use BelongsToTenant;
+
+    protected $fillable = ['type', 'name', 'email', 'phone', 'document_type', 'document_number', 'zone', 'custom_fields'];
+
+    protected function casts(): array
+    {
+        return ['custom_fields' => 'array'];
+    }
+
+    /** @return HasMany<Contact, $this> */
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(Contact::class);
+    }
+
+    /** @return HasMany<AccountActivity, $this> */
+    public function activities(): HasMany
+    {
+        return $this->hasMany(AccountActivity::class);
+    }
+
+    /** @return HasMany<Order, $this> */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /** @return HasMany<AccountProductCycle, $this> */
+    public function productCycles(): HasMany
+    {
+        return $this->hasMany(AccountProductCycle::class);
+    }
+
+    /** @return HasOne<AccountScore, $this> */
+    public function score(): HasOne
+    {
+        return $this->hasOne(AccountScore::class);
+    }
+}

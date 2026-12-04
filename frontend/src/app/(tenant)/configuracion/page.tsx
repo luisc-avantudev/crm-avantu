@@ -1,18 +1,43 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { Download, FileArchive } from "lucide-react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { RequirePermission } from "@/components/RequirePermission";
 import { useTenantSession } from "@/components/session";
 import { ActionButton, FieldError } from "@/components/ui/feedback";
 import { Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { CurrencySelect, LocaleSelect, TimezoneSelect } from "@/components/ui/RegionalFields";
-import { api, tenantParams, unwrap } from "@/lib/api/client";
+import { api, downloadApi, errorMessage, requestApi, tenantParams, unwrap, type Schemas } from "@/lib/api/client";
 import { useAction } from "@/lib/useAction";
+
+type ExportJob = { id: number; status: "queued" | "processing" | "completed" | "failed"; error: string | null };
+type Resource<T> = { data: T };
 
 function SettingsScreen() {
   const { tenant, reload } = useTenantSession();
   const saving = useAction();
+  const exporting = useAction();
+  const downloading = useAction();
+  const [exportJob, setExportJob] = useState<ExportJob | null>(null);
+  const exportId = exportJob?.id;
+  const exportStatus = exportJob?.status;
+
+  useEffect(() => {
+    if (exportId === undefined || exportStatus === "completed" || exportStatus === "failed") return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const result = await requestApi<Resource<ExportJob>>(`/exports/${exportId}`);
+        if (active) setExportJob(result.data);
+      } catch (caught) {
+        if (active) setExportJob((current) => current ? { ...current, status: "failed", error: errorMessage(caught, "No se pudo revisar la exportación.") } : current);
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 2000);
+    void poll();
+    return () => { active = false; window.clearInterval(timer); };
+  }, [exportId, exportStatus]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,9 +50,9 @@ function SettingsScreen() {
             params: tenantParams(),
             body: {
               name: String(form.get("name")),
-              currency: String(form.get("currency")),
+              currency: String(form.get("currency")) as Schemas["UpdateTenantSettingsRequest"]["currency"],
               timezone: String(form.get("timezone")),
-              locale: String(form.get("locale")),
+              locale: String(form.get("locale")) as Schemas["UpdateTenantSettingsRequest"]["locale"],
             },
           }),
         );
@@ -75,6 +100,25 @@ function SettingsScreen() {
             </ActionButton>
           </div>
         </form>
+      </Panel>
+      <Panel title="Exportación de datos" description="Descarga una copia de las cuentas, contactos, objetos, actividades, configuraciones y datos del tenant.">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-sm text-muted">
+            {exportJob === null && "El archivo se prepara en segundo plano y queda disponible aquí para descargar."}
+            {exportJob?.status === "queued" && "Exportación en cola…"}
+            {exportJob?.status === "processing" && "Preparando el archivo…"}
+            {exportJob?.status === "completed" && "La exportación está lista."}
+            {exportJob?.status === "failed" && (exportJob.error ?? "La exportación falló.")}
+          </div>
+          <div className="flex gap-2">
+            <ActionButton type="button" pending={exporting.pending} pendingLabel="Solicitando…" icon={<FileArchive className="size-4" aria-hidden="true" />} onClick={async () => {
+              let created: ExportJob | null = null;
+              const started = await exporting.run(async () => { created = (await requestApi<Resource<ExportJob>>("/exports", { method: "POST" })).data; }, { success: "La exportación se inició.", fallback: "No se pudo iniciar la exportación." });
+              if (started && created) setExportJob(created);
+            }}>Preparar exportación</ActionButton>
+            {exportJob?.status === "completed" && <ActionButton type="button" pending={downloading.pending} pendingLabel="Descargando…" icon={<Download className="size-4" aria-hidden="true" />} onClick={() => downloading.run(() => downloadApi(`/exports/${exportJob.id}/download`, `crm-${tenant.slug}-export.zip`), { fallback: "No se pudo descargar el archivo." })}>Descargar ZIP</ActionButton>}
+          </div>
+        </div>
       </Panel>
     </>
   );

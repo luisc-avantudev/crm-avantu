@@ -7,14 +7,18 @@ use App\Domain\Admin\Http\Requests\UpdateTenantRequest;
 use App\Domain\Admin\Http\Resources\AdminTenantResource;
 use App\Domain\Tenancy\Actions\CreateTenant;
 use App\Domain\Tenancy\Models\Tenant;
+use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -92,5 +96,25 @@ class TenantAdminController extends Controller
             ->log('Empresa actualizada');
 
         return new AdminTenantResource($tenant->loadCount('users'));
+    }
+
+    /** Delete all tenant records after the operator confirms its slug. */
+    public function destroy(Request $request, Tenant $tenant, TenantContext $context): Response
+    {
+        $request->validate(['confirm_slug' => ['required', 'string', Rule::in([$tenant->slug])]]);
+
+        $filesRemoved = $context->run($tenant, fn (): bool => Storage::disk('tenant')->deleteDirectory(''));
+        abort_unless($filesRemoved, 500, 'No se pudieron eliminar los archivos del tenant.');
+
+        DB::transaction(function () use ($tenant, $context): void {
+            $context->run($tenant, fn () => $tenant->delete());
+            activity('platform')
+                ->performedOn($tenant)
+                ->event('tenant_deleted')
+                ->withProperties(['slug' => $tenant->slug])
+                ->log('Empresa eliminada con todos sus datos');
+        });
+
+        return response()->noContent();
     }
 }
