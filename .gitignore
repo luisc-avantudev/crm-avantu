@@ -7,3 +7,6 @@ docker-compose.override.yml
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Redis snapshot written when redis-server runs from the repo root
+dump.rdb
