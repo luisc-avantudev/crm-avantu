@@ -1,9 +1,11 @@
 <?php
 
 use App\Domain\Accounts\Actions\GenerateCommercialTasks;
+use App\Domain\Analytics\Jobs\RefreshAnalyticsJob;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
 use App\Domain\Insights\Actions\RecalculateAccountInsights;
 use App\Domain\Integrations\Actions\CheckStockAlerts;
+use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Laravel\Pennant\Feature;
@@ -52,3 +54,18 @@ Artisan::command('integrations:check-stock', function (CheckStockAlerts $check):
 })->purpose('Open or resolve out-of-stock alerts for products with expected demand');
 // Hourly, and right before the reminders are scheduled (06:30) so they see fresh stock.
 Schedule::command('tenants:run integrations:check-stock')->hourlyAt(15)->onOneServer();
+
+Artisan::command('analytics:refresh {--now : Run in this process instead of queueing a job}', function (TenantContext $context): void {
+    if (! Feature::active('analytics')) {
+        return;
+    }
+    $tenantId = (int) $context->id();
+    if ($this->option('now')) {
+        RefreshAnalyticsJob::dispatchSync($tenantId);
+    } else {
+        RefreshAnalyticsJob::dispatch($tenantId);
+    }
+    $this->info('Analytics refresh '.($this->option('now') ? 'done.' : 'queued.'));
+})->purpose('Rebuild the precalculated analytics (monthly metrics, cohorts, transitions, journey results) of the current tenant');
+// After the nightly insights recalculation (02:00), which updates cycles and segments.
+Schedule::command('tenants:run analytics:refresh')->dailyAt('02:30')->onOneServer();

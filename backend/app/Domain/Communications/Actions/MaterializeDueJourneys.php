@@ -3,6 +3,7 @@
 namespace App\Domain\Communications\Actions;
 
 use App\Domain\Accounts\Models\Contact;
+use App\Domain\Analytics\Support\Holdout;
 use App\Domain\Communications\Jobs\DeliverCommunicationMessage;
 use App\Domain\Communications\Models\CommunicationJourney;
 use App\Domain\Communications\Models\CommunicationMessage;
@@ -20,6 +21,10 @@ use Laravel\Pennant\Feature;
  *
  * Idempotent: every message has a dedupe key per journey, account, product,
  * purchase that anchors the cycle and contact, so running it twice sends nothing twice.
+ *
+ * Accounts in the journey's control group (phase 7, Holdout) get no message: a
+ * suppressed record with reason "holdout" marks the reminder they would have
+ * received, so analytics can compare them with the accounts that got it.
  *
  * With the stock check on (phase 6), a reminder for a product that is out of
  * stock offers an available substitute or is postponed (StockGate).
@@ -93,6 +98,10 @@ final class MaterializeDueJourneys
             : collect();
         if ($reason === null && $contacts->isEmpty()) {
             $reason = 'no_consented_contact';
+        }
+        // Only reachable accounts are split, so both groups are comparable.
+        if ($reason === null && Holdout::inControl($journey, $cycle->account_id)) {
+            $reason = Holdout::REASON;
         }
         if ($reason !== null) {
             $this->suppressPending($journey, $cycle, $reason);

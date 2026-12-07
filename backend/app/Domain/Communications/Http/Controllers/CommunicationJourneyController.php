@@ -2,6 +2,7 @@
 
 namespace App\Domain\Communications\Http\Controllers;
 
+use App\Domain\Analytics\Support\Holdout;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Models\CommunicationJourney;
 use App\Domain\Communications\Models\CommunicationTemplate;
@@ -84,6 +85,9 @@ class CommunicationJourneyController extends Controller
             'offset_days' => ['sometimes', 'integer', 'min:-60', 'max:60'],
             'is_active' => ['sometimes', 'boolean'],
             'segment_id' => ['sometimes', 'nullable', 'integer', Rule::exists('segments', 'id')->where('tenant_id', $tenantId)],
+            // Phase 7: control group and conversion window used by analytics.
+            'holdout_percent' => ['sometimes', 'integer', 'min:0', 'max:'.Holdout::MAX_PERCENT],
+            'conversion_window_days' => ['sometimes', 'integer', 'min:1', 'max:90'],
         ]);
 
         $template = CommunicationTemplate::query()->whereKey($data['template_id'] ?? $journey?->template_id)->first();
@@ -93,9 +97,15 @@ class CommunicationJourneyController extends Controller
             }
             $data['channel'] = $template->channel;
         }
-        if (array_key_exists('segment_id', $data)) {
-            $data['settings'] = [...($journey->settings ?? []), 'segment_id' => $data['segment_id']];
-            unset($data['segment_id']);
+        $settings = $journey->settings ?? [];
+        foreach (['segment_id', 'holdout_percent', 'conversion_window_days'] as $key) {
+            if (array_key_exists($key, $data)) {
+                $settings[$key] = $data[$key];
+                unset($data[$key]);
+            }
+        }
+        if ($settings !== ($journey->settings ?? [])) {
+            $data['settings'] = $settings;
         }
 
         return $data;
