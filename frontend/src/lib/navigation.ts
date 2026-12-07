@@ -77,6 +77,7 @@ export const TENANT_NAV: readonly NavItem[] = [
 export const ADMIN_NAV: readonly NavItem[] = [
   { href: "/admin", label: "Resumen", section: "Plataforma", icon: "home" },
   { href: "/admin/empresas", label: "Empresas", section: "Plataforma", icon: "companies" },
+  { href: "/admin/usuarios", label: "Usuarios", section: "Plataforma", icon: "users" },
   { href: "/admin/facturacion", label: "Facturación", section: "Ingresos", icon: "billing" },
   { href: "/admin/planes", label: "Planes y paquetes", section: "Ingresos", icon: "packs" },
   { href: "/admin/onboarding", label: "Onboarding", section: "Crecimiento", icon: "onboarding" },
