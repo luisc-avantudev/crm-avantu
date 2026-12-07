@@ -29,6 +29,8 @@ type Props = {
   sections: NavSection[];
   user: { name: string; detail: string };
   notice?: ReactNode;
+  /** Full-width strip above the page (e.g. a billing warning). */
+  banner?: ReactNode;
   createActions?: CreateAction[];
   securityHref?: string;
   onLogout: () => Promise<void>;
@@ -55,7 +57,7 @@ function initials(name: string): string {
  * dark blue sidebar with collapsible sections, top bar with search (Ctrl K),
  * a "Crear" menu and the user menu.
  */
-export function AppShell({ caption, sections, user, notice, createActions = [], securityHref, onLogout, children }: Props) {
+export function AppShell({ caption, sections, user, notice, banner, createActions = [], securityHref, onLogout, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   // The shell mounts only on the client (after the session loads), so reading storage here is safe.
@@ -329,6 +331,7 @@ export function AppShell({ caption, sections, user, notice, createActions = [], 
         </header>
 
         {notice && <div className="border-b border-line bg-white px-4 py-2 xl:hidden">{notice}</div>}
+        {banner}
 
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-8 sm:py-8">{children}</main>
       </div>

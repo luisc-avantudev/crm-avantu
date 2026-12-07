@@ -114,6 +114,7 @@ crm/
 │   │   │   ├── Messaging/       # canales, plantillas, journeys
 │   │   │   ├── Integrations/    # contratos + conectores
 │   │   │   ├── IndustryPacks/   # paquetes de configuración por industria
+│   │   │   ├── Onboarding/      # primeros pasos de un tenant nuevo
 │   │   │   └── Analytics/
 │   │   └── Support/
 │   ├── database/
@@ -700,12 +701,12 @@ Detalle en [docs/sales.md](docs/sales.md). El conector HTTP implementa `OrderSin
 
 ### Fase 9: Producto SaaS
 
-- [ ] Formato de paquetes por industria y su aplicación al crear un tenant
-- [ ] Paquetes iniciales: Retail mascotas, Retail general, Distribución B2B, Servicios B2B
-- [ ] Facturación de suscripciones (pasarela por definir) con suspensión por falta de pago
-- [ ] Onboarding guiado para tenants nuevos
+- [x] Formato de paquetes por industria y su aplicación al crear un tenant (JSON en `backend/packs/`, ver [docs/industry-packs.md](docs/industry-packs.md))
+- [x] Paquetes iniciales: Retail mascotas, Retail general, Distribución B2B, Servicios B2B
+- [x] Facturación de suscripciones (pasarela por definir) con suspensión por falta de pago: pasarela `manual` y webhook firmado mientras se elige la pasarela ([docs/billing.md](docs/billing.md))
+- [x] Onboarding guiado para tenants nuevos (pantalla Primeros pasos)
 
-**Criterio de salida:** un tenant nuevo queda operativo con un paquete en menos de una hora, sin intervención técnica.
+**Criterio de salida:** un tenant nuevo queda operativo con un paquete en menos de una hora, sin intervención técnica. El panel del superadmin muestra los minutos que tardó cada empresa en completar sus primeros pasos; pendiente medirlo con el primer cliente nuevo.
 
 ---
 
@@ -751,5 +752,5 @@ Detalle en [docs/sales.md](docs/sales.md). El conector HTTP implementa `OrderSin
 - [x] Modelo B2B + B2C con cuentas persona y organización
 - [ ] Revisar la API de eSuite (ver [docs/clientes/holanda-pets.md](docs/clientes/holanda-pets.md))
 - [ ] Acordar con Holanda Pets que la primera entrega llega al cierre de la fase 4
-- [ ] Definir la pasarela para la facturación de suscripciones
+- [ ] Definir la pasarela para la facturación de suscripciones (el contrato y el webhook ya existen, ver [docs/billing.md](docs/billing.md)) y los precios reales de los planes
 - [x] Arrancar la fase 0: repositorio, Docker y CI

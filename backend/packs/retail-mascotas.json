@@ -1,0 +1,69 @@
+{
+    "key": "retail-mascotas",
+    "name": "Retail mascotas",
+    "description": "Tiendas de mascotas que venden alimento, snacks y accesorios a personas: reposición de alimento, mascotas por cliente y venta cruzada.",
+    "version": 1,
+    "requires_modules": ["b2c"],
+    "optional_modules": ["b2b", "analytics"],
+    "recommended_plan": "growth",
+    "highlights": [
+        "Objeto Mascota con especie, raza, tamaño, nacimiento, edad y etapa de vida",
+        "Segmentos por frecuencia de compra, riesgo y especie",
+        "Journeys de reposición de alimento por WhatsApp (en pausa hasta configurar el canal)",
+        "Venta cruzada de alimento a snacks e higiene"
+    ],
+    "account_fields": [
+        {"key": "especie_principal", "label": "Especie principal", "type": "select", "options": ["Perro", "Gato", "Perro y gato", "Otra"]},
+        {"key": "numero_mascotas", "label": "Número de mascotas", "type": "number"},
+        {"key": "acepta_domicilio", "label": "Recibe a domicilio", "type": "boolean"}
+    ],
+    "custom_objects": [
+        {
+            "key": "mascotas",
+            "label": "Mascota",
+            "plural_label": "Mascotas",
+            "is_catalog": false,
+            "fields": [
+                {"key": "nombre", "label": "Nombre", "type": "text", "required": true},
+                {"key": "especie", "label": "Especie", "type": "select", "required": true, "options": ["Perro", "Gato", "Ave", "Pez", "Roedor", "Otra"]},
+                {"key": "raza", "label": "Raza", "type": "text"},
+                {"key": "tamano", "label": "Tamaño", "type": "select", "options": ["Mini", "Pequeño", "Mediano", "Grande", "Gigante"]},
+                {"key": "fecha_nacimiento", "label": "Fecha de nacimiento", "type": "date"},
+                {"key": "edad_dias", "label": "Edad (días)", "type": "calculated", "formula": {"op": "days_since", "field": "fecha_nacimiento"}},
+                {"key": "etapa_vida", "label": "Etapa de vida", "type": "select", "options": ["Cachorro", "Joven", "Adulto", "Senior"]},
+                {"key": "alimento_habitual", "label": "Alimento habitual", "type": "text"}
+            ]
+        }
+    ],
+    "segments": [
+        {"key": "frecuentes", "name": "Clientes frecuentes", "description": "Cuatro compras o más.", "rules": {"operator": "and", "conditions": [{"field": "score.total_orders", "operator": ">=", "value": "4"}]}},
+        {"key": "segunda-compra", "name": "Pendientes de segunda compra", "description": "Compraron una sola vez: el momento de fidelizar.", "rules": {"operator": "and", "conditions": [{"field": "score.total_orders", "operator": "=", "value": "1"}]}},
+        {"key": "riesgo-abandono", "name": "En riesgo de abandono", "description": "Ya pasaron su ciclo habitual de compra.", "rules": {"operator": "and", "conditions": [{"field": "score.churn_risk", "operator": ">=", "value": "60"}, {"field": "score.total_orders", "operator": ">=", "value": "2"}]}},
+        {"key": "inactivos-90", "name": "Inactivos más de 90 días", "description": "Sin compras en los últimos 90 días.", "rules": {"operator": "and", "conditions": [{"field": "score.days_since_last_order", "operator": ">", "value": "90"}]}},
+        {"key": "duenos-gatos", "name": "Dueños de gatos", "description": "Especie principal: gato.", "rules": {"operator": "or", "conditions": [{"field": "custom_fields.especie_principal", "operator": "=", "value": "Gato"}, {"field": "custom_fields.especie_principal", "operator": "=", "value": "Perro y gato"}]}},
+        {"key": "duenos-perros", "name": "Dueños de perros", "description": "Especie principal: perro.", "rules": {"operator": "or", "conditions": [{"field": "custom_fields.especie_principal", "operator": "=", "value": "Perro"}, {"field": "custom_fields.especie_principal", "operator": "=", "value": "Perro y gato"}]}}
+    ],
+    "templates": [
+        {"key": "reposicion-alimento", "name": "Reposición de alimento", "channel": "whatsapp", "body": "Hola {{ contact.first_name }} 🐾 Por la fecha de tu última compra, el {{ product.name }} de tu mascota se estaría acabando alrededor del {{ purchase.next_date }}. ¿Te lo enviamos? Pídelo aquí: {{ repurchase.link }}"},
+        {"key": "reposicion-recordatorio", "name": "Recordatorio de reposición", "channel": "whatsapp", "body": "Hola {{ contact.first_name }}, ¿ya tienes el {{ product.name }}? Si quieres, repetimos tu pedido en un clic: {{ repurchase.basket_link }}. {{ delivery.conditions }}"},
+        {"key": "te-extranamos", "name": "Te extrañamos", "channel": "whatsapp", "body": "Hola {{ contact.first_name }}, hace un tiempo no te vemos. Tu {{ purchase.habitual_brand }} sigue disponible: {{ repurchase.link }}"}
+    ],
+    "journeys": [
+        {"key": "reposicion-3-dias-antes", "name": "Reposición 3 días antes", "template": "reposicion-alimento", "anchor": "next_estimated_at", "offset_days": -3, "holdout_percent": 10, "conversion_window_days": 14},
+        {"key": "reposicion-dia-estimado", "name": "Recordatorio el día estimado", "template": "reposicion-recordatorio", "anchor": "next_estimated_at", "offset_days": 0, "holdout_percent": 10, "conversion_window_days": 10},
+        {"key": "recuperacion-riesgo", "name": "Recuperación de clientes en riesgo", "template": "te-extranamos", "anchor": "next_estimated_at", "offset_days": 15, "segment": "riesgo-abandono", "holdout_percent": 10, "conversion_window_days": 21}
+    ],
+    "cross_sell_rules": [
+        {"name": "Alimento → snacks", "if_category": "Alimento", "suggest_category": "Snacks", "conditions": {"within_days": 60}, "priority": 10},
+        {"name": "Alimento → higiene", "if_category": "Alimento", "suggest_category": "Higiene", "conditions": {"within_days": 90, "min_days_since": 20}, "priority": 5}
+    ],
+    "settings": {
+        "commercial_inbox": {
+            "upcoming_replenishment": {"enabled": true, "days_ahead": 5},
+            "overdue_repurchase": {"enabled": true, "grace_days": 3, "max_days_overdue": 90},
+            "default_channel": "whatsapp"
+        },
+        "repurchase": {"out_of_stock_action": "substitute", "link_days": 30},
+        "analytics": {"inactive_days": 90, "active_window_days": 90, "accuracy_tolerance_days": 5, "attribution_days": 14}
+    }
+}

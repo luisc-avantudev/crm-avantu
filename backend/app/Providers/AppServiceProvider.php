@@ -42,7 +42,9 @@ class AppServiceProvider extends ServiceProvider
                 $openApi->secure(SecurityScheme::http('bearer'));
             })
             ->withOperationTransformers(function (Operation $operation, RouteInfo $routeInfo): void {
-                if (! in_array(ResolveTenant::class, $routeInfo->route->gatherMiddleware(), true)) {
+                $resolvesTenant = collect($routeInfo->route->gatherMiddleware())
+                    ->contains(fn (mixed $middleware): bool => is_string($middleware) && strtok($middleware, ':') === ResolveTenant::class);
+                if (! $resolvesTenant) {
                     return;
                 }
 

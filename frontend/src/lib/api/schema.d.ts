@@ -571,8 +571,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["domain.accounts.commercialInbox.settings_61"];
-        put: operations["domain.accounts.commercialInbox.settings_62"];
+        get: operations["domain.accounts.commercialInbox.settings_69"];
+        put: operations["domain.accounts.commercialInbox.settings_70"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1192,8 +1192,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["domain.insights.insights.scoringRules_156"];
-        put: operations["domain.insights.insights.scoringRules_157"];
+        get: operations["domain.insights.insights.scoringRules_164"];
+        put: operations["domain.insights.insights.scoringRules_165"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1380,6 +1380,91 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["priceList.update"];
+        trace?: never;
+    };
+    "/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The checklist, and the packs the tenant can choose while it has none */
+        get: operations["onboarding.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/steps/{step}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip a step (or undo the skip with skipped=false) */
+        post: operations["onboarding.skip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/steps/{step}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a step that is not detected from data (the company details) */
+        post: operations["onboarding.confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/industry-pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply an industry pack chosen by the tenant (only while it has none) */
+        post: operations["onboarding.applyPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish onboarding now, even with steps left (hides the guide) */
+        post: operations["onboarding.finish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/products": {
@@ -1741,6 +1826,146 @@ export interface paths {
         head?: never;
         /** Update a tenant: plan, status (suspend/reactivate), limits, modules, regional settings */
         patch: operations["tenantAdmin.update"];
+        trace?: never;
+    };
+    "/admin/industry-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Available packs and what each one brings */
+        get: operations["industryPack.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/industry-pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a pack to an existing tenant. It only adds what the tenant does not have yet */
+        post: operations["industryPack.apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Subscription and invoices of a tenant */
+        get: operations["tenantBilling.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the billing cycle, a negotiated price, the trial end or the billing details.
+         *     A new price applies from the next invoice
+         */
+        patch: operations["tenantBilling.update"];
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/invoices/{invoice}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the payment of an invoice (transfer, cash, a gateway without webhook) */
+        post: operations["tenantBilling.pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/invoices/{invoice}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void an open invoice */
+        post: operations["tenantBilling.void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/billing/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the billing cycle now for every tenant (it also runs every day at 05:00) */
+        post: operations["tenantBilling.run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["billing.billingWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Subscription, latest invoices and how to pay */
+        get: operations["billing.show"];
+        /** Who the invoices are made out to */
+        put: operations["billing.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/users": {
@@ -2244,6 +2469,13 @@ export interface components {
                 [key: string]: boolean;
             };
             users_count?: number;
+            industry_pack: string | null;
+            pack_applied_at: string | null;
+            trial_ends_at: string | null;
+            onboarding_completed_at: string | null;
+            /** @description Minutes from creation to the end of onboarding (exit criterion: under 60). */
+            onboarding_minutes: number | null;
+            subscription?: components["schemas"]["SubscriptionResource"] | null;
             created_at: string;
         };
         /** ApiKeyResource */
@@ -2398,6 +2630,16 @@ export interface components {
             permissions: string[];
             roles: string[];
             support_access: boolean;
+            industry_pack: string | null;
+            /** @description Whether the guided onboarding is still open (only shown to who can manage settings). */
+            onboarding_pending: boolean;
+            /** @description Subscription state for the banners, for who can manage settings (null otherwise). */
+            billing: {
+                status: string;
+                trial_ends_at: string | null;
+                past_due_since: string | null;
+                suspends_on: string | null;
+            } | null;
         };
         /** CustomObjectTypeResource */
         CustomObjectTypeResource: {
@@ -2467,6 +2709,117 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+        };
+        /**
+         * IndustryPacks
+         * @description Industry packs: initial configuration applied when a tenant is created
+         *     (README, section 11). They are data, not code: one JSON file per pack in
+         *     backend/packs/, checked against the format below (docs/industry-packs.md).
+         */
+        IndustryPacks: {
+            key: string;
+            name: string;
+            description: string;
+            version: number;
+            requires_modules: ("b2c" | "b2b" | "analytics")[];
+            optional_modules?: ("b2c" | "b2b" | "analytics")[];
+            /** @enum {string} */
+            recommended_plan: "starter" | "growth" | "enterprise";
+            highlights?: string[];
+            account_fields?: {
+                key: string;
+                label: string;
+                /** @enum {string} */
+                type: "text" | "number" | "date" | "boolean" | "email" | "select";
+                is_required?: boolean;
+                options?: string[];
+            }[];
+            custom_objects?: {
+                key: string;
+                label: string;
+                plural_label: string;
+                is_catalog?: boolean;
+                fields: {
+                    key: string;
+                    label: string;
+                    /** @enum {string} */
+                    type: "text" | "number" | "date" | "boolean" | "email" | "select" | "calculated";
+                    required?: boolean;
+                    options?: string[];
+                    formula?: string[];
+                }[];
+            }[];
+            price_lists?: {
+                key: string;
+                name: string;
+            }[];
+            pipelines?: {
+                name: string;
+                is_default?: boolean;
+                stages: {
+                    name: string;
+                    /** @enum {string} */
+                    kind: "open" | "won" | "lost";
+                    probability: number;
+                }[];
+            }[];
+            segments?: {
+                key: string;
+                name: string;
+                description?: string | null;
+                rules: {
+                    /** @enum {string} */
+                    operator: "and" | "or";
+                    conditions: {
+                        field: string;
+                        /** @enum {string} */
+                        operator: "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains" | "is_set" | "is_not_set";
+                        value?: string | null;
+                    }[];
+                };
+            }[];
+            templates?: {
+                key: string;
+                name: string;
+                /** @enum {string} */
+                channel: "email" | "sms" | "whatsapp";
+                subject?: string | null;
+                body: string;
+            }[];
+            journeys?: {
+                key: string;
+                name: string;
+                template: string;
+                /** @enum {string} */
+                anchor: "next_estimated_at" | "reminder_at";
+                offset_days: number;
+                segment?: string | null;
+                holdout_percent?: number;
+                conversion_window_days?: number;
+            }[];
+            cross_sell_rules?: {
+                name: string;
+                if_category: string;
+                suggest_category: string;
+                conditions?: {
+                    within_days?: string;
+                    min_days_since?: string;
+                };
+                priority?: number;
+            }[];
+            settings?: {
+                sales?: string;
+                repurchase?: string;
+                analytics?: string;
+                scoring_rules?: string;
+                commercial_inbox?: {
+                    upcoming_replenishment?: string;
+                    overdue_repurchase?: string;
+                    lagging_segments?: string;
+                    upsell?: string;
+                    default_channel?: string;
+                };
+            };
         };
         /** LeadRequest */
         LeadRequest: {
@@ -2897,6 +3250,10 @@ export interface components {
             /** @enum {string} */
             plan: "starter" | "growth" | "enterprise";
             status?: components["schemas"]["TenantStatus"];
+            /** @enum {string|null} */
+            industry_pack?: "distribucion-b2b" | "retail-general" | "retail-mascotas" | "servicios-b2b" | null;
+            /** @enum {string} */
+            billing_cycle?: "monthly" | "yearly";
             /** Format: email */
             owner_email: string;
             owner_name?: string | null;
@@ -2910,6 +3267,48 @@ export interface components {
             name?: string | null;
             password?: string | null;
             role: string;
+        };
+        /** SubscriptionInvoiceResource */
+        SubscriptionInvoiceResource: {
+            id: number;
+            number: string;
+            plan: string;
+            period_start: string;
+            period_end: string;
+            amount: number;
+            currency: string;
+            /** @enum {string} */
+            status: "open" | "paid" | "void";
+            overdue: boolean;
+            due_on: string;
+            paid_at: string | null;
+            payment_method: string | null;
+            gateway_ref: string | null;
+            notes: string | null;
+            checkout_url: string | null;
+        };
+        /** SubscriptionResource */
+        SubscriptionResource: {
+            plan: string;
+            plan_label: string;
+            /** @enum {string} */
+            status: "trialing" | "active" | "past_due" | "suspended" | "canceled";
+            /** @enum {string} */
+            billing_cycle: "monthly" | "yearly";
+            price: number;
+            currency: string;
+            trial_ends_at: string | null;
+            current_period_start: string | null;
+            current_period_end: string | null;
+            past_due_since: string | null;
+            /** @description Day (Y-m-d) a past due subscription is suspended if it does not pay. */
+            suspends_on: string | null;
+            suspended_at: string | null;
+            gateway: string;
+            payment_instructions: string;
+            billing_name: string | null;
+            billing_email: string | null;
+            billing_tax_id: string | null;
         };
         /**
          * SyncInventoryRequest
@@ -5038,7 +5437,7 @@ export interface operations {
             };
         };
     };
-    "domain.accounts.commercialInbox.settings_61": {
+    "domain.accounts.commercialInbox.settings_69": {
         parameters: {
             query: {
                 "upcoming_replenishment[enabled]": boolean;
@@ -5092,7 +5491,7 @@ export interface operations {
             };
         };
     };
-    "domain.accounts.commercialInbox.settings_62": {
+    "domain.accounts.commercialInbox.settings_70": {
         parameters: {
             query?: never;
             header: {
@@ -7661,7 +8060,7 @@ export interface operations {
             };
         };
     };
-    "domain.insights.insights.scoringRules_156": {
+    "domain.insights.insights.scoringRules_164": {
         parameters: {
             query: {
                 "priority_weights[churn_risk]": number;
@@ -7708,7 +8107,7 @@ export interface operations {
             };
         };
     };
-    "domain.insights.insights.scoringRules_157": {
+    "domain.insights.insights.scoringRules_165": {
         parameters: {
             query?: never;
             header: {
@@ -8420,6 +8819,387 @@ export interface operations {
             403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "onboarding.show": {
+        parameters: {
+            query: {
+                key: string;
+                name: string;
+                description: string;
+                version: number;
+                "requires_modules[]"?: ("b2c" | "b2b" | "analytics")[];
+                "optional_modules[]"?: ("b2c" | "b2b" | "analytics")[];
+                recommended_plan: "starter" | "growth" | "enterprise";
+                "highlights[]"?: string[];
+                account_fields?: {
+                    key: string;
+                    label: string;
+                    /** @enum {string} */
+                    type: "text" | "number" | "date" | "boolean" | "email" | "select";
+                    is_required?: boolean;
+                    options?: string[];
+                }[];
+                custom_objects?: {
+                    key: string;
+                    label: string;
+                    plural_label: string;
+                    is_catalog?: boolean;
+                    fields?: {
+                        key: string;
+                        label: string;
+                        /** @enum {string} */
+                        type: "text" | "number" | "date" | "boolean" | "email" | "select" | "calculated";
+                        required?: boolean;
+                        options?: string[];
+                        formula?: string[];
+                    }[];
+                }[];
+                price_lists?: {
+                    key: string;
+                    name: string;
+                }[];
+                pipelines?: {
+                    name: string;
+                    is_default?: boolean;
+                    stages?: {
+                        name: string;
+                        /** @enum {string} */
+                        kind: "open" | "won" | "lost";
+                        probability: number;
+                    }[];
+                }[];
+                segments?: {
+                    key: string;
+                    name: string;
+                    description?: string | null;
+                    rules?: {
+                        /** @enum {string} */
+                        operator: "and" | "or";
+                        conditions?: {
+                            field: string;
+                            /** @enum {string} */
+                            operator: "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains" | "is_set" | "is_not_set";
+                            value?: string | null;
+                        }[];
+                    };
+                }[];
+                templates?: {
+                    key: string;
+                    name: string;
+                    /** @enum {string} */
+                    channel: "email" | "sms" | "whatsapp";
+                    subject?: string | null;
+                    body: string;
+                }[];
+                journeys?: {
+                    key: string;
+                    name: string;
+                    template: string;
+                    /** @enum {string} */
+                    anchor: "next_estimated_at" | "reminder_at";
+                    offset_days: number;
+                    segment?: string | null;
+                    holdout_percent?: number;
+                    conversion_window_days?: number;
+                }[];
+                cross_sell_rules?: {
+                    name: string;
+                    if_category: string;
+                    suggest_category: string;
+                    conditions?: {
+                        within_days?: string;
+                        min_days_since?: string;
+                    };
+                    priority?: number;
+                }[];
+                settings?: {
+                    commercial_inbox?: {
+                        upcoming_replenishment?: string;
+                        overdue_repurchase?: string;
+                        lagging_segments?: string;
+                        upsell?: string;
+                        default_channel?: string;
+                    };
+                };
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            steps: {
+                                key: string;
+                                title: string;
+                                description: string;
+                                href: string | null;
+                                done: boolean;
+                                skipped: boolean;
+                            }[];
+                            done: number;
+                            total: number;
+                            percent: number;
+                            completed: boolean;
+                            completed_at: string | null;
+                            started_at: string;
+                            minutes_to_complete: number | null;
+                            industry_pack: string | null;
+                            available_packs: {
+                                [key: string]: unknown;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "onboarding.skip": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                step: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IndustryPacks"] & {
+                    /** @default true */
+                    skipped?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            steps: unknown[];
+                            done: number;
+                            total: number;
+                            percent: number;
+                            completed: boolean;
+                            completed_at: string | null;
+                            started_at: string;
+                            minutes_to_complete: number | null;
+                            industry_pack: string | null;
+                            available_packs: unknown[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "onboarding.confirm": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                step: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndustryPacks"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            steps: unknown[];
+                            done: number;
+                            total: number;
+                            percent: number;
+                            completed: boolean;
+                            completed_at: string | null;
+                            started_at: string;
+                            minutes_to_complete: number | null;
+                            industry_pack: string | null;
+                            available_packs: unknown[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "onboarding.applyPack": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IndustryPacks"] & {
+                    /** @enum {string} */
+                    industry_pack: "distribucion-b2b" | "retail-general" | "retail-mascotas" | "servicios-b2b";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            steps: unknown[];
+                            done: number;
+                            total: number;
+                            percent: number;
+                            completed: boolean;
+                            completed_at: string | null;
+                            started_at: string;
+                            minutes_to_complete: number | null;
+                            industry_pack: string | null;
+                            available_packs: unknown[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "onboarding.finish": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndustryPacks"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            steps: unknown[];
+                            done: number;
+                            total: number;
+                            percent: number;
+                            completed: boolean;
+                            completed_at: string | null;
+                            started_at: string;
+                            minutes_to_complete: number | null;
+                            industry_pack: string | null;
+                            available_packs: unknown[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             /** @description Too many requests */
             429: {
                 headers: {
@@ -10139,6 +10919,18 @@ export interface operations {
                         plans: string[];
                         modules: string[];
                         default: string;
+                        currency: string;
+                        catalog: {
+                            key: string;
+                            label: string;
+                            modules: string[];
+                            limits: {
+                                [key: string]: number | null;
+                            };
+                            prices: {
+                                [key: string]: number;
+                            };
+                        }[];
                     };
                 };
             };
@@ -10163,7 +10955,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["AdminTenantResource"][];
+                        data: (components["schemas"]["AdminTenantResource"] & Record<string, never>)[];
                         links: {
                             first: string | null;
                             last: string | null;
@@ -10215,7 +11007,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["AdminTenantResource"];
+                        data: components["schemas"]["AdminTenantResource"] & Record<string, never>;
                     };
                 };
             };
@@ -10242,7 +11034,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["AdminTenantResource"];
+                        data: components["schemas"]["AdminTenantResource"] & Record<string, never>;
                     };
                 };
             };
@@ -10314,13 +11106,510 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["AdminTenantResource"];
+                        data: components["schemas"]["AdminTenantResource"] & Record<string, never>;
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "industryPack.index": {
+        parameters: {
+            query: {
+                key: string;
+                name: string;
+                description: string;
+                version: number;
+                "requires_modules[]"?: ("b2c" | "b2b" | "analytics")[];
+                "optional_modules[]"?: ("b2c" | "b2b" | "analytics")[];
+                recommended_plan: "starter" | "growth" | "enterprise";
+                "highlights[]"?: string[];
+                account_fields?: {
+                    key: string;
+                    label: string;
+                    /** @enum {string} */
+                    type: "text" | "number" | "date" | "boolean" | "email" | "select";
+                    is_required?: boolean;
+                    options?: string[];
+                }[];
+                custom_objects?: {
+                    key: string;
+                    label: string;
+                    plural_label: string;
+                    is_catalog?: boolean;
+                    fields?: {
+                        key: string;
+                        label: string;
+                        /** @enum {string} */
+                        type: "text" | "number" | "date" | "boolean" | "email" | "select" | "calculated";
+                        required?: boolean;
+                        options?: string[];
+                        formula?: string[];
+                    }[];
+                }[];
+                price_lists?: {
+                    key: string;
+                    name: string;
+                }[];
+                pipelines?: {
+                    name: string;
+                    is_default?: boolean;
+                    stages?: {
+                        name: string;
+                        /** @enum {string} */
+                        kind: "open" | "won" | "lost";
+                        probability: number;
+                    }[];
+                }[];
+                segments?: {
+                    key: string;
+                    name: string;
+                    description?: string | null;
+                    rules?: {
+                        /** @enum {string} */
+                        operator: "and" | "or";
+                        conditions?: {
+                            field: string;
+                            /** @enum {string} */
+                            operator: "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains" | "is_set" | "is_not_set";
+                            value?: string | null;
+                        }[];
+                    };
+                }[];
+                templates?: {
+                    key: string;
+                    name: string;
+                    /** @enum {string} */
+                    channel: "email" | "sms" | "whatsapp";
+                    subject?: string | null;
+                    body: string;
+                }[];
+                journeys?: {
+                    key: string;
+                    name: string;
+                    template: string;
+                    /** @enum {string} */
+                    anchor: "next_estimated_at" | "reminder_at";
+                    offset_days: number;
+                    segment?: string | null;
+                    holdout_percent?: number;
+                    conversion_window_days?: number;
+                }[];
+                cross_sell_rules?: {
+                    name: string;
+                    if_category: string;
+                    suggest_category: string;
+                    conditions?: {
+                        within_days?: string;
+                        min_days_since?: string;
+                    };
+                    priority?: number;
+                }[];
+                settings?: {
+                    commercial_inbox?: {
+                        upcoming_replenishment?: string;
+                        overdue_repurchase?: string;
+                        lagging_segments?: string;
+                        upsell?: string;
+                        default_channel?: string;
+                    };
+                };
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            key: string;
+                            name: string;
+                            description: string;
+                            requires_modules: string[];
+                            optional_modules: string[];
+                            recommended_plan: string;
+                            highlights: string[];
+                            counts: {
+                                [key: string]: number;
+                            };
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "industryPack.apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IndustryPacks"] & {
+                    /** @enum {string} */
+                    industry_pack: "distribucion-b2b" | "retail-general" | "retail-mascotas" | "servicios-b2b";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AdminTenantResource"];
+                        created: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "tenantBilling.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            subscription: components["schemas"]["SubscriptionResource"];
+                            invoices: components["schemas"]["SubscriptionInvoiceResource"][];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "tenantBilling.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    billing_cycle?: "monthly" | "yearly";
+                    price?: number;
+                    /** Format: date-time */
+                    trial_ends_at?: string | null;
+                    billing_name?: string | null;
+                    /** Format: email */
+                    billing_email?: string | null;
+                    billing_tax_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description `SubscriptionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SubscriptionResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "tenantBilling.pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+                /** @description The invoice ID */
+                invoice: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    payment_method: string;
+                    reference?: string | null;
+                    /** Format: date-time */
+                    paid_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description `SubscriptionInvoiceResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SubscriptionInvoiceResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "tenantBilling.void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+                /** @description The invoice ID */
+                invoice: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    notes: string;
+                };
+            };
+        };
+        responses: {
+            /** @description `SubscriptionInvoiceResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SubscriptionInvoiceResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "tenantBilling.run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            subscriptions: number;
+                            started: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "billing.billingWebhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    invoice: string;
+                    /** @enum {string} */
+                    status: "paid" | "failed";
+                    reference?: string | null;
+                    method?: string | null;
+                    /** Format: date-time */
+                    paid_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            invoice: string;
+                            /** @enum {string} */
+                            status: "open" | "paid" | "void";
+                        };
+                    };
+                };
+            };
+            /** @description An error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example Firma inválida.
+                         */
+                        message: string;
+                    };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "billing.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            subscription: components["schemas"]["SubscriptionResource"];
+                            invoices: components["schemas"]["SubscriptionInvoiceResource"][];
+                            balance_due: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "billing.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    billing_name: string;
+                    /** Format: email */
+                    billing_email: string;
+                    billing_tax_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description `SubscriptionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SubscriptionResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "tenantUser.index": {

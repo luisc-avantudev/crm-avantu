@@ -1,0 +1,59 @@
+{
+    "key": "servicios-b2b",
+    "name": "Servicios B2B",
+    "description": "Empresas de servicios que venden a otras empresas con venta consultiva: pipeline por etapas, cotizaciones y seguimiento de actividades.",
+    "version": 1,
+    "requires_modules": ["b2b"],
+    "optional_modules": ["analytics"],
+    "recommended_plan": "enterprise",
+    "highlights": [
+        "Pipeline consultivo de descubrimiento a negociación",
+        "Cotizaciones con términos y validez de 30 días",
+        "Campos de sector y tamaño de empresa; objeto Proyectos con duración calculada"
+    ],
+    "account_fields": [
+        {"key": "sector", "label": "Sector", "type": "select", "options": ["Tecnología", "Salud", "Educación", "Financiero", "Manufactura", "Comercio", "Gobierno", "Otro"]},
+        {"key": "tamano_empresa", "label": "Tamaño de la empresa", "type": "select", "options": ["1-10", "11-50", "51-200", "201-1000", "Más de 1000"]},
+        {"key": "sitio_web", "label": "Sitio web", "type": "text"}
+    ],
+    "custom_objects": [
+        {
+            "key": "proyectos",
+            "label": "Proyecto",
+            "plural_label": "Proyectos",
+            "fields": [
+                {"key": "nombre", "label": "Nombre", "type": "text", "required": true},
+                {"key": "estado", "label": "Estado", "type": "select", "options": ["Por iniciar", "En curso", "En pausa", "Terminado"]},
+                {"key": "fecha_inicio", "label": "Fecha de inicio", "type": "date"},
+                {"key": "fecha_fin", "label": "Fecha de fin", "type": "date"},
+                {"key": "duracion_dias", "label": "Duración (días)", "type": "calculated", "formula": {"op": "days_between", "from": "fecha_inicio", "to": "fecha_fin"}},
+                {"key": "valor", "label": "Valor", "type": "number"}
+            ]
+        }
+    ],
+    "pipelines": [
+        {
+            "name": "Venta consultiva",
+            "is_default": true,
+            "stages": [
+                {"name": "Descubrimiento", "kind": "open", "probability": 10},
+                {"name": "Diagnóstico", "kind": "open", "probability": 25},
+                {"name": "Propuesta enviada", "kind": "open", "probability": 50},
+                {"name": "Negociación", "kind": "open", "probability": 75},
+                {"name": "Ganada", "kind": "won", "probability": 100},
+                {"name": "Perdida", "kind": "lost", "probability": 0}
+            ]
+        }
+    ],
+    "settings": {
+        "sales": {
+            "repurchase_opportunities": false,
+            "close_in_days": 45,
+            "quote_prefix": "COT-",
+            "quote_validity_days": 30,
+            "default_tax_percent": 19,
+            "quote_terms": "Propuesta válida por 30 días. Los valores no incluyen gastos de viaje fuera de la ciudad.",
+            "order_destination": "crm"
+        }
+    }
+}

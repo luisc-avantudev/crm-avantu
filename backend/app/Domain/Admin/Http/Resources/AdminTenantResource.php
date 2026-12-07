@@ -2,6 +2,7 @@
 
 namespace App\Domain\Admin\Http\Resources;
 
+use App\Domain\Billing\Http\Resources\SubscriptionResource;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Plans;
 use Illuminate\Http\Request;
@@ -35,6 +36,13 @@ class AdminTenantResource extends JsonResource
              */
             'modules' => collect(app(Plans::class)->modules())->mapWithKeys(fn (string $m) => [$m => $this->hasModule($m)])->all(),
             'users_count' => $this->whenCounted('users'),
+            'industry_pack' => $this->industry_pack,
+            'pack_applied_at' => $this->pack_applied_at?->toIso8601String(),
+            'trial_ends_at' => $this->trial_ends_at?->toIso8601String(),
+            'onboarding_completed_at' => $this->onboarding_completed_at?->toIso8601String(),
+            /** Minutes from creation to the end of onboarding (exit criterion: under 60). */
+            'onboarding_minutes' => $this->onboarding_completed_at === null ? null : (int) $this->created_at->diffInMinutes($this->onboarding_completed_at),
+            'subscription' => new SubscriptionResource($this->whenLoaded('subscription')),
             'created_at' => $this->created_at->toIso8601String(),
         ];
     }

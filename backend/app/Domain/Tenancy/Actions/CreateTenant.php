@@ -2,9 +2,11 @@
 
 namespace App\Domain\Tenancy\Actions;
 
+use App\Domain\Billing\Actions\StartSubscription;
 use App\Domain\Identity\Actions\AddUserToTenant;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Permissions;
+use App\Domain\IndustryPacks\Actions\ApplyIndustryPack;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
 use App\Models\User;
@@ -12,21 +14,24 @@ use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 
 /**
- * Creates a tenant with its default roles and its first owner.
+ * Creates a tenant with its default roles, its first owner and its
+ * subscription, and applies its industry pack when one is given.
  */
 final readonly class CreateTenant
 {
     public function __construct(
         private TenantContext $context,
         private AddUserToTenant $addUser,
+        private StartSubscription $startSubscription,
+        private ApplyIndustryPack $applyPack,
     ) {}
 
     /**
      * @param  array{slug: string, name: string, plan: string, status?: string, currency?: string, timezone?: string, locale?: string, limits?: array<string, int|null>|null, features?: array<string, bool>|null}  $attributes
      */
-    public function handle(array $attributes, User $owner): Tenant
+    public function handle(array $attributes, User $owner, ?string $industryPack = null, string $billingCycle = 'monthly'): Tenant
     {
-        return DB::transaction(function () use ($attributes, $owner) {
+        return DB::transaction(function () use ($attributes, $owner, $industryPack, $billingCycle) {
             $tenant = Tenant::query()->create($attributes);
 
             Permissions::sync();
@@ -52,7 +57,13 @@ final readonly class CreateTenant
                 ->withProperties(['slug' => $tenant->slug, 'plan' => $tenant->plan, 'owner' => $owner->email])
                 ->log('Empresa creada');
 
-            return $tenant;
+            $this->startSubscription->handle($tenant, $billingCycle);
+
+            if ($industryPack !== null) {
+                $this->applyPack->handle($tenant, $industryPack);
+            }
+
+            return $tenant->refresh();
         });
     }
 }

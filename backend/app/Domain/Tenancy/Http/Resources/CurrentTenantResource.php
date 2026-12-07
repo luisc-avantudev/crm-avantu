@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tenancy\Http\Resources;
 
+use App\Domain\Billing\Models\Subscription;
 use App\Domain\Identity\Permissions;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Plans;
@@ -47,6 +48,31 @@ class CurrentTenantResource extends JsonResource
             /** @var list<string> */
             'roles' => $user->getRoleNames()->values()->all(),
             'support_access' => ! $user->belongsToTenant($this->resource),
+            'industry_pack' => $this->industry_pack,
+            /** Whether the guided onboarding is still open (only shown to who can manage settings). */
+            'onboarding_pending' => $this->onboarding_completed_at === null && $user->can(Permissions::SETTINGS_MANAGE),
+            /**
+             * Subscription state for the banners, for who can manage settings (null otherwise).
+             *
+             * @var array{status: string, trial_ends_at: string|null, past_due_since: string|null, suspends_on: string|null}|null
+             */
+            'billing' => $user->can(Permissions::SETTINGS_MANAGE) ? $this->billing() : null,
+        ];
+    }
+
+    /** @return array{status: string, trial_ends_at: string|null, past_due_since: string|null, suspends_on: string|null}|null */
+    private function billing(): ?array
+    {
+        $subscription = Subscription::query()->where('tenant_id', $this->id)->first();
+        if ($subscription === null) {
+            return null;
+        }
+
+        return [
+            'status' => $subscription->status->value,
+            'trial_ends_at' => $subscription->trial_ends_at?->toIso8601String(),
+            'past_due_since' => $subscription->past_due_since?->toIso8601String(),
+            'suspends_on' => $subscription->past_due_since?->copy()->addDays(max(0, (int) config('billing.grace_days', 7)))->toDateString(),
         ];
     }
 }

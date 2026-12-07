@@ -16,6 +16,10 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Superadmins may enter any tenant for support; each support session is
  * recorded in that tenant's audit log.
+ *
+ * A suspended tenant is closed to its users, except on the routes that use
+ * ResolveTenant:allow-suspended (the tenant itself and its subscription),
+ * so its administrators can see why and what to pay.
  */
 class ResolveTenant
 {
@@ -23,7 +27,9 @@ class ResolveTenant
 
     public function __construct(private readonly TenantContext $context) {}
 
-    public function handle(Request $request, Closure $next): Response
+    public const ALLOW_SUSPENDED = 'allow-suspended';
+
+    public function handle(Request $request, Closure $next, string $mode = ''): Response
     {
         $slug = strtolower(trim((string) $request->header(self::HEADER)));
 
@@ -42,7 +48,7 @@ class ResolveTenant
         $isSupport = ! $isMember && $user->is_superadmin;
 
         abort_unless($isMember || $isSupport, 403, __('tenancy.not_a_member'));
-        abort_unless($tenant->isOperational() || $user->is_superadmin, 403, __('tenancy.suspended'));
+        abort_unless($tenant->isOperational() || $user->is_superadmin || $mode === self::ALLOW_SUSPENDED, 403, __('tenancy.suspended'));
 
         $this->context->set($tenant);
         // Roles and permissions are per tenant: never reuse ones loaded for another tenant.

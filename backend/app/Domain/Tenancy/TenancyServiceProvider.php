@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tenancy;
 
+use App\Domain\IndustryPacks\IndustryPacks;
 use App\Domain\Tenancy\Cache\TenantStore;
 use App\Domain\Tenancy\Console\RunForTenantsCommand;
 use App\Domain\Tenancy\Events\TenantContextChanged;
@@ -37,6 +38,7 @@ class TenancyServiceProvider extends ServiceProvider
         $this->app->singleton(TenantContext::class);
         $this->app->singleton(RestoreTenantForJobs::class);
         $this->app->singleton(Plans::class);
+        $this->app->singleton(IndustryPacks::class);
     }
 
     public function boot(): void
