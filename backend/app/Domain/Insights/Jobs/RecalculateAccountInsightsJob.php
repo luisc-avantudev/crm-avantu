@@ -26,7 +26,7 @@ class RecalculateAccountInsightsJob implements ShouldQueue
 
     public function handle(RecalculateAccountInsights $action): void
     {
-        if (Feature::active('b2c')) {
+        if (Feature::active('b2c') || Feature::active('b2b')) {
             $action->handle($this->accountIds);
         }
     }

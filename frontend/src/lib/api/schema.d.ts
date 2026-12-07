@@ -261,6 +261,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publicLead.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{account}/merge": {
         parameters: {
             query?: never;
@@ -323,6 +339,124 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["accountActivity.update"];
+        trace?: never;
+    };
+    "/analytics/monthly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly metrics and reminder funnel, each month with the previous month and the same month a year earlier */
+        get: operations["analytics.monthly"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retention by month of first purchase */
+        get: operations["analytics.cohorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/segment-transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Segment transition matrix over the period */
+        get: operations["analytics.transitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Incremental result of each journey's reminders against its control group */
+        get: operations["analytics.report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/export/{dataset}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CSV of a dataset for the period (UTF-8 with BOM, semicolon separated, opens in Excel) */
+        get: operations["analytics.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebuilds the analytics now (it also runs every night at 02:30) */
+        post: operations["analytics.refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["analytics.settings"];
+        put: operations["analytics.updateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/audit-log": {
@@ -437,8 +571,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["domain.accounts.commercialInbox.settings_59"];
-        put: operations["domain.accounts.commercialInbox.settings_60"];
+        get: operations["domain.accounts.commercialInbox.settings_61"];
+        put: operations["domain.accounts.commercialInbox.settings_62"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1058,8 +1192,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["domain.insights.insights.scoringRules_114"];
-        put: operations["domain.insights.insights.scoringRules_115"];
+        get: operations["domain.insights.insights.scoringRules_156"];
+        put: operations["domain.insights.insights.scoringRules_157"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1662,6 +1796,362 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forms/leads/{tenantSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sales.leadCapture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["salesSettings.show"];
+        put: operations["salesSettings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/settings/rotate-form-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["salesSettings.rotateFormToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/pipelines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pipeline.index"];
+        put?: never;
+        post: operations["pipeline.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/pipelines/{pipeline}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["pipeline.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["pipeline.update"];
+        trace?: never;
+    };
+    "/sales/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["lead.index"];
+        put?: never;
+        post: operations["lead.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/leads/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Imports leads from a CSV or Excel file with recognizable headers (see ImportLeads) */
+        post: operations["lead.import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/leads/{lead}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["lead.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["lead.update"];
+        trace?: never;
+    };
+    "/sales/leads/{lead}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["lead.convert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/opportunities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["opportunity.index"];
+        put?: never;
+        post: operations["opportunity.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/opportunities/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runs the repurchase rule now (it also runs every morning) */
+        post: operations["opportunity.generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/opportunities/{opportunity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["opportunity.show"];
+        put?: never;
+        post?: never;
+        delete: operations["opportunity.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["opportunity.update"];
+        trace?: never;
+    };
+    "/sales/opportunities/{opportunity}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Drag on the board: new stage and position. Losing requires lost_reason */
+        post: operations["opportunity.move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["quote.index"];
+        put?: never;
+        post: operations["quote.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/quotes/{quote}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["quote.show"];
+        put?: never;
+        post?: never;
+        delete: operations["quote.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["quote.update"];
+        trace?: never;
+    };
+    "/sales/quotes/{quote}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["quote.pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/quotes/{quote}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["quote.send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/quotes/{quote}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["quote.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/quotes/{quote}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["quote.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/quotes/{quote}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new draft with the same lines (to re-quote an expired or rejected quote). Prices are kept as quoted */
+        post: operations["quote.duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sales.salesReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account}/credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sales.accountCredit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1692,7 +2182,8 @@ export interface components {
             due_at: string | null;
             /** Format: date-time */
             completed_at: string | null;
-            created_at: string;
+            /** Format: date-time */
+            created_at: string | null;
         };
         /** AccountResource */
         AccountResource: {
@@ -1716,12 +2207,12 @@ export interface components {
         };
         /** ActivityResource */
         ActivityResource: {
-            id: string;
-            log: string;
-            event: string;
+            id: number;
+            log: string | null;
+            event: string | null;
             description: string;
             subject_type: string | null;
-            subject_id: string;
+            subject_id: number | null;
             causer: {
                 id: number;
                 name: string;
@@ -1767,11 +2258,70 @@ export interface components {
             created_at: string | null;
         };
         /** CommunicationJourney */
-        CommunicationJourney: string[];
+        CommunicationJourney: {
+            id: number;
+            tenant_id: number;
+            template_id: number;
+            key: string;
+            name: string;
+            channel: string;
+            anchor: string;
+            offset_days: number;
+            is_active: boolean;
+            settings: {
+                segment_id?: number | null;
+                holdout_percent?: number;
+                conversion_window_days?: number;
+            };
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
         /** CommunicationMessage */
-        CommunicationMessage: string[];
+        CommunicationMessage: {
+            id: number;
+            tenant_id: number;
+            account_id: number;
+            contact_id: number | null;
+            journey_id: number | null;
+            template_id: number | null;
+            product_id: number | null;
+            channel: string;
+            status: string;
+            dedupe_key: string;
+            /** Format: date-time */
+            anchor_order_at: string | null;
+            /** Format: date-time */
+            scheduled_at: string;
+            /** Format: date-time */
+            sent_at: string | null;
+            provider_message_id: string | null;
+            suppression_reason: string | null;
+            error: string | null;
+            metadata: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
         /** CommunicationTemplate */
-        CommunicationTemplate: string[];
+        CommunicationTemplate: {
+            id: number;
+            tenant_id: number;
+            key: string;
+            name: string;
+            channel: string;
+            subject: string | null;
+            body: string;
+            is_active: boolean;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
         /** ContactPreferenceResource */
         ContactPreferenceResource: {
             id: number;
@@ -1803,6 +2353,17 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+        };
+        /** ConvertLeadRequest */
+        ConvertLeadRequest: {
+            account_id?: number | null;
+            create_opportunity?: boolean;
+            opportunity_name?: string | null;
+            amount?: number | null;
+            /** Format: date-time */
+            expected_close_date?: string | null;
+            pipeline_id?: number | null;
+            owner_id?: number | null;
         };
         /** CrossSellRuleRequest */
         CrossSellRuleRequest: {
@@ -1866,7 +2427,7 @@ export interface components {
             id: number;
             object_type_id: number;
             account_id: number | null;
-            account_name?: string;
+            account_name?: string | null;
             data: {
                 [key: string]: unknown;
             };
@@ -1907,6 +2468,53 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
         };
+        /** LeadRequest */
+        LeadRequest: {
+            name: string;
+            company?: string | null;
+            job_title?: string | null;
+            /** Format: email */
+            email?: string | null;
+            phone?: string | null;
+            document_type?: string | null;
+            document_number?: string | null;
+            estimated_value?: number | null;
+            notes?: string | null;
+            owner_id?: number | null;
+            source_detail?: string | null;
+            /** @enum {string} */
+            status?: "new" | "contacted" | "qualified" | "disqualified";
+            disqualified_reason?: string | null;
+        };
+        /** LeadResource */
+        LeadResource: {
+            id: number;
+            source: string;
+            source_detail: string | null;
+            external_id: string | null;
+            status: string;
+            name: string;
+            company: string | null;
+            job_title: string | null;
+            email: string | null;
+            phone: string | null;
+            document_type: string | null;
+            document_number: string | null;
+            estimated_value: number | null;
+            notes: string | null;
+            owner: {
+                id: number;
+                name: string;
+            } | null;
+            disqualified_reason: string | null;
+            account: {
+                id: number;
+                name: string;
+            } | null;
+            opportunity_id: number | null;
+            converted_at: string | null;
+            created_at: string | null;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Format: email */
@@ -1924,6 +2532,73 @@ export interface components {
             tenants: {
                 slug: string;
                 name: string;
+            }[];
+        };
+        /** MoveOpportunityRequest */
+        MoveOpportunityRequest: {
+            stage_id: number;
+            lost_reason?: string | null;
+            position?: number | null;
+        };
+        /** OpportunityRequest */
+        OpportunityRequest: {
+            name: string;
+            account_id: number;
+            contact_id?: number | null;
+            pipeline_id?: number | null;
+            stage_id?: number | null;
+            owner_id?: number | null;
+            amount?: number;
+            /** Format: date-time */
+            expected_close_date?: string | null;
+            lost_reason?: string | null;
+            notes?: string | null;
+        };
+        /** OpportunityResource */
+        OpportunityResource: {
+            id: number;
+            name: string;
+            account: {
+                id: number;
+                name: string;
+                type: string;
+            } | null;
+            contact: {
+                id: number;
+                name: string;
+                email: string | null;
+            } | null;
+            pipeline_id: number;
+            stage_id: number;
+            stage: {
+                id: number;
+                name: string;
+                kind: string;
+                probability: number;
+            } | null;
+            owner: {
+                id: number;
+                name: string;
+            } | null;
+            amount: number;
+            weighted_amount: number;
+            currency: string;
+            expected_close_date: string | null;
+            status: string;
+            lost_reason: string | null;
+            closed_at: string | null;
+            stage_changed_at: string | null;
+            source: string;
+            lead_id: number | null;
+            notes: string | null;
+            position: number;
+            created_at: string | null;
+            quotes?: {
+                id: number;
+                number: string;
+                status: string;
+                total: number;
+                issued_on: string;
             }[];
         };
         /** OrderItemResource */
@@ -1948,7 +2623,7 @@ export interface components {
             source: string;
             external_id: string | null;
             account_id: number | null;
-            account_name: string;
+            account_name: string | null;
             channel: string | null;
             store: string | null;
             status: string;
@@ -1963,6 +2638,36 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             items?: components["schemas"]["OrderItemResource"][];
+        };
+        /**
+         * PipelineRequest
+         * @description A pipeline with its full list of stages, in order. A stage without id is
+         *     new; a stage left out is deleted (only if it has no opportunities).
+         *     There must be at least one open stage, one won and one lost stage.
+         */
+        PipelineRequest: {
+            name: string;
+            is_default?: boolean;
+            stages: {
+                id?: number | null;
+                name: string;
+                /** @enum {string} */
+                kind: "open" | "won" | "lost";
+                probability: number;
+            }[];
+        };
+        /** PipelineResource */
+        PipelineResource: {
+            id: number;
+            name: string;
+            is_default: boolean;
+            stages: {
+                id: number;
+                name: string;
+                kind: string;
+                probability: number;
+                position: number;
+            }[];
         };
         /** PriceListResource */
         PriceListResource: {
@@ -1999,8 +2704,138 @@ export interface components {
             is_active: boolean;
             attributes: unknown;
         };
+        /**
+         * PublicLeadRequest
+         * @description A lead sent by the tenant's web form or by another system through the public API.
+         */
+        PublicLeadRequest: {
+            name: string;
+            company?: string | null;
+            job_title?: string | null;
+            /** Format: email */
+            email?: string | null;
+            phone?: string | null;
+            document_type?: string | null;
+            document_number?: string | null;
+            estimated_value?: number | null;
+            notes?: string | null;
+            source_detail?: string | null;
+            external_id?: string | null;
+        };
+        /** QuoteRequest */
+        QuoteRequest: {
+            account_id?: number | null;
+            opportunity_id?: number | null;
+            contact_id?: number | null;
+            price_list_id?: number | null;
+            /** Format: date-time */
+            valid_until?: string | null;
+            notes?: string | null;
+            terms?: string | null;
+            items: {
+                product_id?: number | null;
+                description?: string | null;
+                sku?: string | null;
+                quantity: number;
+                unit_price?: number | null;
+                discount_percent?: number | null;
+                tax_percent?: number | null;
+            }[];
+        };
+        /** QuoteResource */
+        QuoteResource: {
+            id: number;
+            number: string;
+            status: string;
+            account: {
+                id: number;
+                name: string;
+                document_number: string | null;
+            } | null;
+            contact: {
+                id: number;
+                name: string;
+                email: string | null;
+            } | null;
+            opportunity: {
+                id: number;
+                name: string;
+            } | null;
+            price_list_id: number | null;
+            currency: string;
+            issued_on: string;
+            valid_until: string | null;
+            notes: string | null;
+            terms: string | null;
+            subtotal: number;
+            discount_total: number;
+            tax_total: number;
+            total: number;
+            sent_at: string | null;
+            sent_to: string | null;
+            accepted_at: string | null;
+            rejected_at: string | null;
+            rejection_reason: string | null;
+            order_id: number | null;
+            erp_reference: string | null;
+            created_by: {
+                id: number;
+                name: string;
+            } | null;
+            created_at: string | null;
+            items?: {
+                id: number;
+                product_id: number | null;
+                sku: string | null;
+                description: string;
+                quantity: number;
+                list_price: number;
+                unit_price: number;
+                discount_percent: number;
+                tax_percent: number;
+                subtotal: number;
+                discount: number;
+                tax: number;
+                total: number;
+            }[];
+        };
+        /** SalesSettingsRequest */
+        SalesSettingsRequest: {
+            repurchase_opportunities: boolean;
+            grace_days: number;
+            max_days_overdue: number;
+            close_in_days: number;
+            quote_prefix: string;
+            quote_validity_days: number;
+            default_tax_percent: number;
+            quote_terms?: string | null;
+            /** @enum {string} */
+            order_destination: "crm" | "erp";
+            lead_form_enabled: boolean;
+        };
         /** Segment */
-        Segment: string[];
+        Segment: {
+            id: number;
+            tenant_id: number;
+            key: string;
+            name: string;
+            description: string | null;
+            rules: {
+                operator?: string;
+                conditions?: {
+                    field: string;
+                    operator: string;
+                    value?: string | null;
+                }[];
+            };
+            is_active: boolean;
+            /** Format: date-time */
+            evaluated_at: string | null;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
         /** StockAlertResource */
         StockAlertResource: {
             id: number;
@@ -2194,6 +3029,13 @@ export interface components {
             code?: string | null;
             recovery_code?: string | null;
         };
+        /** UpdateAnalyticsSettingsRequest */
+        UpdateAnalyticsSettingsRequest: {
+            inactive_days: number;
+            active_window_days: number;
+            accuracy_tolerance_days: number;
+            attribution_days: number;
+        };
         /** UpdateConnectorRequest */
         UpdateConnectorRequest: {
             /** @enum {string} */
@@ -2207,6 +3049,8 @@ export interface components {
             product_key: "sku" | "external_id";
             per_store?: boolean;
             supports_reservations?: boolean;
+            supports_orders?: boolean;
+            supports_credit?: boolean;
         };
         /** UpdateNextBestActionRulesRequest */
         UpdateNextBestActionRulesRequest: {
@@ -2303,7 +3147,7 @@ export interface components {
             /** Format: uri */
             url: string;
             description?: string | null;
-            events: ("*" | "orders.ingested" | "communication.status_changed" | "repurchase_link.clicked" | "stock.alert_opened" | "stock.alert_resolved" | "reservation.created")[];
+            events: ("*" | "orders.ingested" | "communication.status_changed" | "repurchase_link.clicked" | "stock.alert_opened" | "stock.alert_resolved" | "reservation.created" | "lead.created" | "opportunity.won" | "opportunity.lost" | "quote.accepted")[];
             is_active?: boolean;
         };
         /** WebhookEndpointResource */
@@ -3132,6 +3976,31 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "publicLead.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicLeadRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "accounts.accountMerge": {
         parameters: {
             query?: never;
@@ -3245,14 +4114,15 @@ export interface operations {
                             due_at: string | null;
                             /** Format: date-time */
                             completed_at: string | null;
-                            created_at: string;
+                            /** Format: date-time */
+                            created_at: string | null;
                         }[];
                         orders: {
                             id: number;
                             source: string;
                             external_id: string | null;
                             account_id: number | null;
-                            account_name: string;
+                            account_name: string | null;
                             channel: string | null;
                             store: string | null;
                             status: string;
@@ -3455,6 +4325,423 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "analytics.monthly": {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: ({
+                            previous_month: unknown[] | null;
+                            previous_year: unknown[] | null;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        refreshed_at: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "analytics.cohorts": {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: unknown[];
+                        refreshed_at: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "analytics.transitions": {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            segments: unknown[];
+                            cells: unknown[];
+                        };
+                        refreshed_at: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "analytics.report": {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            period: {
+                                from: string;
+                                to: string;
+                            };
+                            total: {
+                                treatment: {
+                                    units: number;
+                                    delivered: number;
+                                    replied: number;
+                                    converted: number;
+                                    conversion_rate: number;
+                                    revenue: number;
+                                    revenue_per_unit: number;
+                                };
+                                control: {
+                                    units: number;
+                                    delivered: number;
+                                    replied: number;
+                                    converted: number;
+                                    conversion_rate: number;
+                                    revenue: number;
+                                    revenue_per_unit: number;
+                                };
+                                lift_points: number | null;
+                                relative_lift: number | null;
+                                incremental_conversions: number | null;
+                                incremental_revenue: number | null;
+                                p_value: number | null;
+                                small_sample: boolean;
+                            };
+                            journeys: {
+                                journey: {
+                                    id: number;
+                                    name: string | "Recorrido eliminado";
+                                    channel: string | null;
+                                    holdout_percent: number | null;
+                                    conversion_window_days: number | null;
+                                };
+                                treatment: {
+                                    units: number;
+                                    delivered: number;
+                                    replied: number;
+                                    converted: number;
+                                    conversion_rate: number;
+                                    revenue: number;
+                                    revenue_per_unit: number;
+                                };
+                                control: {
+                                    units: number;
+                                    delivered: number;
+                                    replied: number;
+                                    converted: number;
+                                    conversion_rate: number;
+                                    revenue: number;
+                                    revenue_per_unit: number;
+                                };
+                                lift_points: number | null;
+                                relative_lift: number | null;
+                                incremental_conversions: number | null;
+                                incremental_revenue: number | null;
+                                p_value: number | null;
+                                small_sample: boolean;
+                            }[];
+                            refreshed_at: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "analytics.export": {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                dataset: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Transfer-Encoding": "chunked";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=UTF-8": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "analytics.refresh": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        message: "Analítica actualizada.";
+                        refreshed_at: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "analytics.settings": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            inactive_days: number;
+                            active_window_days: number;
+                            accuracy_tolerance_days: number;
+                            attribution_days: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "analytics.updateSettings": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAnalyticsSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            inactive_days: number;
+                            active_window_days: number;
+                            accuracy_tolerance_days: number;
+                            attribution_days: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {
@@ -3751,7 +5038,7 @@ export interface operations {
             };
         };
     };
-    "domain.accounts.commercialInbox.settings_59": {
+    "domain.accounts.commercialInbox.settings_61": {
         parameters: {
             query: {
                 "upcoming_replenishment[enabled]": boolean;
@@ -3805,7 +5092,7 @@ export interface operations {
             };
         };
     };
-    "domain.accounts.commercialInbox.settings_60": {
+    "domain.accounts.commercialInbox.settings_62": {
         parameters: {
             query?: never;
             header: {
@@ -5229,6 +6516,7 @@ export interface operations {
                     document_type?: string | null;
                     document_number?: string | null;
                     zone?: string | null;
+                    custom_fields?: string[];
                 };
             };
         };
@@ -5364,6 +6652,7 @@ export interface operations {
                     document_type?: string | null;
                     document_number?: string | null;
                     zone?: string | null;
+                    custom_fields?: string[];
                 };
             };
         };
@@ -6029,6 +7318,8 @@ export interface operations {
                             product_key: "external_id" | "sku";
                             per_store: boolean;
                             supports_reservations: boolean;
+                            supports_orders: boolean;
+                            supports_credit: boolean;
                             last_synced_at: string | null;
                             last_error: string | null;
                             inventory_sync_url: string;
@@ -6083,6 +7374,8 @@ export interface operations {
                             product_key: "external_id" | "sku";
                             per_store: boolean;
                             supports_reservations: boolean;
+                            supports_orders: boolean;
+                            supports_credit: boolean;
                             last_synced_at: string | null;
                             last_error: string | null;
                             inventory_sync_url: string;
@@ -6368,7 +7661,7 @@ export interface operations {
             };
         };
     };
-    "domain.insights.insights.scoringRules_114": {
+    "domain.insights.insights.scoringRules_156": {
         parameters: {
             query: {
                 "priority_weights[churn_risk]": number;
@@ -6415,7 +7708,7 @@ export interface operations {
             };
         };
     };
-    "domain.insights.insights.scoringRules_115": {
+    "domain.insights.insights.scoringRules_157": {
         parameters: {
             query?: never;
             header: {
@@ -9250,6 +10543,1637 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "sales.leadCapture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublicLeadRequest"] & {
+                    website?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "salesSettings.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            repurchase_opportunities: boolean;
+                            grace_days: number;
+                            max_days_overdue: number;
+                            close_in_days: number;
+                            quote_prefix: string;
+                            quote_validity_days: number;
+                            default_tax_percent: number;
+                            quote_terms: string | null;
+                            order_destination: string;
+                            lead_form_enabled: boolean;
+                            lead_form_token: null;
+                            lead_form_url: string;
+                            erp_orders_supported: boolean;
+                            credit_supported: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "salesSettings.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            repurchase_opportunities: boolean;
+                            grace_days: number;
+                            max_days_overdue: number;
+                            close_in_days: number;
+                            quote_prefix: string;
+                            quote_validity_days: number;
+                            default_tax_percent: number;
+                            quote_terms: string | null;
+                            order_destination: string;
+                            lead_form_enabled: boolean;
+                            lead_form_token: null;
+                            lead_form_url: string;
+                            erp_orders_supported: boolean;
+                            credit_supported: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "salesSettings.rotateFormToken": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            repurchase_opportunities: boolean;
+                            grace_days: number;
+                            max_days_overdue: number;
+                            close_in_days: number;
+                            quote_prefix: string;
+                            quote_validity_days: number;
+                            default_tax_percent: number;
+                            quote_terms: string | null;
+                            order_destination: string;
+                            lead_form_enabled: boolean;
+                            lead_form_token: null;
+                            lead_form_url: string;
+                            erp_orders_supported: boolean;
+                            credit_supported: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pipeline.index": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `PipelineResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PipelineResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pipeline.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineRequest"];
+            };
+        };
+        responses: {
+            /** @description `PipelineResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PipelineResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pipeline.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                pipeline: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pipeline.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                pipeline: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineRequest"];
+            };
+        };
+        responses: {
+            /** @description `PipelineResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PipelineResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "lead.index": {
+        parameters: {
+            query?: {
+                status?: "new" | "contacted" | "qualified" | "disqualified" | "converted" | "active";
+                source?: "form" | "api" | "import" | "manual";
+                owner_id?: number;
+                search?: string;
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `LeadResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["LeadResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "lead.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadRequest"];
+            };
+        };
+        responses: {
+            /** @description `LeadResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["LeadResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "lead.import": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 10240 kilobytes.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @constant */
+                            created: 0;
+                            /** @constant */
+                            updated: 0;
+                            /** @constant */
+                            skipped: 0;
+                            errors: (string | "El archivo necesita una columna «nombre» o «empresa».")[];
+                            columns: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @constant */
+                            created: 0;
+                            /** @constant */
+                            updated: 0;
+                            /** @constant */
+                            skipped: 0;
+                            errors: "El archivo necesita una columna «nombre» o «empresa»."[];
+                            columns: {
+                                [key: string]: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "lead.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                lead: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "lead.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                lead: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadRequest"];
+            };
+        };
+        responses: {
+            /** @description `LeadResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["LeadResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "lead.convert": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                lead: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConvertLeadRequest"];
+            };
+        };
+        responses: {
+            /** @description `LeadResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["LeadResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "opportunity.index": {
+        parameters: {
+            query?: {
+                pipeline_id?: number;
+                owner_id?: number;
+                account_id?: number;
+                status?: "open" | "won" | "lost" | "all";
+                closed_days?: number;
+                search?: string;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `OpportunityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OpportunityResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "opportunity.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpportunityRequest"];
+            };
+        };
+        responses: {
+            /** @description `OpportunityResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OpportunityResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "opportunity.generate": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            created: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "opportunity.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                opportunity: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `OpportunityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OpportunityResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "opportunity.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                opportunity: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "opportunity.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                opportunity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpportunityRequest"];
+            };
+        };
+        responses: {
+            /** @description `OpportunityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OpportunityResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "opportunity.move": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                opportunity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveOpportunityRequest"];
+            };
+        };
+        responses: {
+            /** @description `OpportunityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OpportunityResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.index": {
+        parameters: {
+            query?: {
+                status?: "draft" | "sent" | "accepted" | "rejected" | "expired" | "open";
+                account_id?: number;
+                opportunity_id?: number;
+                search?: string;
+                per_page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `QuoteResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["QuoteResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description `QuoteResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["QuoteResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                quote: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `QuoteResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["QuoteResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.destroy": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                quote: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                quote: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description `QuoteResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["QuoteResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.pdf": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                quote: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.send": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                quote: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    to?: string | null;
+                    message?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description `QuoteResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["QuoteResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.accept": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                quote: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `QuoteResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["QuoteResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.reject": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                quote: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description `QuoteResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["QuoteResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "quote.duplicate": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                quote: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `QuoteResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["QuoteResource"] & Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "sales.salesReport": {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                month?: string;
+                pipeline_id?: number;
+                owner_id?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            currency: string;
+                            pipeline: {
+                                id: number;
+                                name: string;
+                            };
+                            period: {
+                                from: string;
+                                to: string;
+                            };
+                            funnel: string;
+                            summary: {
+                                open_count: number;
+                                open_amount: number;
+                                weighted_amount: number;
+                                won_count: number;
+                                won_amount: number;
+                                lost_count: number;
+                                lost_amount: number;
+                                win_rate: number | null;
+                                average_deal: number | null;
+                                cycle: {
+                                    average: number;
+                                    median: number;
+                                } | {
+                                    average: null;
+                                    median: null;
+                                };
+                            };
+                            forecast: {
+                                month: string;
+                                won: number;
+                                pipeline: number;
+                                weighted: number;
+                                expected: number;
+                                open_count: number;
+                            };
+                            by_owner: {
+                                owner_id: number | null;
+                                owner: string | "Sin asesor";
+                                open_count: number;
+                                open_amount: number;
+                                won_count: number;
+                                won_amount: number;
+                                lost_count: number;
+                                win_rate: number | null;
+                                cycle_days: number | null;
+                                forecast: {
+                                    won: number;
+                                    pipeline: number;
+                                    weighted: number;
+                                    expected: number;
+                                };
+                            }[];
+                            lost_reasons: string;
+                            leads: {
+                                created: number;
+                                converted: number;
+                                disqualified: number;
+                                conversion_rate: number | null;
+                                by_source: {
+                                    [key: string]: number;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "sales.accountCredit": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            supported: boolean;
+                            available: boolean;
+                            /** @enum {string|null} */
+                            message: "El ERP no tiene condiciones de crédito para esta cuenta." | null;
+                            credit: {
+                                limit: number | null;
+                                available: number | null;
+                                overdue: number | null;
+                                term_days: number | null;
+                                blocked: boolean;
+                                currency: string | null;
+                                note: string | null;
+                            } | null;
+                        };
+                    } | {
+                        data: {
+                            supported: boolean;
+                            available: boolean;
+                            message: string;
+                            credit: null;
+                        };
+                    } | {
+                        data: {
+                            supported: boolean;
+                            available: boolean;
+                            /** @constant */
+                            message: "La cuenta no tiene número de documento para consultarla en el ERP.";
+                            credit: null;
+                        };
+                    } | {
+                        data: {
+                            supported: boolean;
+                            available: boolean;
+                            /** @constant */
+                            message: "El conector no informa condiciones de crédito.";
+                            credit: null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
             /** @description Too many requests */
             429: {
                 headers: {

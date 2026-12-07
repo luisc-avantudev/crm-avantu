@@ -5,6 +5,8 @@ use App\Domain\Analytics\Jobs\RefreshAnalyticsJob;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
 use App\Domain\Insights\Actions\RecalculateAccountInsights;
 use App\Domain\Integrations\Actions\CheckStockAlerts;
+use App\Domain\Sales\Actions\GenerateRepurchaseOpportunities;
+use App\Domain\Sales\Models\Quote;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -28,7 +30,8 @@ Schedule::command('activitylog:clean')->dailyAt('03:30')->onOneServer();
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
 
 Artisan::command('insights:recalculate', function (RecalculateAccountInsights $recalculate): void {
-    if (Feature::active('b2c')) {
+    // B2B uses the purchase cycles too (repurchase opportunities).
+    if (Feature::active('b2c') || Feature::active('b2b')) {
         $recalculate->handle();
     }
 })->purpose('Recalculate purchase cycles, scores and segments of the current tenant');
@@ -69,3 +72,19 @@ Artisan::command('analytics:refresh {--now : Run in this process instead of queu
 })->purpose('Rebuild the precalculated analytics (monthly metrics, cohorts, transitions, journey results) of the current tenant');
 // After the nightly insights recalculation (02:00), which updates cycles and segments.
 Schedule::command('tenants:run analytics:refresh')->dailyAt('02:30')->onOneServer();
+
+Artisan::command('sales:generate-opportunities', function (GenerateRepurchaseOpportunities $generate): void {
+    if (Feature::active('b2b')) {
+        $this->info('Created '.$generate->handle().' repurchase opportunities.');
+    }
+})->purpose('Open B2B opportunities for organization accounts with an overdue repurchase');
+// After the nightly cycles (02:00).
+Schedule::command('tenants:run sales:generate-opportunities')->dailyAt('06:15')->onOneServer();
+
+Artisan::command('sales:expire-quotes', function (): void {
+    if (Feature::active('b2b')) {
+        $expired = Quote::query()->where('status', 'sent')->where('valid_until', '<', now()->toDateString())->update(['status' => 'expired', 'updated_at' => now()]);
+        $this->info("Expired {$expired} quotes.");
+    }
+})->purpose('Mark sent quotes past their validity date as expired');
+Schedule::command('tenants:run sales:expire-quotes')->dailyAt('00:30')->onOneServer();

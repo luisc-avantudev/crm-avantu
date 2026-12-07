@@ -2,11 +2,14 @@
 
 namespace App\Domain\Integrations\Connectors;
 
+use App\Domain\Integrations\Contracts\CreditProvider;
 use App\Domain\Integrations\Contracts\InventoryProvider;
+use App\Domain\Integrations\Contracts\OrderSink;
 use App\Domain\Integrations\Contracts\PriceProvider;
 use App\Domain\Integrations\Contracts\ReservationProvider;
 use App\Domain\Integrations\Support\Availability;
 use App\Domain\Integrations\Support\ConnectorUnavailable;
+use App\Domain\Integrations\Support\CreditTerms;
 use App\Domain\Integrations\Support\ProductPrice;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Client\PendingRequest;
@@ -21,13 +24,17 @@ use Throwable;
  *   POST {endpoint}/availability  {keys, store}            → {data: [{key, quantity, available?}]}
  *   POST {endpoint}/prices        {keys, account_ref}      → {data: [{key, price, list_price?, promotion?, currency?}]}
  *   POST {endpoint}/reservations  {key, quantity, store, account_ref, expires_at} → {reservation_id}
+ *   POST {endpoint}/orders        {number, account_ref, currency, items, totals} → {order_id}        (B2B, optional)
+ *   POST {endpoint}/credit        {account_ref} → {data: {limit, available, overdue, term_days, blocked}} (B2B, optional)
  */
-final class HttpConnector implements InventoryProvider, PriceProvider, ReservationProvider
+final class HttpConnector implements CreditProvider, InventoryProvider, OrderSink, PriceProvider, ReservationProvider
 {
     public function __construct(
         private readonly string $endpoint,
         private readonly string $token,
         private readonly bool $reservations = false,
+        private readonly bool $orders = false,
+        private readonly bool $creditTerms = false,
     ) {}
 
     public function availability(array $keys, ?string $store = null): array
@@ -89,6 +96,60 @@ final class HttpConnector implements InventoryProvider, PriceProvider, Reservati
         }
 
         return (string) $id;
+    }
+
+    public function supportsOrders(): bool
+    {
+        return $this->orders;
+    }
+
+    public function submitOrder(array $order): string
+    {
+        if (! $this->orders) {
+            throw new ConnectorUnavailable('El sistema de origen no recibe pedidos.');
+        }
+        try {
+            $response = $this->client()->post($this->url('orders'), $order)->throw();
+        } catch (Throwable $error) {
+            throw new ConnectorUnavailable('El sistema de origen no recibió el pedido: '.$error->getMessage(), 0, $error);
+        }
+        $id = $response->json('order_id');
+        if (! is_scalar($id) || (string) $id === '') {
+            throw new ConnectorUnavailable('El sistema de origen no devolvió el número del pedido.');
+        }
+
+        return (string) $id;
+    }
+
+    public function supportsCredit(): bool
+    {
+        return $this->creditTerms;
+    }
+
+    public function credit(string $accountRef): ?CreditTerms
+    {
+        if (! $this->creditTerms) {
+            return null;
+        }
+        try {
+            $data = $this->client()->post($this->url('credit'), ['account_ref' => $accountRef])->throw()->json('data');
+        } catch (Throwable $error) {
+            throw new ConnectorUnavailable('El conector no respondió (credit): '.$error->getMessage(), 0, $error);
+        }
+        if (! is_array($data)) {
+            return null;
+        }
+        $number = fn (string $key): ?float => is_numeric($data[$key] ?? null) ? (float) $data[$key] : null;
+
+        return new CreditTerms(
+            limit: $number('limit'),
+            available: $number('available'),
+            overdue: $number('overdue'),
+            termDays: is_numeric($data['term_days'] ?? null) ? (int) $data['term_days'] : null,
+            blocked: (bool) ($data['blocked'] ?? false),
+            currency: isset($data['currency']) && is_string($data['currency']) ? strtoupper($data['currency']) : null,
+            note: isset($data['note']) && is_string($data['note']) ? mb_substr($data['note'], 0, 255) : null,
+        );
     }
 
     /**

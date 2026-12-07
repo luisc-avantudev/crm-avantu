@@ -47,6 +47,15 @@ use App\Domain\Repurchase\Http\Controllers\CrossSellRuleController;
 use App\Domain\Repurchase\Http\Controllers\NextBestActionController;
 use App\Domain\Repurchase\Http\Controllers\RepurchaseLinkController;
 use App\Domain\Repurchase\Http\Controllers\RepurchaseSettingsController;
+use App\Domain\Sales\Http\Controllers\AccountCreditController;
+use App\Domain\Sales\Http\Controllers\LeadCaptureController;
+use App\Domain\Sales\Http\Controllers\LeadController;
+use App\Domain\Sales\Http\Controllers\OpportunityController;
+use App\Domain\Sales\Http\Controllers\PipelineController;
+use App\Domain\Sales\Http\Controllers\PublicApi\PublicLeadController;
+use App\Domain\Sales\Http\Controllers\QuoteController;
+use App\Domain\Sales\Http\Controllers\SalesReportController;
+use App\Domain\Sales\Http\Controllers\SalesSettingsController;
 use App\Domain\Tenancy\Http\Controllers\CurrentTenantController;
 use App\Domain\Tenancy\Http\Middleware\ResolveTenant;
 use Illuminate\Support\Facades\Route;
@@ -60,6 +69,9 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
+
+// Web-to-lead form of the tenant's website (token in X-Form-Token). See docs/sales.md.
+Route::post('forms/leads/{tenantSlug}', LeadCaptureController::class)->middleware('throttle:lead-forms')->where('tenantSlug', '[a-z0-9-]+');
 
 /*
 | Public API v1: authenticated with a tenant API key (Authorization: Bearer crm_…),
@@ -77,6 +89,7 @@ Route::prefix('v1')->group(function () {
         Route::post('orders/sync', [PublicSyncController::class, 'orders']);
         Route::post('inventory/sync', [PublicSyncController::class, 'inventory']);
         Route::post('accounts/{account}/repurchase-links', [PublicRepurchaseController::class, 'repurchaseLink'])->whereNumber('account');
+        Route::post('leads', [PublicLeadController::class, 'store']);
     });
 });
 
@@ -198,6 +211,38 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('analytics/refresh', [AnalyticsController::class, 'refresh']);
         Route::get('analytics/settings', [AnalyticsController::class, 'settings']);
         Route::put('analytics/settings', [AnalyticsController::class, 'updateSettings']);
+        Route::get('sales/settings', [SalesSettingsController::class, 'show']);
+        Route::put('sales/settings', [SalesSettingsController::class, 'update']);
+        Route::post('sales/settings/rotate-form-token', [SalesSettingsController::class, 'rotateFormToken']);
+        Route::get('sales/pipelines', [PipelineController::class, 'index']);
+        Route::post('sales/pipelines', [PipelineController::class, 'store']);
+        Route::patch('sales/pipelines/{pipeline}', [PipelineController::class, 'update'])->whereNumber('pipeline');
+        Route::delete('sales/pipelines/{pipeline}', [PipelineController::class, 'destroy'])->whereNumber('pipeline');
+        Route::get('sales/leads', [LeadController::class, 'index']);
+        Route::post('sales/leads', [LeadController::class, 'store']);
+        Route::post('sales/leads/import', [LeadController::class, 'import']);
+        Route::patch('sales/leads/{lead}', [LeadController::class, 'update'])->whereNumber('lead');
+        Route::delete('sales/leads/{lead}', [LeadController::class, 'destroy'])->whereNumber('lead');
+        Route::post('sales/leads/{lead}/convert', [LeadController::class, 'convert'])->whereNumber('lead');
+        Route::get('sales/opportunities', [OpportunityController::class, 'index']);
+        Route::post('sales/opportunities', [OpportunityController::class, 'store']);
+        Route::post('sales/opportunities/generate', [OpportunityController::class, 'generate']);
+        Route::get('sales/opportunities/{opportunity}', [OpportunityController::class, 'show'])->whereNumber('opportunity');
+        Route::patch('sales/opportunities/{opportunity}', [OpportunityController::class, 'update'])->whereNumber('opportunity');
+        Route::post('sales/opportunities/{opportunity}/move', [OpportunityController::class, 'move'])->whereNumber('opportunity');
+        Route::delete('sales/opportunities/{opportunity}', [OpportunityController::class, 'destroy'])->whereNumber('opportunity');
+        Route::get('sales/quotes', [QuoteController::class, 'index']);
+        Route::post('sales/quotes', [QuoteController::class, 'store']);
+        Route::get('sales/quotes/{quote}', [QuoteController::class, 'show'])->whereNumber('quote');
+        Route::patch('sales/quotes/{quote}', [QuoteController::class, 'update'])->whereNumber('quote');
+        Route::delete('sales/quotes/{quote}', [QuoteController::class, 'destroy'])->whereNumber('quote');
+        Route::get('sales/quotes/{quote}/pdf', [QuoteController::class, 'pdf'])->whereNumber('quote');
+        Route::post('sales/quotes/{quote}/send', [QuoteController::class, 'send'])->whereNumber('quote');
+        Route::post('sales/quotes/{quote}/accept', [QuoteController::class, 'accept'])->whereNumber('quote');
+        Route::post('sales/quotes/{quote}/reject', [QuoteController::class, 'reject'])->whereNumber('quote');
+        Route::post('sales/quotes/{quote}/duplicate', [QuoteController::class, 'duplicate'])->whereNumber('quote');
+        Route::get('sales/reports', SalesReportController::class);
+        Route::get('accounts/{account}/credit', AccountCreditController::class)->whereNumber('account');
         Route::get('insights/scores', [InsightsController::class, 'scores']);
         Route::get('insights/cycles', [InsightsController::class, 'cycles']);
         Route::get('insights/backtest', [InsightsController::class, 'backtest']);

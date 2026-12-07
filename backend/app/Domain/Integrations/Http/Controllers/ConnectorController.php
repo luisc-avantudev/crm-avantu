@@ -44,6 +44,8 @@ class ConnectorController extends Controller
                 'product_key' => $data['product_key'],
                 'per_store' => (bool) ($data['per_store'] ?? false),
                 'supports_reservations' => $data['provider'] === 'http' && (bool) ($data['supports_reservations'] ?? false),
+                'supports_orders' => $data['provider'] === 'http' && (bool) ($data['supports_orders'] ?? false),
+                'supports_credit' => $data['provider'] === 'http' && (bool) ($data['supports_credit'] ?? false),
             ],
             'credentials' => $credentials,
         ])->save();
@@ -98,6 +100,8 @@ class ConnectorController extends Controller
             'product_key' => $integration?->productKey() ?? 'sku',
             'per_store' => (bool) ($integration?->config['per_store'] ?? false),
             'supports_reservations' => (bool) ($integration?->config['supports_reservations'] ?? false),
+            'supports_orders' => (bool) ($integration?->config['supports_orders'] ?? false),
+            'supports_credit' => (bool) ($integration?->config['supports_credit'] ?? false),
             'last_synced_at' => $integration?->last_synced_at?->toIso8601String(),
             'last_error' => $integration?->last_error,
             'inventory_sync_url' => url('/api/v1/inventory/sync'),

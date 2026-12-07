@@ -2,7 +2,9 @@
 
 namespace App\Domain\Integrations\Connectors;
 
+use App\Domain\Integrations\Contracts\CreditProvider;
 use App\Domain\Integrations\Contracts\InventoryProvider;
+use App\Domain\Integrations\Contracts\OrderSink;
 use App\Domain\Integrations\Contracts\PriceProvider;
 use App\Domain\Integrations\Contracts\ReservationProvider;
 use App\Domain\Integrations\Models\Integration;
@@ -15,7 +17,7 @@ use App\Domain\Tenancy\TenantContext;
  */
 final class ConnectorManager
 {
-    /** @var array<int, InventoryProvider&PriceProvider&ReservationProvider> */
+    /** @var array<int, CreditProvider&InventoryProvider&OrderSink&PriceProvider&ReservationProvider> */
     private array $resolved = [];
 
     public function __construct(private readonly TenantContext $context) {}
@@ -40,6 +42,16 @@ final class ConnectorManager
         return $this->connector();
     }
 
+    public function orders(): OrderSink
+    {
+        return $this->connector();
+    }
+
+    public function credit(): CreditProvider
+    {
+        return $this->connector();
+    }
+
     /** The product field the connector identifies products by. */
     public function productKey(): string
     {
@@ -57,20 +69,22 @@ final class ConnectorManager
         $this->resolved = [];
     }
 
-    private function connector(): InventoryProvider&PriceProvider&ReservationProvider
+    private function connector(): CreditProvider&InventoryProvider&OrderSink&PriceProvider&ReservationProvider
     {
         $tenant = $this->context->getOrFail('integration connector');
 
         return $this->resolved[$tenant->id] ??= $this->make($this->integration(), RepurchaseSettings::of($tenant));
     }
 
-    private function make(?Integration $integration, RepurchaseSettings $settings): InventoryProvider&PriceProvider&ReservationProvider
+    private function make(?Integration $integration, RepurchaseSettings $settings): CreditProvider&InventoryProvider&OrderSink&PriceProvider&ReservationProvider
     {
         if ($integration !== null && $integration->isActive() && $integration->provider === 'http' && filled($integration->config['endpoint'] ?? null)) {
             return new HttpConnector(
                 (string) $integration->config['endpoint'],
                 (string) ($integration->credentials['token'] ?? ''),
                 (bool) ($integration->config['supports_reservations'] ?? false),
+                (bool) ($integration->config['supports_orders'] ?? false),
+                (bool) ($integration->config['supports_credit'] ?? false),
             );
         }
 
