@@ -1809,6 +1809,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List users
+         * @description Filters: `search` (name or email), `tenant` (tenant id), `superadmin` (1 to list only superadmins).
+         */
+        get: operations["userAdmin.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/tenants/{tenant}": {
         parameters: {
             query?: never;
@@ -2477,6 +2497,21 @@ export interface components {
             onboarding_minutes: number | null;
             subscription?: components["schemas"]["SubscriptionResource"] | null;
             created_at: string;
+        };
+        /** AdminUserResource */
+        AdminUserResource: {
+            id: number;
+            name: string;
+            email: string;
+            is_superadmin: boolean;
+            two_factor_enabled: boolean;
+            tenants: {
+                id: number;
+                slug: string;
+                name: string;
+                status: string;
+            }[];
+            created_at: string | null;
         };
         /** ApiKeyResource */
         ApiKeyResource: {
@@ -11013,6 +11048,58 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "userAdmin.index": {
+        parameters: {
+            query?: {
+                tenant?: number;
+                superadmin?: boolean;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `AdminUserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AdminUserResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "tenantAdmin.show": {

@@ -20,6 +20,7 @@ use App\Domain\Admin\Http\Controllers\IndustryPackController;
 use App\Domain\Admin\Http\Controllers\PlanController;
 use App\Domain\Admin\Http\Controllers\TenantAdminController;
 use App\Domain\Admin\Http\Controllers\TenantBillingController;
+use App\Domain\Admin\Http\Controllers\UserAdminController;
 use App\Domain\Admin\Http\Middleware\EnsureSuperadmin;
 use App\Domain\Analytics\Http\Controllers\AnalyticsController;
 use App\Domain\Audit\Http\Controllers\AuditLogController;
@@ -299,6 +300,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('admin')->middleware(EnsureSuperadmin::class)->group(function () {
         Route::get('plans', [PlanController::class, 'index']);
         Route::get('tenants', [TenantAdminController::class, 'index']);
+        Route::get('users', [UserAdminController::class, 'index']);
         Route::post('tenants', [TenantAdminController::class, 'store']);
         Route::get('tenants/{tenant}', [TenantAdminController::class, 'show']);
         Route::patch('tenants/{tenant}', [TenantAdminController::class, 'update']);

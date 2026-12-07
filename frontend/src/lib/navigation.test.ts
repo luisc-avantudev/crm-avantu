@@ -58,7 +58,7 @@ describe("isActive", () => {
 describe("ADMIN_NAV", () => {
   it("gives the superadmin a menu with every platform page", () => {
     expect(groupNavItems(ADMIN_NAV).map((section) => [section.title, section.items.map((item) => item.href)])).toEqual([
-      ["Plataforma", ["/admin", "/admin/empresas"]],
+      ["Plataforma", ["/admin", "/admin/empresas", "/admin/usuarios"]],
       ["Ingresos", ["/admin/facturacion", "/admin/planes"]],
       ["Crecimiento", ["/admin/onboarding"]],
       ["Mi cuenta", ["/admin/seguridad"]],
