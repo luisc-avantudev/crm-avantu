@@ -459,7 +459,7 @@ Puntajes, primera versión por reglas (configurables por tenant):
 | Tabla | Campos clave |
 |---|---|
 | `message_templates` | `channel`, `name`, `body`, `variables`, `external_template_id` |
-| `journeys` | `name`, `trigger JSONB`, `steps JSONB`, `status`, `holdout_pct` |
+| `journeys` | `name`, `trigger JSONB`, `steps JSONB`, `status`, `holdout_pct` (implementado como `communication_journeys.settings.holdout_percent`) |
 | `journey_enrollments` | `journey_id`, `account_id`, `contact_id`, `state`, `next_run_at` |
 | `message_log` | `contact_id`, `channel`, `template_id`, `status`, `sent_at`, `delivered_at`, `replied_at` |
 | `engagement_outcomes` | `account_id`, `user_id`, `result` (compró, aplazó, compró en otro lugar, no lo necesita, rechazó), `notes` |
@@ -670,14 +670,16 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 
 ### Fase 7: Analítica y medición
 
-- [ ] Vistas materializadas refrescadas con jobs
-- [ ] Tasa de recompra, tiempo entre compras, clientes activos recurrentes y precisión de la fecha estimada
-- [ ] Embudo de recordatorios: enviados, entregados, respondidos y convertidos
-- [ ] Cuentas recuperadas
-- [ ] Matriz de migración entre segmentos
-- [ ] Cohortes por mes de primera compra
-- [ ] Grupos de control (holdout) por journey
-- [ ] Comparativos mensuales y exportación
+- [x] Vistas materializadas refrescadas con jobs
+- [x] Tasa de recompra, tiempo entre compras, clientes activos recurrentes y precisión de la fecha estimada
+- [x] Embudo de recordatorios: enviados, entregados, respondidos y convertidos
+- [x] Cuentas recuperadas
+- [x] Matriz de migración entre segmentos
+- [x] Cohortes por mes de primera compra
+- [x] Grupos de control (holdout) por journey
+- [x] Comparativos mensuales y exportación
+
+Detalle en [docs/analytics.md](docs/analytics.md). Las vistas materializadas son tablas por tenant con RLS reconstruidas por un job, porque PostgreSQL no aplica RLS a las vistas materializadas.
 
 **Criterio de salida:** el informe del primer trimestre muestra el resultado incremental de los recordatorios frente al grupo de control.
 

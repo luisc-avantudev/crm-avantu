@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $anchor next_estimated_at | reminder_at
  * @property int $offset_days
  * @property bool $is_active
- * @property array{segment_id?: int|null} $settings
+ * @property array{segment_id?: int|null, holdout_percent?: int, conversion_window_days?: int} $settings
  * @property-read CommunicationTemplate|null $template
  */
 class CommunicationJourney extends Model

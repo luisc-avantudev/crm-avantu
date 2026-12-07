@@ -24,7 +24,7 @@ type Journey = {
   offset_days: number;
   is_active: boolean;
   template_id: number;
-  settings: { segment_id?: number | null } | null;
+  settings: { segment_id?: number | null; holdout_percent?: number; conversion_window_days?: number } | null;
   template?: { id: number; name: string; channel: string } | null;
 };
 type Message = {
@@ -264,6 +264,8 @@ function Communications() {
       anchor: String(form.get("anchor") ?? ""),
       offset_days: Number(form.get("offset_days")),
       segment_id: segment ? Number(segment) : null,
+      holdout_percent: Number(form.get("holdout_percent") ?? 0),
+      conversion_window_days: Number(form.get("conversion_window_days") ?? 14),
     };
     const editing = journey !== "new" && journey !== null;
     const ok = await journeyAction.run(
@@ -416,7 +418,10 @@ function Communications() {
                       label(CHANNELS, item.channel),
                       `${describeOffset(item.offset_days)} la ${label(ANCHORS, item.anchor).toLowerCase()}`,
                       segmentName(item.settings?.segment_id) ? `Segmento: ${segmentName(item.settings?.segment_id)}` : "Todas las cuentas",
-                    ].join(" · ")}
+                      item.settings?.holdout_percent ? `Control: ${item.settings.holdout_percent} %` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-2">
@@ -555,6 +560,18 @@ function Communications() {
               Solo para el segmento
               <Select name="segment_id" options={segmentOptions} defaultValue={journey === "new" ? "" : String(journey.settings?.segment_id ?? "")} />
               <FieldError message={journeyAction.error?.field("segment_id")} />
+            </label>
+            <label className="field">
+              Grupo de control (%)
+              <input className="input" type="number" name="holdout_percent" min={0} max={50} required defaultValue={journey === "new" ? 10 : (journey.settings?.holdout_percent ?? 0)} />
+              <span className="text-xs text-muted">Cuentas que no reciben este recordatorio, para medir cuánto suma en Analítica. 0 lo apaga.</span>
+              <FieldError message={journeyAction.error?.field("holdout_percent")} />
+            </label>
+            <label className="field">
+              Ventana de conversión (días)
+              <input className="input" type="number" name="conversion_window_days" min={1} max={90} required defaultValue={journey === "new" ? 14 : (journey.settings?.conversion_window_days ?? 14)} />
+              <span className="text-xs text-muted">Una compra del producto en estos días cuenta como conversión.</span>
+              <FieldError message={journeyAction.error?.field("conversion_window_days")} />
             </label>
             <div className="sm:col-span-2">
               <ModalActions error={journeyAction.error && !Object.keys(journeyAction.error.errors).length ? journeyAction.error.message : undefined}>
