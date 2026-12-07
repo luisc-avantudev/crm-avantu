@@ -5,6 +5,7 @@ namespace App\Domain\Admin\Http\Controllers;
 use App\Domain\Admin\Http\Requests\StoreTenantRequest;
 use App\Domain\Admin\Http\Requests\UpdateTenantRequest;
 use App\Domain\Admin\Http\Resources\AdminTenantResource;
+use App\Domain\Billing\Actions\ChangeSubscriptionPlan;
 use App\Domain\Tenancy\Actions\CreateTenant;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
@@ -35,6 +36,7 @@ class TenantAdminController extends Controller
     {
         $tenants = Tenant::query()
             ->withCount('users')
+            ->with('subscription')
             ->when($request->string('search')->trim()->toString(), fn ($query, string $search) => $query->where(
                 fn ($query) => $query->whereLike('name', "%{$search}%")->orWhereLike('slug', "%{$search}%")
             ))
@@ -68,10 +70,15 @@ class TenantAdminController extends Controller
             /** @var array{slug: string, name: string, plan: string} $attributes */
             $attributes = Arr::only($request->validated(), ['slug', 'name', 'plan', 'status', 'currency', 'timezone', 'locale']);
 
-            return $createTenant->handle($attributes, $owner);
+            return $createTenant->handle(
+                $attributes,
+                $owner,
+                $request->filled('industry_pack') ? $request->string('industry_pack')->toString() : null,
+                $request->string('billing_cycle', 'monthly')->toString(),
+            );
         });
 
-        return (new AdminTenantResource($tenant->loadCount('users')))->response()->setStatusCode(201);
+        return (new AdminTenantResource($tenant->loadCount('users')->load('subscription')))->response()->setStatusCode(201);
     }
 
     /**
@@ -79,15 +86,18 @@ class TenantAdminController extends Controller
      */
     public function show(Tenant $tenant): AdminTenantResource
     {
-        return new AdminTenantResource($tenant->loadCount('users'));
+        return new AdminTenantResource($tenant->loadCount('users')->load('subscription'));
     }
 
     /**
      * Update a tenant: plan, status (suspend/reactivate), limits, modules, regional settings.
      */
-    public function update(UpdateTenantRequest $request, Tenant $tenant): AdminTenantResource
+    public function update(UpdateTenantRequest $request, Tenant $tenant, ChangeSubscriptionPlan $changePlan): AdminTenantResource
     {
         $tenant->fill($request->validated())->save();
+        if ($tenant->wasChanged('plan')) {
+            $changePlan->handle($tenant);
+        }
 
         activity('platform')
             ->performedOn($tenant)
@@ -95,7 +105,7 @@ class TenantAdminController extends Controller
             ->withProperties(['slug' => $tenant->slug, 'changes' => Arr::except($tenant->getChanges(), ['updated_at'])])
             ->log('Empresa actualizada');
 
-        return new AdminTenantResource($tenant->loadCount('users'));
+        return new AdminTenantResource($tenant->loadCount('users')->load('subscription'));
     }
 
     /** Delete all tenant records after the operator confirms its slug. */

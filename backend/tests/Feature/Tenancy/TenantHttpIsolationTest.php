@@ -49,10 +49,14 @@ describe('resolving the tenant', function () {
         actingInTenant($this->ownerA, $this->b)->getJson('/api/audit-log')->assertForbidden();
     });
 
-    it('blocks a suspended tenant', function () {
+    it('blocks a suspended tenant, except its own status and subscription', function () {
         $this->a->update(['status' => 'suspended']);
 
-        actingInTenant($this->ownerA, $this->a)->getJson('/api/tenant')->assertForbidden();
+        actingInTenant($this->ownerA, $this->a)->getJson('/api/users')->assertForbidden();
+        actingInTenant($this->ownerA, $this->a)->patchJson('/api/tenant', ['name' => 'X'])->assertForbidden();
+        actingInTenant($this->ownerA, $this->a)->getJson('/api/tenant')->assertOk()->assertJsonPath('data.status', 'suspended');
+        actingInTenant($this->ownerA, $this->a)->getJson('/api/billing')->assertOk();
+        actingInTenant($this->ownerA, $this->b)->getJson('/api/billing')->assertForbidden();
     });
 });
 

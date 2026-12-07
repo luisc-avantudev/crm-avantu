@@ -38,6 +38,35 @@ final readonly class Plans
         return in_array($module, $this->plan($plan)['modules'] ?? [], true);
     }
 
+    public function label(string $plan): string
+    {
+        return (string) ($this->plan($plan)['label'] ?? ucfirst($plan));
+    }
+
+    /**
+     * Price of the plan per billing cycle (monthly or yearly), in billing.currency.
+     */
+    public function price(string $plan, string $cycle = 'monthly'): float
+    {
+        return (float) ($this->plan($plan)['prices'][$cycle] ?? 0);
+    }
+
+    /**
+     * Plans with their label, modules, limits and prices, for the panels.
+     *
+     * @return list<array{key: string, label: string, modules: list<string>, limits: array<string, int|null>, prices: array<string, float>}>
+     */
+    public function catalog(): array
+    {
+        return array_map(fn (string $key): array => [
+            'key' => $key,
+            'label' => $this->label($key),
+            'modules' => $this->plan($key)['modules'] ?? [],
+            'limits' => $this->plan($key)['limits'] ?? [],
+            'prices' => array_map('floatval', $this->plan($key)['prices'] ?? []),
+        ], $this->names());
+    }
+
     public function limit(string $plan, string $key): ?int
     {
         $limits = $this->plan($plan)['limits'] ?? [];
@@ -46,16 +75,16 @@ final readonly class Plans
     }
 
     /**
-     * @return array<string, array{modules?: list<string>, limits?: array<string, int|null>}>
+     * @return array<string, array{label?: string, modules?: list<string>, limits?: array<string, int|null>, prices?: array<string, int|float>}>
      */
     private function all(): array
     {
-        /** @var array<string, array{modules?: list<string>, limits?: array<string, int|null>}> */
+        /** @var array<string, array{label?: string, modules?: list<string>, limits?: array<string, int|null>, prices?: array<string, int|float>}> */
         return $this->config->get('plans.plans', []);
     }
 
     /**
-     * @return array{modules?: list<string>, limits?: array<string, int|null>}
+     * @return array{label?: string, modules?: list<string>, limits?: array<string, int|null>, prices?: array<string, int|float>}
      */
     private function plan(string $plan): array
     {

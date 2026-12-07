@@ -1,0 +1,75 @@
+{
+    "key": "distribucion-b2b",
+    "name": "Distribución B2B",
+    "description": "Distribuidores que venden a tiendas y empresas con pedidos recurrentes: pipeline de ventas, listas de precio y oportunidades por recompra vencida.",
+    "version": 1,
+    "requires_modules": ["b2b"],
+    "optional_modules": ["b2c", "analytics"],
+    "recommended_plan": "enterprise",
+    "highlights": [
+        "Pipeline de distribución con oportunidades automáticas por recompra vencida",
+        "Listas de precio mayorista, minorista e institucional",
+        "Campos de canal, ruta y día de visita; objeto Sucursales de cada cliente"
+    ],
+    "account_fields": [
+        {"key": "canal", "label": "Canal", "type": "select", "options": ["Tienda de barrio", "Minimercado", "Supermercado", "Mayorista", "Institucional", "Horeca"]},
+        {"key": "ruta", "label": "Ruta", "type": "text"},
+        {"key": "dia_visita", "label": "Día de visita", "type": "select", "options": ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]},
+        {"key": "plazo_pago_dias", "label": "Plazo de pago (días)", "type": "number"}
+    ],
+    "custom_objects": [
+        {
+            "key": "sucursales",
+            "label": "Sucursal",
+            "plural_label": "Sucursales",
+            "fields": [
+                {"key": "nombre", "label": "Nombre", "type": "text", "required": true},
+                {"key": "ciudad", "label": "Ciudad", "type": "text"},
+                {"key": "direccion", "label": "Dirección", "type": "text"},
+                {"key": "contacto_recibo", "label": "Quién recibe", "type": "text"},
+                {"key": "dia_entrega", "label": "Día de entrega", "type": "select", "options": ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]}
+            ]
+        }
+    ],
+    "price_lists": [
+        {"key": "mayorista", "name": "Mayorista"},
+        {"key": "minorista", "name": "Minorista"},
+        {"key": "institucional", "name": "Institucional"}
+    ],
+    "pipelines": [
+        {
+            "name": "Distribución",
+            "is_default": true,
+            "stages": [
+                {"name": "Oportunidad detectada", "kind": "open", "probability": 20},
+                {"name": "Contacto con el cliente", "kind": "open", "probability": 40},
+                {"name": "Pedido propuesto", "kind": "open", "probability": 70},
+                {"name": "Pedido confirmado", "kind": "won", "probability": 100},
+                {"name": "Sin pedido", "kind": "lost", "probability": 0}
+            ]
+        },
+        {
+            "name": "Clientes nuevos",
+            "stages": [
+                {"name": "Prospecto", "kind": "open", "probability": 10},
+                {"name": "Visita", "kind": "open", "probability": 30},
+                {"name": "Primer pedido propuesto", "kind": "open", "probability": 60},
+                {"name": "Cliente activo", "kind": "won", "probability": 100},
+                {"name": "Descartado", "kind": "lost", "probability": 0}
+            ]
+        }
+    ],
+    "settings": {
+        "sales": {
+            "repurchase_opportunities": true,
+            "grace_days": 3,
+            "max_days_overdue": 90,
+            "close_in_days": 7,
+            "quote_prefix": "PED-",
+            "quote_validity_days": 15,
+            "default_tax_percent": 19,
+            "quote_terms": "Precios sujetos a disponibilidad de inventario. Entrega según la ruta asignada.",
+            "order_destination": "crm"
+        }
+    }
+}

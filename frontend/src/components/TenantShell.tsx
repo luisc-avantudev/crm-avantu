@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -9,6 +10,9 @@ import { groupNavItems, TENANT_NAV, visibleNavItems } from "@/lib/navigation";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
 import { createHref } from "@/lib/useModalParam";
 
+import { billingNotice } from "@/lib/saas";
+
+import { SuspendedScreen } from "./saas/SuspendedScreen";
 import { type CurrentTenant, type Me, TenantSessionContext } from "./session";
 import { AppShell } from "./ui/AppShell";
 import { ScreenMessage } from "./ui/ScreenMessage";
@@ -97,7 +101,12 @@ export function TenantShell({ children }: { children: ReactNode }) {
     );
   }
 
+  if (session.tenant.status === "suspended" && !session.tenant.support_access) {
+    return <SuspendedScreen tenant={session.tenant} onLogout={() => void logout()} />;
+  }
+
   const sections = groupNavItems(visibleNavItems(TENANT_NAV, session.tenant));
+  const billing = billingNotice(session.tenant.billing);
   const role = session.tenant.roles.map(roleLabel).join(", ") || "Soporte";
 
   return (
@@ -117,6 +126,21 @@ export function TenantShell({ children }: { children: ReactNode }) {
               ]
             : []),
         ]}
+        banner={
+          billing && (
+            <div
+              role="status"
+              className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-sm font-medium ${
+                billing.tone === "danger" ? "bg-red-600 text-white" : billing.tone === "warning" ? "bg-amber-100 text-amber-900" : "bg-brand-50 text-brand-900"
+              }`}
+            >
+              {billing.text}
+              <Link href="/suscripcion" className="underline underline-offset-2">
+                Ver suscripción
+              </Link>
+            </div>
+          )
+        }
         securityHref="/seguridad"
         onLogout={logout}
         notice={

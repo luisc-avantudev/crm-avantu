@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tenancy\Models;
 
+use App\Domain\Billing\Models\Subscription;
 use App\Domain\Tenancy\Enums\TenantStatus;
 use App\Domain\Tenancy\Plans;
 use App\Models\User;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -21,6 +23,9 @@ use Illuminate\Support\Carbon;
  * @property string $slug
  * @property string $name
  * @property string $plan
+ * @property string|null $industry_pack
+ * @property Carbon|null $pack_applied_at
+ * @property Carbon|null $onboarding_completed_at
  * @property TenantStatus $status
  * @property array<string, int|null>|null $limits
  * @property array<string, bool>|null $features
@@ -31,8 +36,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $trial_ends_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
+ * @property-read Subscription|null $subscription
  */
-#[Fillable(['slug', 'name', 'plan', 'status', 'limits', 'features', 'currency', 'timezone', 'locale', 'settings', 'trial_ends_at'])]
+#[Fillable(['slug', 'name', 'plan', 'status', 'limits', 'features', 'currency', 'timezone', 'locale', 'settings', 'trial_ends_at', 'industry_pack', 'pack_applied_at', 'onboarding_completed_at'])]
 #[Hidden(['settings'])]
 #[UseFactory(TenantFactory::class)]
 class Tenant extends Model
@@ -63,6 +69,8 @@ class Tenant extends Model
             'features' => 'array',
             'settings' => 'encrypted:array',
             'trial_ends_at' => 'datetime',
+            'pack_applied_at' => 'datetime',
+            'onboarding_completed_at' => 'datetime',
         ];
     }
 
@@ -72,6 +80,14 @@ class Tenant extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)->withTimestamps();
+    }
+
+    /**
+     * @return HasOne<Subscription, $this>
+     */
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class);
     }
 
     public function isOperational(): bool

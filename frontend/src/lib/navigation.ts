@@ -23,7 +23,9 @@ export type NavIcon =
   | "pipeline"
   | "leads"
   | "quotes"
-  | "forecast";
+  | "forecast"
+  | "billing"
+  | "onboarding";
 
 export type NavItem = {
   href: string;
@@ -66,6 +68,8 @@ export const TENANT_NAV: readonly NavItem[] = [
   { href: "/auditoria", label: "Auditoría", section: "Administración", icon: "audit", permission: "audit.view" },
   { href: "/integraciones", label: "Integraciones y API", section: "Administración", icon: "integrations", permission: "settings.manage" },
   { href: "/configuracion", label: "Configuración", section: "Administración", icon: "settings", permission: "settings.manage" },
+  { href: "/suscripcion", label: "Suscripción", section: "Administración", icon: "billing", permission: "settings.manage" },
+  { href: "/primeros-pasos", label: "Primeros pasos", section: "Administración", icon: "onboarding", permission: "settings.manage" },
   { href: "/seguridad", label: "Mi seguridad", section: "Mi cuenta", icon: "security" },
 ];
 

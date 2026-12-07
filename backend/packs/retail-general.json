@@ -1,0 +1,44 @@
+{
+    "key": "retail-general",
+    "name": "Retail general",
+    "description": "Comercios que venden a personas y viven de la recompra: segmentos por frecuencia y valor, y journeys de recompra.",
+    "version": 1,
+    "requires_modules": ["b2c"],
+    "optional_modules": ["analytics"],
+    "recommended_plan": "growth",
+    "highlights": [
+        "Segmentos por frecuencia (nuevos, recurrentes, frecuentes) y por valor",
+        "Segmentos de riesgo e inactividad para recuperar clientes",
+        "Journeys de recompra por WhatsApp y email (en pausa hasta configurar el canal)"
+    ],
+    "account_fields": [
+        {"key": "canal_origen", "label": "Canal de origen", "type": "select", "options": ["Tienda física", "Tienda online", "Redes sociales", "Referido", "Otro"]},
+        {"key": "fecha_cumpleanos", "label": "Cumpleaños", "type": "date"}
+    ],
+    "segments": [
+        {"key": "nuevos", "name": "Nuevos (una compra)", "description": "Compraron una sola vez.", "rules": {"operator": "and", "conditions": [{"field": "score.total_orders", "operator": "=", "value": "1"}]}},
+        {"key": "recurrentes", "name": "Recurrentes", "description": "Entre dos y cinco compras.", "rules": {"operator": "and", "conditions": [{"field": "score.total_orders", "operator": ">=", "value": "2"}, {"field": "score.total_orders", "operator": "<=", "value": "5"}]}},
+        {"key": "frecuentes", "name": "Frecuentes", "description": "Seis compras o más.", "rules": {"operator": "and", "conditions": [{"field": "score.total_orders", "operator": ">=", "value": "6"}]}},
+        {"key": "alta-prioridad", "name": "Alta prioridad comercial", "description": "Puntaje de prioridad de 70 o más: valor y riesgo combinados.", "rules": {"operator": "and", "conditions": [{"field": "score.priority", "operator": ">=", "value": "70"}]}},
+        {"key": "sensibles-promocion", "name": "Sensibles a promociones", "description": "Buena parte de sus compras fueron con descuento.", "rules": {"operator": "and", "conditions": [{"field": "score.promo_sensitivity", "operator": ">=", "value": "50"}]}},
+        {"key": "riesgo-abandono", "name": "En riesgo de abandono", "description": "Pasaron su ciclo habitual de compra.", "rules": {"operator": "and", "conditions": [{"field": "score.churn_risk", "operator": ">=", "value": "60"}]}},
+        {"key": "inactivos-120", "name": "Inactivos más de 120 días", "description": "Sin compras en 120 días.", "rules": {"operator": "and", "conditions": [{"field": "score.days_since_last_order", "operator": ">", "value": "120"}]}}
+    ],
+    "templates": [
+        {"key": "recompra-whatsapp", "name": "Recompra (WhatsApp)", "channel": "whatsapp", "body": "Hola {{ contact.first_name }}, ya casi es momento de reponer {{ product.name }}. Lo pides aquí: {{ repurchase.link }}"},
+        {"key": "recompra-email", "name": "Recompra (email)", "channel": "email", "subject": "¿Reponemos tu {{ product.name }}?", "body": "Hola {{ contact.first_name }},\n\nTu última compra de {{ product.name }} fue el {{ purchase.last_date }}. Si quieres repetirla, entra aquí: {{ repurchase.link }}\n\nTambién te puede interesar: {{ cross_sell.product }}."},
+        {"key": "recuperacion-email", "name": "Recuperación (email)", "channel": "email", "subject": "Te extrañamos, {{ contact.first_name }}", "body": "Hola {{ contact.first_name }},\n\nHace un tiempo no compras con nosotros. Repite tu última compra en un clic: {{ repurchase.basket_link }}"}
+    ],
+    "journeys": [
+        {"key": "recompra-2-dias-antes", "name": "Recompra 2 días antes (WhatsApp)", "template": "recompra-whatsapp", "anchor": "next_estimated_at", "offset_days": -2, "holdout_percent": 10, "conversion_window_days": 14},
+        {"key": "recompra-email-dia", "name": "Recompra el día estimado (email)", "template": "recompra-email", "anchor": "next_estimated_at", "offset_days": 0, "holdout_percent": 10, "conversion_window_days": 14},
+        {"key": "recuperacion-riesgo", "name": "Recuperación de clientes en riesgo", "template": "recuperacion-email", "anchor": "next_estimated_at", "offset_days": 20, "segment": "riesgo-abandono", "holdout_percent": 10, "conversion_window_days": 30}
+    ],
+    "settings": {
+        "commercial_inbox": {
+            "overdue_repurchase": {"enabled": true, "grace_days": 5, "max_days_overdue": 120},
+            "upsell": {"enabled": true, "min_orders": 3, "max_churn_risk": 40, "below_average_ratio": 0.8}
+        },
+        "analytics": {"inactive_days": 120, "active_window_days": 120, "accuracy_tolerance_days": 7, "attribution_days": 30}
+    }
+}

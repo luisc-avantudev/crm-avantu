@@ -4,15 +4,13 @@ import { ArrowRight, Blocks, ShieldAlert, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { OnboardingCard } from "@/components/saas/OnboardingCard";
 import { useTenantSession } from "@/components/session";
 import { NAV_ICONS } from "@/components/ui/icons";
 import { EmptyState, Panel } from "@/components/ui/PageHeader";
 import { formatLongDate, formatMoney, formatNumber, formatTime, greeting } from "@/lib/format";
 import { roleLabel } from "@/lib/labels";
 import { can, TENANT_NAV, visibleNavItems } from "@/lib/navigation";
-
-/** Modules whose screens are still a placeholder, with the plan phase that builds them. */
-const PENDING_PHASES: Record<string, number> = { "/ventas": 8, "/analitica": 7 };
 
 function Kpi({ label, value, caption }: { label: string; value: ReactNode; caption: ReactNode }) {
   return (
@@ -64,6 +62,8 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {tenant.onboarding_pending && <OnboardingCard />}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Hora de la empresa" value={formatTime(now, tenant)} caption={tenant.timezone} />
         <Kpi
@@ -97,7 +97,7 @@ export default function DashboardPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold text-ink">{item.label}</span>
                         <span className="block text-xs text-muted">
-                          {PENDING_PHASES[item.href] ? `Pantallas en la fase ${PENDING_PHASES[item.href]} del plan` : "Disponible"}
+                          Disponible
                         </span>
                       </span>
                       <ArrowRight className="size-4 text-muted transition group-hover:translate-x-0.5 group-hover:text-brand-600" />

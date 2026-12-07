@@ -2,6 +2,7 @@
 
 use App\Domain\Accounts\Actions\GenerateCommercialTasks;
 use App\Domain\Analytics\Jobs\RefreshAnalyticsJob;
+use App\Domain\Billing\Actions\RunBilling;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
 use App\Domain\Insights\Actions\RecalculateAccountInsights;
 use App\Domain\Integrations\Actions\CheckStockAlerts;
@@ -88,3 +89,11 @@ Artisan::command('sales:expire-quotes', function (): void {
     }
 })->purpose('Mark sent quotes past their validity date as expired');
 Schedule::command('tenants:run sales:expire-quotes')->dailyAt('00:30')->onOneServer();
+
+// Subscription billing (platform, not per tenant): issues invoices, marks
+// past due subscriptions and suspends tenants for nonpayment. docs/billing.md
+Artisan::command('billing:run', function (RunBilling $run): void {
+    $result = $run->handle();
+    $this->info("Billing: {$result['subscriptions']} subscriptions reconciled, {$result['started']} started.");
+})->purpose('Issue subscription invoices, mark past due subscriptions and suspend tenants that did not pay');
+Schedule::command('billing:run')->dailyAt('05:00')->onOneServer();

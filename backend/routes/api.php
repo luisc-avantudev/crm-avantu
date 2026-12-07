@@ -16,11 +16,15 @@ use App\Domain\Accounts\Http\Controllers\OrderIngestionController;
 use App\Domain\Accounts\Http\Controllers\PriceListController;
 use App\Domain\Accounts\Http\Controllers\ProductController;
 use App\Domain\Accounts\Http\Controllers\TenantExportController;
+use App\Domain\Admin\Http\Controllers\IndustryPackController;
 use App\Domain\Admin\Http\Controllers\PlanController;
 use App\Domain\Admin\Http\Controllers\TenantAdminController;
+use App\Domain\Admin\Http\Controllers\TenantBillingController;
 use App\Domain\Admin\Http\Middleware\EnsureSuperadmin;
 use App\Domain\Analytics\Http\Controllers\AnalyticsController;
 use App\Domain\Audit\Http\Controllers\AuditLogController;
+use App\Domain\Billing\Http\Controllers\BillingController;
+use App\Domain\Billing\Http\Controllers\BillingWebhookController;
 use App\Domain\Communications\Http\Controllers\CommunicationJourneyController;
 use App\Domain\Communications\Http\Controllers\CommunicationMessageController;
 use App\Domain\Communications\Http\Controllers\CommunicationSettingsController;
@@ -43,6 +47,7 @@ use App\Domain\Integrations\Http\Controllers\ReservationController;
 use App\Domain\Integrations\Http\Controllers\StockAlertController;
 use App\Domain\Integrations\Http\Controllers\WebhookEndpointController;
 use App\Domain\Integrations\Http\Middleware\AuthenticateApiKey;
+use App\Domain\Onboarding\Http\Controllers\OnboardingController;
 use App\Domain\Repurchase\Http\Controllers\CrossSellRuleController;
 use App\Domain\Repurchase\Http\Controllers\NextBestActionController;
 use App\Domain\Repurchase\Http\Controllers\RepurchaseLinkController;
@@ -69,6 +74,9 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
+
+// Payment confirmations from the subscription billing gateway (signed). See docs/billing.md.
+Route::post('webhooks/billing', BillingWebhookController::class)->middleware('throttle:webhooks');
 
 // Web-to-lead form of the tenant's website (token in X-Form-Token). See docs/sales.md.
 Route::post('forms/leads/{tenantSlug}', LeadCaptureController::class)->middleware('throttle:lead-forms')->where('tenantSlug', '[a-z0-9-]+');
@@ -108,9 +116,20 @@ Route::middleware('auth:sanctum')->group(function () {
     /*
     | Tenant API: the X-Tenant header selects the tenant (README section 6).
     */
-    Route::middleware([ResolveTenant::class, 'throttle:tenant'])->group(function () {
+    // Also open while the tenant is suspended: the front shows why and how to pay.
+    Route::middleware([ResolveTenant::class.':'.ResolveTenant::ALLOW_SUSPENDED, 'throttle:tenant'])->group(function () {
         Route::get('tenant', [CurrentTenantController::class, 'show']);
+        Route::get('billing', [BillingController::class, 'show']);
+    });
+
+    Route::middleware([ResolveTenant::class, 'throttle:tenant'])->group(function () {
         Route::patch('tenant', [CurrentTenantController::class, 'update']);
+        Route::put('billing', [BillingController::class, 'update']);
+        Route::get('onboarding', [OnboardingController::class, 'show']);
+        Route::post('onboarding/steps/{step}/skip', [OnboardingController::class, 'skip'])->where('step', '[a-z_]+');
+        Route::post('onboarding/steps/{step}/confirm', [OnboardingController::class, 'confirm'])->where('step', '[a-z_]+');
+        Route::post('onboarding/industry-pack', [OnboardingController::class, 'applyPack']);
+        Route::post('onboarding/finish', [OnboardingController::class, 'finish']);
 
         Route::get('accounts', [AccountController::class, 'index']);
         Route::post('accounts', [AccountController::class, 'store']);
@@ -284,5 +303,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('tenants/{tenant}', [TenantAdminController::class, 'show']);
         Route::patch('tenants/{tenant}', [TenantAdminController::class, 'update']);
         Route::delete('tenants/{tenant}', [TenantAdminController::class, 'destroy']);
+        Route::get('industry-packs', [IndustryPackController::class, 'index']);
+        Route::post('tenants/{tenant}/industry-pack', [IndustryPackController::class, 'apply']);
+        Route::get('tenants/{tenant}/billing', [TenantBillingController::class, 'show']);
+        Route::patch('tenants/{tenant}/billing', [TenantBillingController::class, 'update']);
+        Route::post('tenants/{tenant}/invoices/{invoice}/pay', [TenantBillingController::class, 'pay'])->whereNumber('invoice');
+        Route::post('tenants/{tenant}/invoices/{invoice}/void', [TenantBillingController::class, 'void'])->whereNumber('invoice');
+        Route::post('billing/run', [TenantBillingController::class, 'run']);
     });
 });

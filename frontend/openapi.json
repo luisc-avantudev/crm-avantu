@@ -4424,7 +4424,7 @@
         },
         "/commercial/inbox-settings": {
             "get": {
-                "operationId": "domain.accounts.commercialInbox.settings_61",
+                "operationId": "domain.accounts.commercialInbox.settings_69",
                 "tags": [
                     "Bandeja comercial",
                     "CommercialInbox"
@@ -4628,7 +4628,7 @@
                 }
             },
             "put": {
-                "operationId": "domain.accounts.commercialInbox.settings_62",
+                "operationId": "domain.accounts.commercialInbox.settings_70",
                 "tags": [
                     "Bandeja comercial",
                     "CommercialInbox"
@@ -10113,7 +10113,7 @@
         },
         "/insights/scoring-rules": {
             "get": {
-                "operationId": "domain.insights.insights.scoringRules_156",
+                "operationId": "domain.insights.insights.scoringRules_164",
                 "tags": [
                     "Inteligencia de compra",
                     "Insights"
@@ -10242,7 +10242,7 @@
                 }
             },
             "put": {
-                "operationId": "domain.insights.insights.scoringRules_157",
+                "operationId": "domain.insights.insights.scoringRules_165",
                 "tags": [
                     "Inteligencia de compra",
                     "Insights"
@@ -11954,6 +11954,1312 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/onboarding": {
+            "get": {
+                "operationId": "onboarding.show",
+                "summary": "The checklist, and the packs the tenant can choose while it has none",
+                "tags": [
+                    "Primeros pasos",
+                    "Onboarding"
+                ],
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]*$",
+                            "maxLength": 60
+                        }
+                    },
+                    {
+                        "name": "name",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 120
+                        }
+                    },
+                    {
+                        "name": "description",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 500
+                        }
+                    },
+                    {
+                        "name": "version",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "requires_modules[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "b2c",
+                                    "b2b",
+                                    "analytics"
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "name": "optional_modules[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "b2c",
+                                    "b2b",
+                                    "analytics"
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "name": "recommended_plan",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "starter",
+                                "growth",
+                                "enterprise"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "highlights[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "maxLength": 160
+                            },
+                            "maxItems": 8
+                        }
+                    },
+                    {
+                        "name": "account_fields",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_]*$",
+                                        "maxLength": 80
+                                    },
+                                    "label": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "text",
+                                            "number",
+                                            "date",
+                                            "boolean",
+                                            "email",
+                                            "select"
+                                        ]
+                                    },
+                                    "is_required": {
+                                        "type": "boolean"
+                                    },
+                                    "options": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "maxLength": 120
+                                        }
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "label",
+                                    "type"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "custom_objects",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 60
+                                    },
+                                    "label": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "plural_label": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "is_catalog": {
+                                        "type": "boolean"
+                                    },
+                                    "fields": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "key": {
+                                                    "type": "string",
+                                                    "pattern": "^[a-z][a-z0-9_]*$",
+                                                    "maxLength": 80
+                                                },
+                                                "label": {
+                                                    "type": "string",
+                                                    "maxLength": 120
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "text",
+                                                        "number",
+                                                        "date",
+                                                        "boolean",
+                                                        "email",
+                                                        "select",
+                                                        "calculated"
+                                                    ]
+                                                },
+                                                "required": {
+                                                    "type": "boolean"
+                                                },
+                                                "options": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "maxItems": 100
+                                                },
+                                                "formula": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "key",
+                                                "label",
+                                                "type"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "label",
+                                    "plural_label"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "price_lists",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 60
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "name"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "pipelines",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "is_default": {
+                                        "type": "boolean"
+                                    },
+                                    "stages": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "name": {
+                                                    "type": "string",
+                                                    "maxLength": 120
+                                                },
+                                                "kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "open",
+                                                        "won",
+                                                        "lost"
+                                                    ]
+                                                },
+                                                "probability": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 100
+                                                }
+                                            },
+                                            "required": [
+                                                "name",
+                                                "kind",
+                                                "probability"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "required": [
+                                    "name"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "segments",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 80
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "description": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
+                                    "rules": {
+                                        "type": "object",
+                                        "properties": {
+                                            "operator": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "and",
+                                                    "or"
+                                                ]
+                                            },
+                                            "conditions": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "field": {
+                                                            "type": "string",
+                                                            "maxLength": 120
+                                                        },
+                                                        "operator": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "=",
+                                                                "!=",
+                                                                ">",
+                                                                ">=",
+                                                                "<",
+                                                                "<=",
+                                                                "contains",
+                                                                "is_set",
+                                                                "is_not_set"
+                                                            ]
+                                                        },
+                                                        "value": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "maxLength": 255
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "field",
+                                                        "operator"
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        "required": [
+                                            "operator"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "name"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "templates",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 80
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "channel": {
+                                        "type": "string",
+                                        "enum": [
+                                            "email",
+                                            "sms",
+                                            "whatsapp"
+                                        ]
+                                    },
+                                    "subject": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "body": {
+                                        "type": "string",
+                                        "maxLength": 20000
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "name",
+                                    "channel",
+                                    "body"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "journeys",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 80
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "template": {
+                                        "type": "string"
+                                    },
+                                    "anchor": {
+                                        "type": "string",
+                                        "enum": [
+                                            "next_estimated_at",
+                                            "reminder_at"
+                                        ]
+                                    },
+                                    "offset_days": {
+                                        "type": "integer",
+                                        "minimum": -60,
+                                        "maximum": 60
+                                    },
+                                    "segment": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "holdout_percent": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 50
+                                    },
+                                    "conversion_window_days": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 90
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "name",
+                                    "template",
+                                    "anchor",
+                                    "offset_days"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "cross_sell_rules",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "if_category": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "suggest_category": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "conditions": {
+                                        "type": "object",
+                                        "properties": {
+                                            "within_days": {
+                                                "type": "string"
+                                            },
+                                            "min_days_since": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    },
+                                    "priority": {
+                                        "type": "integer",
+                                        "minimum": -100,
+                                        "maximum": 100
+                                    }
+                                },
+                                "required": [
+                                    "name",
+                                    "if_category",
+                                    "suggest_category"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "settings",
+                        "in": "query",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "commercial_inbox": {
+                                    "type": "object",
+                                    "properties": {
+                                        "upcoming_replenishment": {
+                                            "type": "string"
+                                        },
+                                        "overdue_repurchase": {
+                                            "type": "string"
+                                        },
+                                        "lagging_segments": {
+                                            "type": "string"
+                                        },
+                                        "upsell": {
+                                            "type": "string"
+                                        },
+                                        "default_channel": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "steps": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "type": "string"
+                                                            },
+                                                            "title": {
+                                                                "type": "string"
+                                                            },
+                                                            "description": {
+                                                                "type": "string"
+                                                            },
+                                                            "href": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "done": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "skipped": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "title",
+                                                            "description",
+                                                            "href",
+                                                            "done",
+                                                            "skipped"
+                                                        ]
+                                                    }
+                                                },
+                                                "done": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "percent": {
+                                                    "type": "integer"
+                                                },
+                                                "completed": {
+                                                    "type": "boolean"
+                                                },
+                                                "completed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "started_at": {
+                                                    "type": "string"
+                                                },
+                                                "minutes_to_complete": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "industry_pack": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "available_packs": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "additionalProperties": {}
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "steps",
+                                                "done",
+                                                "total",
+                                                "percent",
+                                                "completed",
+                                                "completed_at",
+                                                "started_at",
+                                                "minutes_to_complete",
+                                                "industry_pack",
+                                                "available_packs"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/onboarding/steps/{step}/skip": {
+            "post": {
+                "operationId": "onboarding.skip",
+                "summary": "Skip a step (or undo the skip with skipped=false)",
+                "tags": [
+                    "Primeros pasos",
+                    "Onboarding"
+                ],
+                "parameters": [
+                    {
+                        "name": "step",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/IndustryPacks"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "skipped": {
+                                                "type": "boolean",
+                                                "default": true
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "steps": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "done": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "percent": {
+                                                    "type": "integer"
+                                                },
+                                                "completed": {
+                                                    "type": "boolean"
+                                                },
+                                                "completed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "started_at": {
+                                                    "type": "string"
+                                                },
+                                                "minutes_to_complete": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "industry_pack": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "available_packs": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "steps",
+                                                "done",
+                                                "total",
+                                                "percent",
+                                                "completed",
+                                                "completed_at",
+                                                "started_at",
+                                                "minutes_to_complete",
+                                                "industry_pack",
+                                                "available_packs"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/onboarding/steps/{step}/confirm": {
+            "post": {
+                "operationId": "onboarding.confirm",
+                "summary": "Confirm a step that is not detected from data (the company details)",
+                "tags": [
+                    "Primeros pasos",
+                    "Onboarding"
+                ],
+                "parameters": [
+                    {
+                        "name": "step",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IndustryPacks"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "steps": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "done": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "percent": {
+                                                    "type": "integer"
+                                                },
+                                                "completed": {
+                                                    "type": "boolean"
+                                                },
+                                                "completed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "started_at": {
+                                                    "type": "string"
+                                                },
+                                                "minutes_to_complete": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "industry_pack": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "available_packs": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "steps",
+                                                "done",
+                                                "total",
+                                                "percent",
+                                                "completed",
+                                                "completed_at",
+                                                "started_at",
+                                                "minutes_to_complete",
+                                                "industry_pack",
+                                                "available_packs"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/onboarding/industry-pack": {
+            "post": {
+                "operationId": "onboarding.applyPack",
+                "summary": "Apply an industry pack chosen by the tenant (only while it has none)",
+                "tags": [
+                    "Primeros pasos",
+                    "Onboarding"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/IndustryPacks"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "industry_pack": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "distribucion-b2b",
+                                                    "retail-general",
+                                                    "retail-mascotas",
+                                                    "servicios-b2b"
+                                                ]
+                                            }
+                                        },
+                                        "required": [
+                                            "industry_pack"
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "steps": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "done": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "percent": {
+                                                    "type": "integer"
+                                                },
+                                                "completed": {
+                                                    "type": "boolean"
+                                                },
+                                                "completed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "started_at": {
+                                                    "type": "string"
+                                                },
+                                                "minutes_to_complete": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "industry_pack": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "available_packs": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "steps",
+                                                "done",
+                                                "total",
+                                                "percent",
+                                                "completed",
+                                                "completed_at",
+                                                "started_at",
+                                                "minutes_to_complete",
+                                                "industry_pack",
+                                                "available_packs"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/onboarding/finish": {
+            "post": {
+                "operationId": "onboarding.finish",
+                "summary": "Finish onboarding now, even with steps left (hides the guide)",
+                "tags": [
+                    "Primeros pasos",
+                    "Onboarding"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IndustryPacks"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "steps": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "done": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "percent": {
+                                                    "type": "integer"
+                                                },
+                                                "completed": {
+                                                    "type": "boolean"
+                                                },
+                                                "completed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "started_at": {
+                                                    "type": "string"
+                                                },
+                                                "minutes_to_complete": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "industry_pack": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "available_packs": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "steps",
+                                                "done",
+                                                "total",
+                                                "percent",
+                                                "completed",
+                                                "completed_at",
+                                                "started_at",
+                                                "minutes_to_complete",
+                                                "industry_pack",
+                                                "available_packs"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -15921,12 +17227,59 @@
                                         },
                                         "default": {
                                             "type": "string"
+                                        },
+                                        "currency": {
+                                            "type": "string"
+                                        },
+                                        "catalog": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "key": {
+                                                        "type": "string"
+                                                    },
+                                                    "label": {
+                                                        "type": "string"
+                                                    },
+                                                    "modules": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "limits": {
+                                                        "type": "object",
+                                                        "additionalProperties": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "prices": {
+                                                        "type": "object",
+                                                        "additionalProperties": {
+                                                            "type": "number"
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "key",
+                                                    "label",
+                                                    "modules",
+                                                    "limits",
+                                                    "prices"
+                                                ]
+                                            }
                                         }
                                     },
                                     "required": [
                                         "plans",
                                         "modules",
-                                        "default"
+                                        "default",
+                                        "currency",
+                                        "catalog"
                                     ]
                                 }
                             }
@@ -15967,7 +17320,17 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/components/schemas/AdminTenantResource"
+                                                "allOf": [
+                                                    {
+                                                        "$ref": "#/components/schemas/AdminTenantResource"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "subscription"
+                                                        ]
+                                                    }
+                                                ]
                                             }
                                         },
                                         "links": {
@@ -16127,7 +17490,17 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/AdminTenantResource"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/AdminTenantResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "subscription"
+                                                    ]
+                                                }
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -16174,7 +17547,17 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/AdminTenantResource"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/AdminTenantResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "subscription"
+                                                    ]
+                                                }
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -16228,7 +17611,17 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/AdminTenantResource"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/AdminTenantResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "subscription"
+                                                    ]
+                                                }
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -16309,6 +17702,1452 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/industry-packs": {
+            "get": {
+                "operationId": "industryPack.index",
+                "summary": "Available packs and what each one brings",
+                "tags": [
+                    "Superadmin",
+                    "IndustryPack"
+                ],
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]*$",
+                            "maxLength": 60
+                        }
+                    },
+                    {
+                        "name": "name",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 120
+                        }
+                    },
+                    {
+                        "name": "description",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 500
+                        }
+                    },
+                    {
+                        "name": "version",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "requires_modules[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "b2c",
+                                    "b2b",
+                                    "analytics"
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "name": "optional_modules[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "b2c",
+                                    "b2b",
+                                    "analytics"
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "name": "recommended_plan",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "starter",
+                                "growth",
+                                "enterprise"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "highlights[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "maxLength": 160
+                            },
+                            "maxItems": 8
+                        }
+                    },
+                    {
+                        "name": "account_fields",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_]*$",
+                                        "maxLength": 80
+                                    },
+                                    "label": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "text",
+                                            "number",
+                                            "date",
+                                            "boolean",
+                                            "email",
+                                            "select"
+                                        ]
+                                    },
+                                    "is_required": {
+                                        "type": "boolean"
+                                    },
+                                    "options": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "maxLength": 120
+                                        }
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "label",
+                                    "type"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "custom_objects",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 60
+                                    },
+                                    "label": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "plural_label": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "is_catalog": {
+                                        "type": "boolean"
+                                    },
+                                    "fields": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "key": {
+                                                    "type": "string",
+                                                    "pattern": "^[a-z][a-z0-9_]*$",
+                                                    "maxLength": 80
+                                                },
+                                                "label": {
+                                                    "type": "string",
+                                                    "maxLength": 120
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "text",
+                                                        "number",
+                                                        "date",
+                                                        "boolean",
+                                                        "email",
+                                                        "select",
+                                                        "calculated"
+                                                    ]
+                                                },
+                                                "required": {
+                                                    "type": "boolean"
+                                                },
+                                                "options": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "maxItems": 100
+                                                },
+                                                "formula": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "key",
+                                                "label",
+                                                "type"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "label",
+                                    "plural_label"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "price_lists",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 60
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "name"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "pipelines",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "is_default": {
+                                        "type": "boolean"
+                                    },
+                                    "stages": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "name": {
+                                                    "type": "string",
+                                                    "maxLength": 120
+                                                },
+                                                "kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "open",
+                                                        "won",
+                                                        "lost"
+                                                    ]
+                                                },
+                                                "probability": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 100
+                                                }
+                                            },
+                                            "required": [
+                                                "name",
+                                                "kind",
+                                                "probability"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "required": [
+                                    "name"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "segments",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 80
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "description": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
+                                    "rules": {
+                                        "type": "object",
+                                        "properties": {
+                                            "operator": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "and",
+                                                    "or"
+                                                ]
+                                            },
+                                            "conditions": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "field": {
+                                                            "type": "string",
+                                                            "maxLength": 120
+                                                        },
+                                                        "operator": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "=",
+                                                                "!=",
+                                                                ">",
+                                                                ">=",
+                                                                "<",
+                                                                "<=",
+                                                                "contains",
+                                                                "is_set",
+                                                                "is_not_set"
+                                                            ]
+                                                        },
+                                                        "value": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "maxLength": 255
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "field",
+                                                        "operator"
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        "required": [
+                                            "operator"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "name"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "templates",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 80
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "channel": {
+                                        "type": "string",
+                                        "enum": [
+                                            "email",
+                                            "sms",
+                                            "whatsapp"
+                                        ]
+                                    },
+                                    "subject": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "body": {
+                                        "type": "string",
+                                        "maxLength": 20000
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "name",
+                                    "channel",
+                                    "body"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "journeys",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_-]*$",
+                                        "maxLength": 80
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "template": {
+                                        "type": "string"
+                                    },
+                                    "anchor": {
+                                        "type": "string",
+                                        "enum": [
+                                            "next_estimated_at",
+                                            "reminder_at"
+                                        ]
+                                    },
+                                    "offset_days": {
+                                        "type": "integer",
+                                        "minimum": -60,
+                                        "maximum": 60
+                                    },
+                                    "segment": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "holdout_percent": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 50
+                                    },
+                                    "conversion_window_days": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 90
+                                    }
+                                },
+                                "required": [
+                                    "key",
+                                    "name",
+                                    "template",
+                                    "anchor",
+                                    "offset_days"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "cross_sell_rules",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "if_category": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "suggest_category": {
+                                        "type": "string",
+                                        "maxLength": 160
+                                    },
+                                    "conditions": {
+                                        "type": "object",
+                                        "properties": {
+                                            "within_days": {
+                                                "type": "string"
+                                            },
+                                            "min_days_since": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    },
+                                    "priority": {
+                                        "type": "integer",
+                                        "minimum": -100,
+                                        "maximum": 100
+                                    }
+                                },
+                                "required": [
+                                    "name",
+                                    "if_category",
+                                    "suggest_category"
+                                ]
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    },
+                    {
+                        "name": "settings",
+                        "in": "query",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "commercial_inbox": {
+                                    "type": "object",
+                                    "properties": {
+                                        "upcoming_replenishment": {
+                                            "type": "string"
+                                        },
+                                        "overdue_repurchase": {
+                                            "type": "string"
+                                        },
+                                        "lagging_segments": {
+                                            "type": "string"
+                                        },
+                                        "upsell": {
+                                            "type": "string"
+                                        },
+                                        "default_channel": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "x-deepObject-style": "qs"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "key": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "description": {
+                                                        "type": "string"
+                                                    },
+                                                    "requires_modules": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "optional_modules": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "recommended_plan": {
+                                                        "type": "string"
+                                                    },
+                                                    "highlights": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "counts": {
+                                                        "type": "object",
+                                                        "additionalProperties": {
+                                                            "type": "integer"
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "key",
+                                                    "name",
+                                                    "description",
+                                                    "requires_modules",
+                                                    "optional_modules",
+                                                    "recommended_plan",
+                                                    "highlights",
+                                                    "counts"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/tenants/{tenant}/industry-pack": {
+            "post": {
+                "operationId": "industryPack.apply",
+                "summary": "Apply a pack to an existing tenant. It only adds what the tenant does not have yet",
+                "tags": [
+                    "Superadmin",
+                    "IndustryPack"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/IndustryPacks"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "industry_pack": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "distribucion-b2b",
+                                                    "retail-general",
+                                                    "retail-mascotas",
+                                                    "servicios-b2b"
+                                                ]
+                                            }
+                                        },
+                                        "required": [
+                                            "industry_pack"
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AdminTenantResource"
+                                        },
+                                        "created": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "integer"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "created"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/tenants/{tenant}/billing": {
+            "get": {
+                "operationId": "tenantBilling.show",
+                "summary": "Subscription and invoices of a tenant",
+                "tags": [
+                    "Superadmin",
+                    "TenantBilling"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "subscription": {
+                                                    "$ref": "#/components/schemas/SubscriptionResource"
+                                                },
+                                                "invoices": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/SubscriptionInvoiceResource"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "subscription",
+                                                "invoices"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "tenantBilling.update",
+                "summary": "Change the billing cycle, a negotiated price, the trial end or the billing details.\nA new price applies from the next invoice",
+                "tags": [
+                    "Superadmin",
+                    "TenantBilling"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "billing_cycle": {
+                                        "type": "string",
+                                        "enum": [
+                                            "monthly",
+                                            "yearly"
+                                        ]
+                                    },
+                                    "price": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 999999999999
+                                    },
+                                    "trial_ends_at": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
+                                    "billing_name": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "billing_email": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "email",
+                                        "maxLength": 255
+                                    },
+                                    "billing_tax_id": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 40
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SubscriptionResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SubscriptionResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/tenants/{tenant}/invoices/{invoice}/pay": {
+            "post": {
+                "operationId": "tenantBilling.pay",
+                "summary": "Record the payment of an invoice (transfer, cash, a gateway without webhook)",
+                "tags": [
+                    "Superadmin",
+                    "TenantBilling"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "invoice",
+                        "in": "path",
+                        "required": true,
+                        "description": "The invoice ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "payment_method": {
+                                        "type": "string",
+                                        "maxLength": 60
+                                    },
+                                    "reference": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "paid_at": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    }
+                                },
+                                "required": [
+                                    "payment_method"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SubscriptionInvoiceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SubscriptionInvoiceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/tenants/{tenant}/invoices/{invoice}/void": {
+            "post": {
+                "operationId": "tenantBilling.void",
+                "summary": "Void an open invoice",
+                "tags": [
+                    "Superadmin",
+                    "TenantBilling"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "invoice",
+                        "in": "path",
+                        "required": true,
+                        "description": "The invoice ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "notes": {
+                                        "type": "string",
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "notes"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SubscriptionInvoiceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SubscriptionInvoiceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/billing/run": {
+            "post": {
+                "operationId": "tenantBilling.run",
+                "summary": "Run the billing cycle now for every tenant (it also runs every day at 05:00)",
+                "tags": [
+                    "Superadmin",
+                    "TenantBilling"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "subscriptions": {
+                                                    "type": "integer"
+                                                },
+                                                "started": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "subscriptions",
+                                                "started"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/webhooks/billing": {
+            "post": {
+                "operationId": "billing.billingWebhook",
+                "tags": [
+                    "Suscripci\u00f3n",
+                    "BillingWebhook"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "invoice": {
+                                        "type": "string",
+                                        "maxLength": 30
+                                    },
+                                    "status": {
+                                        "type": "string",
+                                        "enum": [
+                                            "paid",
+                                            "failed"
+                                        ]
+                                    },
+                                    "reference": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "method": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 60
+                                    },
+                                    "paid_at": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    }
+                                },
+                                "required": [
+                                    "invoice",
+                                    "status"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "invoice": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "open",
+                                                        "paid",
+                                                        "void"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "invoice",
+                                                "status"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                "Firma inv\u00e1lida."
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/billing": {
+            "get": {
+                "operationId": "billing.show",
+                "summary": "Subscription, latest invoices and how to pay",
+                "tags": [
+                    "Suscripci\u00f3n",
+                    "Billing"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "subscription": {
+                                                    "$ref": "#/components/schemas/SubscriptionResource"
+                                                },
+                                                "invoices": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/SubscriptionInvoiceResource"
+                                                    }
+                                                },
+                                                "balance_due": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "required": [
+                                                "subscription",
+                                                "invoices",
+                                                "balance_due"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "billing.update",
+                "summary": "Who the invoices are made out to",
+                "tags": [
+                    "Suscripci\u00f3n",
+                    "Billing"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "billing_name": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "billing_email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "maxLength": 255
+                                    },
+                                    "billing_tax_id": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 40
+                                    }
+                                },
+                                "required": [
+                                    "billing_name",
+                                    "billing_email"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SubscriptionResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SubscriptionResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -20954,6 +23793,47 @@
                     "users_count": {
                         "type": "integer"
                     },
+                    "industry_pack": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "pack_applied_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "trial_ends_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "onboarding_completed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "onboarding_minutes": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Minutes from creation to the end of onboarding (exit criterion: under 60)."
+                    },
+                    "subscription": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SubscriptionResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "created_at": {
                         "type": "string"
                     }
@@ -20970,6 +23850,11 @@
                     "limits",
                     "features",
                     "modules",
+                    "industry_pack",
+                    "pack_applied_at",
+                    "trial_ends_at",
+                    "onboarding_completed_at",
+                    "onboarding_minutes",
                     "created_at"
                 ],
                 "title": "AdminTenantResource"
@@ -21586,6 +24471,52 @@
                     },
                     "support_access": {
                         "type": "boolean"
+                    },
+                    "industry_pack": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "onboarding_pending": {
+                        "type": "boolean",
+                        "description": "Whether the guided onboarding is still open (only shown to who can manage settings)."
+                    },
+                    "billing": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Subscription state for the banners, for who can manage settings (null otherwise).",
+                        "properties": {
+                            "status": {
+                                "type": "string"
+                            },
+                            "trial_ends_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "past_due_since": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "suspends_on": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "status",
+                            "trial_ends_at",
+                            "past_due_since",
+                            "suspends_on"
+                        ]
                     }
                 },
                 "required": [
@@ -21599,7 +24530,10 @@
                     "features",
                     "permissions",
                     "roles",
-                    "support_access"
+                    "support_access",
+                    "industry_pack",
+                    "onboarding_pending",
+                    "billing"
                 ],
                 "title": "CurrentTenantResource"
             },
@@ -21863,6 +24797,549 @@
                     "updated_at"
                 ],
                 "title": "FieldDefinitionResource"
+            },
+            "IndustryPacks": {
+                "type": "object",
+                "description": "Industry packs: initial configuration applied when a tenant is created\n(README, section 11). They are data, not code: one JSON file per pack in\nbackend/packs/, checked against the format below (docs/industry-packs.md).",
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]*$",
+                        "maxLength": 60
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "version": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "requires_modules": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "b2c",
+                                "b2b",
+                                "analytics"
+                            ]
+                        }
+                    },
+                    "optional_modules": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "b2c",
+                                "b2b",
+                                "analytics"
+                            ]
+                        }
+                    },
+                    "recommended_plan": {
+                        "type": "string",
+                        "enum": [
+                            "starter",
+                            "growth",
+                            "enterprise"
+                        ]
+                    },
+                    "highlights": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 160
+                        },
+                        "maxItems": 8
+                    },
+                    "account_fields": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]*$",
+                                    "maxLength": 80
+                                },
+                                "label": {
+                                    "type": "string",
+                                    "maxLength": 120
+                                },
+                                "type": {
+                                    "type": "string",
+                                    "enum": [
+                                        "text",
+                                        "number",
+                                        "date",
+                                        "boolean",
+                                        "email",
+                                        "select"
+                                    ]
+                                },
+                                "is_required": {
+                                    "type": "boolean"
+                                },
+                                "options": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "maxItems": 100
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "label",
+                                "type"
+                            ]
+                        },
+                        "maxItems": 40,
+                        "uniqueItems": true
+                    },
+                    "custom_objects": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_-]*$",
+                                    "maxLength": 60
+                                },
+                                "label": {
+                                    "type": "string",
+                                    "maxLength": 120
+                                },
+                                "plural_label": {
+                                    "type": "string",
+                                    "maxLength": 120
+                                },
+                                "is_catalog": {
+                                    "type": "boolean"
+                                },
+                                "fields": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "key": {
+                                                "type": "string",
+                                                "pattern": "^[a-z][a-z0-9_]*$",
+                                                "maxLength": 80
+                                            },
+                                            "label": {
+                                                "type": "string",
+                                                "maxLength": 120
+                                            },
+                                            "type": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "text",
+                                                    "number",
+                                                    "date",
+                                                    "boolean",
+                                                    "email",
+                                                    "select",
+                                                    "calculated"
+                                                ]
+                                            },
+                                            "required": {
+                                                "type": "boolean"
+                                            },
+                                            "options": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "maxItems": 100
+                                            },
+                                            "formula": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        "required": [
+                                            "key",
+                                            "label",
+                                            "type"
+                                        ]
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 60
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "label",
+                                "plural_label",
+                                "fields"
+                            ]
+                        },
+                        "maxItems": 10,
+                        "uniqueItems": true
+                    },
+                    "price_lists": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_-]*$",
+                                    "maxLength": 60
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "maxLength": 120
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "name"
+                            ]
+                        },
+                        "maxItems": 10,
+                        "uniqueItems": true
+                    },
+                    "pipelines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string",
+                                    "maxLength": 120
+                                },
+                                "is_default": {
+                                    "type": "boolean"
+                                },
+                                "stages": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {
+                                                "type": "string",
+                                                "maxLength": 120
+                                            },
+                                            "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "open",
+                                                    "won",
+                                                    "lost"
+                                                ]
+                                            },
+                                            "probability": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                            }
+                                        },
+                                        "required": [
+                                            "name",
+                                            "kind",
+                                            "probability"
+                                        ]
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 20
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "stages"
+                            ]
+                        },
+                        "maxItems": 5,
+                        "uniqueItems": true
+                    },
+                    "segments": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_-]*$",
+                                    "maxLength": 80
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "maxLength": 160
+                                },
+                                "description": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 2000
+                                },
+                                "rules": {
+                                    "type": "object",
+                                    "properties": {
+                                        "operator": {
+                                            "type": "string",
+                                            "enum": [
+                                                "and",
+                                                "or"
+                                            ]
+                                        },
+                                        "conditions": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "field": {
+                                                        "type": "string",
+                                                        "maxLength": 120
+                                                    },
+                                                    "operator": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "=",
+                                                            "!=",
+                                                            ">",
+                                                            ">=",
+                                                            "<",
+                                                            "<=",
+                                                            "contains",
+                                                            "is_set",
+                                                            "is_not_set"
+                                                        ]
+                                                    },
+                                                    "value": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "maxLength": 255
+                                                    }
+                                                },
+                                                "required": [
+                                                    "field",
+                                                    "operator"
+                                                ]
+                                            },
+                                            "minItems": 1,
+                                            "maxItems": 30
+                                        }
+                                    },
+                                    "required": [
+                                        "operator",
+                                        "conditions"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "name",
+                                "rules"
+                            ]
+                        },
+                        "maxItems": 20,
+                        "uniqueItems": true
+                    },
+                    "templates": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_-]*$",
+                                    "maxLength": 80
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "maxLength": 160
+                                },
+                                "channel": {
+                                    "type": "string",
+                                    "enum": [
+                                        "email",
+                                        "sms",
+                                        "whatsapp"
+                                    ]
+                                },
+                                "subject": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 255
+                                },
+                                "body": {
+                                    "type": "string",
+                                    "maxLength": 20000
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "name",
+                                "channel",
+                                "body"
+                            ]
+                        },
+                        "maxItems": 30,
+                        "uniqueItems": true
+                    },
+                    "journeys": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_-]*$",
+                                    "maxLength": 80
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "maxLength": 160
+                                },
+                                "template": {
+                                    "type": "string"
+                                },
+                                "anchor": {
+                                    "type": "string",
+                                    "enum": [
+                                        "next_estimated_at",
+                                        "reminder_at"
+                                    ]
+                                },
+                                "offset_days": {
+                                    "type": "integer",
+                                    "minimum": -60,
+                                    "maximum": 60
+                                },
+                                "segment": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "holdout_percent": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 50
+                                },
+                                "conversion_window_days": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 90
+                                }
+                            },
+                            "required": [
+                                "key",
+                                "name",
+                                "template",
+                                "anchor",
+                                "offset_days"
+                            ]
+                        },
+                        "maxItems": 30,
+                        "uniqueItems": true
+                    },
+                    "cross_sell_rules": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string",
+                                    "maxLength": 160
+                                },
+                                "if_category": {
+                                    "type": "string",
+                                    "maxLength": 160
+                                },
+                                "suggest_category": {
+                                    "type": "string",
+                                    "maxLength": 160
+                                },
+                                "conditions": {
+                                    "type": "object",
+                                    "properties": {
+                                        "within_days": {
+                                            "type": "string"
+                                        },
+                                        "min_days_since": {
+                                            "type": "string"
+                                        }
+                                    }
+                                },
+                                "priority": {
+                                    "type": "integer",
+                                    "minimum": -100,
+                                    "maximum": 100
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "if_category",
+                                "suggest_category"
+                            ]
+                        },
+                        "maxItems": 30,
+                        "uniqueItems": true
+                    },
+                    "settings": {
+                        "type": "object",
+                        "properties": {
+                            "sales": {
+                                "type": "string"
+                            },
+                            "repurchase": {
+                                "type": "string"
+                            },
+                            "analytics": {
+                                "type": "string"
+                            },
+                            "scoring_rules": {
+                                "type": "string"
+                            },
+                            "commercial_inbox": {
+                                "type": "object",
+                                "properties": {
+                                    "upcoming_replenishment": {
+                                        "type": "string"
+                                    },
+                                    "overdue_repurchase": {
+                                        "type": "string"
+                                    },
+                                    "lagging_segments": {
+                                        "type": "string"
+                                    },
+                                    "upsell": {
+                                        "type": "string"
+                                    },
+                                    "default_channel": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "key",
+                    "name",
+                    "description",
+                    "version",
+                    "requires_modules",
+                    "recommended_plan"
+                ],
+                "title": "IndustryPacks"
             },
             "LeadRequest": {
                 "type": "object",
@@ -23901,6 +27378,26 @@
                     "status": {
                         "$ref": "#/components/schemas/TenantStatus"
                     },
+                    "industry_pack": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "distribucion-b2b",
+                            "retail-general",
+                            "retail-mascotas",
+                            "servicios-b2b",
+                            null
+                        ]
+                    },
+                    "billing_cycle": {
+                        "type": "string",
+                        "enum": [
+                            "monthly",
+                            "yearly"
+                        ]
+                    },
                     "owner_email": {
                         "type": "string",
                         "format": "email",
@@ -23959,6 +27456,209 @@
                     "role"
                 ],
                 "title": "StoreTenantUserRequest"
+            },
+            "SubscriptionInvoiceResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "plan": {
+                        "type": "string"
+                    },
+                    "period_start": {
+                        "type": "string"
+                    },
+                    "period_end": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "number"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "paid",
+                            "void"
+                        ]
+                    },
+                    "overdue": {
+                        "type": "boolean"
+                    },
+                    "due_on": {
+                        "type": "string"
+                    },
+                    "paid_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "payment_method": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "gateway_ref": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "checkout_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "plan",
+                    "period_start",
+                    "period_end",
+                    "amount",
+                    "currency",
+                    "status",
+                    "overdue",
+                    "due_on",
+                    "paid_at",
+                    "payment_method",
+                    "gateway_ref",
+                    "notes",
+                    "checkout_url"
+                ],
+                "title": "SubscriptionInvoiceResource"
+            },
+            "SubscriptionResource": {
+                "type": "object",
+                "properties": {
+                    "plan": {
+                        "type": "string"
+                    },
+                    "plan_label": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "trialing",
+                            "active",
+                            "past_due",
+                            "suspended",
+                            "canceled"
+                        ]
+                    },
+                    "billing_cycle": {
+                        "type": "string",
+                        "enum": [
+                            "monthly",
+                            "yearly"
+                        ]
+                    },
+                    "price": {
+                        "type": "number"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "trial_ends_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "current_period_start": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "current_period_end": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "past_due_since": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "suspends_on": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Day (Y-m-d) a past due subscription is suspended if it does not pay."
+                    },
+                    "suspended_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "gateway": {
+                        "type": "string"
+                    },
+                    "payment_instructions": {
+                        "type": "string"
+                    },
+                    "billing_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "billing_email": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "billing_tax_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "plan",
+                    "plan_label",
+                    "status",
+                    "billing_cycle",
+                    "price",
+                    "currency",
+                    "trial_ends_at",
+                    "current_period_start",
+                    "current_period_end",
+                    "past_due_since",
+                    "suspends_on",
+                    "suspended_at",
+                    "gateway",
+                    "payment_instructions",
+                    "billing_name",
+                    "billing_email",
+                    "billing_tax_id"
+                ],
+                "title": "SubscriptionResource"
             },
             "SyncInventoryRequest": {
                 "type": "object",
