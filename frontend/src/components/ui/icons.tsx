@@ -22,6 +22,7 @@ import {
   TrendingUp,
   CreditCard,
   Rocket,
+  Package,
 } from "lucide-react";
 
 import type { NavIcon } from "@/lib/navigation";
@@ -29,6 +30,7 @@ import type { NavIcon } from "@/lib/navigation";
 export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   billing: CreditCard,
   onboarding: Rocket,
+  packs: Package,
   home: House,
   users: Users,
   audit: ScrollText,

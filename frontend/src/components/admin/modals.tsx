@@ -1,0 +1,256 @@
+"use client";
+
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { InvoiceTable, SubscriptionFacts } from "@/components/saas/InvoiceTable";
+import { ActionButton, FieldError } from "@/components/ui/feedback";
+import { Modal, ModalActions } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
+import { errorMessage, requestApi } from "@/lib/api/client";
+import { formatDate, formatMoney } from "@/lib/format";
+import { type Billing, calendarDate, CYCLE_LABELS, type Invoice, type PackSummary, type PlanCatalogEntry, plansForPack } from "@/lib/saas";
+import { useAction } from "@/lib/useAction";
+
+import { REGIONAL, type Tenant } from "./data";
+
+/** A tenant's subscription: facts, price and cycle, invoices with payment and void actions. */
+export function BillingModal({ tenant, onClose, onChanged }: { tenant: Tenant | null; onClose: () => void; onChanged: () => Promise<void> }) {
+  const [billing, setBilling] = useState<Billing | null>(null);
+  const [action, setAction] = useState<{ invoice: Invoice; kind: "pay" | "void" } | null>(null);
+  const saving = useAction();
+  const acting = useAction();
+  const tenantId = tenant?.id;
+
+  const load = useCallback(async () => {
+    if (tenantId === undefined) return;
+    try {
+      setBilling((await requestApi<{ data: Billing }>(`/admin/tenants/${tenantId}/billing`)).data);
+    } catch (caught) {
+      toast.error(errorMessage(caught, "No se pudo cargar la suscripción."));
+    }
+  }, [tenantId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBilling(null);
+    setAction(null);
+    void load();
+  }, [load]);
+
+  async function saveTerms(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenant) return;
+    const form = new FormData(event.currentTarget);
+    const ok = await saving.run(
+      async () => {
+        await requestApi(`/admin/tenants/${tenant.id}/billing`, {
+          method: "PATCH",
+          body: JSON.stringify({ billing_cycle: String(form.get("billing_cycle")), price: Number(form.get("price")) }),
+        });
+      },
+      { success: "Condiciones guardadas. Aplican desde la próxima factura.", fallback: "No se pudieron guardar las condiciones." },
+    );
+    if (ok) {
+      await load();
+      await onChanged();
+    }
+  }
+
+  async function submitAction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenant || !action) return;
+    const form = new FormData(event.currentTarget);
+    const body =
+      action.kind === "pay"
+        ? { payment_method: String(form.get("payment_method") ?? ""), reference: String(form.get("reference") ?? "") || null }
+        : { notes: String(form.get("notes") ?? "") };
+    const ok = await acting.run(
+      async () => {
+        await requestApi(`/admin/tenants/${tenant.id}/invoices/${action.invoice.id}/${action.kind}`, { method: "POST", body: JSON.stringify(body) });
+      },
+      {
+        success: action.kind === "pay" ? `Pago de ${action.invoice.number} registrado.` : `${action.invoice.number} anulada.`,
+        fallback: "No se pudo actualizar la factura.",
+      },
+    );
+    if (ok) {
+      setAction(null);
+      await load();
+      await onChanged();
+    }
+  }
+
+  const subscription = billing?.subscription;
+
+  return (
+    <Modal
+      open={tenant !== null}
+      onClose={onClose}
+      busy={saving.pending || acting.pending}
+      size="xl"
+      title={tenant ? `Suscripción de ${tenant.name}` : "Suscripción"}
+      description="Plan, precio, facturas y pagos. Una factura vencida pasa a mora y, tras los días de gracia, suspende la empresa."
+    >
+      <div className="space-y-5">
+        {subscription ? <SubscriptionFacts subscription={subscription} regional={REGIONAL} /> : <div className="h-20 animate-pulse rounded-xl bg-brand-100/50" />}
+
+        {subscription && (
+          <form className="grid items-end gap-3 rounded-xl border border-line p-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={saveTerms} key={`${subscription.price}-${subscription.billing_cycle}`}>
+            <label className="field">
+              Ciclo
+              <Select name="billing_cycle" defaultValue={subscription.billing_cycle} options={Object.entries(CYCLE_LABELS).map(([value, label]) => ({ value, label }))} />
+            </label>
+            <label className="field">
+              Precio por ciclo ({subscription.currency})
+              <input className="input" name="price" type="number" min="0" step="1000" defaultValue={subscription.price} required />
+              <FieldError message={saving.error?.field("price")} />
+            </label>
+            <ActionButton type="submit" className="btn-secondary" pending={saving.pending} pendingLabel="Guardando…">
+              Guardar
+            </ActionButton>
+          </form>
+        )}
+
+        {subscription?.billing_email && (
+          <p className="text-sm text-muted">
+            Factura a <span className="font-medium text-ink">{subscription.billing_name}</span> · {subscription.billing_email}
+            {subscription.billing_tax_id ? ` · ${subscription.billing_tax_id}` : ""}
+          </p>
+        )}
+
+        <div className="overflow-x-auto rounded-xl border border-line">
+          <InvoiceTable
+            invoices={billing?.invoices ?? []}
+            regional={REGIONAL}
+            empty={billing ? "Aún no hay facturas." : "Cargando…"}
+            actions={(invoice) =>
+              invoice.status === "open" && (
+                <span className="inline-flex gap-1.5">
+                  <button type="button" className="btn-primary px-2.5 py-1" onClick={() => setAction({ invoice, kind: "pay" })}>
+                    Registrar pago
+                  </button>
+                  <button type="button" className="btn-ghost px-2.5 py-1 text-muted" onClick={() => setAction({ invoice, kind: "void" })}>
+                    Anular
+                  </button>
+                </span>
+              )
+            }
+          />
+        </div>
+
+        {action && (
+          <form className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4" onSubmit={submitAction}>
+            <p className="text-sm font-semibold text-ink">
+              {action.kind === "pay" ? "Registrar el pago de" : "Anular"} {action.invoice.number} ·{" "}
+              {formatMoney(action.invoice.amount, { ...REGIONAL, currency: action.invoice.currency })} · vence el {formatDate(calendarDate(action.invoice.due_on), { ...REGIONAL, currency: "COP" })}
+            </p>
+            {action.kind === "pay" ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="field">
+                  Medio de pago
+                  <input className="input" name="payment_method" defaultValue="Transferencia" required />
+                  <FieldError message={acting.error?.field("payment_method")} />
+                </label>
+                <label className="field">
+                  Referencia (opcional)
+                  <input className="input" name="reference" />
+                </label>
+              </div>
+            ) : (
+              <label className="field">
+                Motivo
+                <input className="input" name="notes" required placeholder="Error de facturación, cortesía…" />
+                <FieldError message={acting.error?.field("notes")} />
+              </label>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {acting.error && Object.keys(acting.error.errors).length === 0 && <p className="error-text mr-auto">{acting.error.message}</p>}
+              <button type="button" className="btn-secondary" disabled={acting.pending} onClick={() => setAction(null)}>
+                Cancelar
+              </button>
+              <ActionButton type="submit" className={action.kind === "pay" ? "btn-primary" : "btn-danger"} pending={acting.pending} pendingLabel="Guardando…">
+                {action.kind === "pay" ? "Confirmar pago" : "Anular factura"}
+              </ActionButton>
+            </div>
+          </form>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/** Applies an industry pack to an existing tenant (only adds what it lacks). */
+export function ApplyPackModal({
+  tenant,
+  packs,
+  plans,
+  onClose,
+  onApplied,
+}: {
+  tenant: Tenant | null;
+  packs: PackSummary[];
+  plans: PlanCatalogEntry[];
+  onClose: () => void;
+  onApplied: () => Promise<void>;
+}) {
+  const [pack, setPack] = useState("");
+  const applying = useAction();
+  const fits = (candidate: PackSummary) => tenant !== null && plansForPack(candidate, plans).includes(tenant.plan);
+
+  async function apply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenant || !pack) return;
+    const ok = await applying.run(
+      async () => {
+        await requestApi(`/admin/tenants/${tenant.id}/industry-pack`, { method: "POST", body: JSON.stringify({ industry_pack: pack }) });
+      },
+      { success: `Paquete aplicado a ${tenant.name}.`, fallback: "No se pudo aplicar el paquete." },
+    );
+    if (ok) {
+      setPack("");
+      onClose();
+      await onApplied();
+    }
+  }
+
+  return (
+    <Modal
+      open={tenant !== null}
+      onClose={() => {
+        onClose();
+        applying.clearError();
+      }}
+      busy={applying.pending}
+      title={tenant ? `Paquete para ${tenant.name}` : "Paquete"}
+      description="Agrega la configuración inicial de una industria. Solo crea lo que la empresa aún no tiene."
+    >
+      <form className="space-y-4" onSubmit={apply}>
+        <label className="field">
+          Paquete
+          <Select
+            value={pack}
+            onChange={setPack}
+            placeholder="Elige un paquete…"
+            options={packs.map((candidate) => ({
+              value: candidate.key,
+              label: fits(candidate) ? candidate.name : `${candidate.name} (requiere plan ${candidate.recommended_plan})`,
+            }))}
+          />
+          <FieldError message={applying.error?.field("industry_pack")} />
+        </label>
+        {packs.find((candidate) => candidate.key === pack) && (
+          <p className="text-sm text-muted">{packs.find((candidate) => candidate.key === pack)!.description}</p>
+        )}
+        <ModalActions error={applying.error && Object.keys(applying.error.errors).length === 0 ? applying.error.message : null}>
+          <button type="button" className="btn-secondary" disabled={applying.pending} onClick={onClose}>
+            Cancelar
+          </button>
+          <ActionButton type="submit" pending={applying.pending} pendingLabel="Aplicando…" disabled={!pack}>
+            Aplicar paquete
+          </ActionButton>
+        </ModalActions>
+      </form>
+    </Modal>
+  );
+}
