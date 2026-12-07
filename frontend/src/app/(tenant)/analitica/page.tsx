@@ -181,7 +181,7 @@ function Analytics() {
 
       <Notice>
         {refreshedAt
-          ? `Datos calculados el ${formatDateTime(refreshedAt, tenant)}. Se recalculan cada noche; las conversiones de los últimos días pueden subir mientras su ventana sigue abierta.`
+          ? `Datos calculados: ${formatDateTime(refreshedAt, tenant)} · Se recalculan cada noche; las conversiones de los últimos días pueden subir mientras su ventana sigue abierta.`
           : "La analítica aún no se ha calculado. Se calcula cada noche, o usa «Actualizar ahora»."}
       </Notice>
 
@@ -435,7 +435,7 @@ function MonthlyPanel({ months, tenant, actions }: { months: Month[] | null; ten
           <tbody>
             {[...months].reverse().map((month) => (
               <tr key={month.month}>
-                <td className="font-medium text-ink capitalize">{monthLabel(month.month)}</td>
+                <td className="font-medium whitespace-nowrap text-ink capitalize">{monthLabel(month.month)}</td>
                 <td>{formatMoney(month.revenue, tenant)}</td>
                 <td>
                   <Change current={month.revenue} previous={month.previous_month?.revenue} />
@@ -443,7 +443,7 @@ function MonthlyPanel({ months, tenant, actions }: { months: Month[] | null; ten
                 <td>
                   <Change current={month.revenue} previous={month.previous_year?.revenue} />
                 </td>
-                <td>
+                <td className="whitespace-nowrap">
                   {formatNumber(month.active_customers, tenant)} <Change current={month.active_customers} previous={month.previous_month?.active_customers} />
                 </td>
                 <td>{formatNumber(month.new_customers, tenant)}</td>

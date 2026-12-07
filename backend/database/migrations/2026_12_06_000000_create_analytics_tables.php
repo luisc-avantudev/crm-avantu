@@ -87,10 +87,16 @@ return new class extends Migration
             $table->unique(['tenant_id', 'month', 'journey_id', 'group']);
         });
         TenantRls::enable('analytics_journey_results');
+
+        // Lookups the refresh makes per order and per reminder.
+        Schema::table('order_items', fn (Blueprint $table) => $table->index(['tenant_id', 'order_id']));
+        Schema::table('communication_messages', fn (Blueprint $table) => $table->index(['tenant_id', 'account_id', 'sent_at']));
     }
 
     public function down(): void
     {
+        Schema::table('communication_messages', fn (Blueprint $table) => $table->dropIndex(['tenant_id', 'account_id', 'sent_at']));
+        Schema::table('order_items', fn (Blueprint $table) => $table->dropIndex(['tenant_id', 'order_id']));
         foreach (['analytics_journey_results', 'analytics_segment_transitions', 'analytics_cohorts', 'analytics_monthly_metrics'] as $table) {
             TenantRls::disable($table);
             Schema::dropIfExists($table);

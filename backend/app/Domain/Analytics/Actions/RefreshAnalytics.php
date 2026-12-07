@@ -135,8 +135,9 @@ recurring AS (
 product_purchases AS (
   SELECT o.account_id, i.product_id, o.id AS order_id, o.occurred_at AS purchased_at, o.month, p.cycle_days,
          lag(o.occurred_at) OVER (PARTITION BY o.account_id, i.product_id ORDER BY o.occurred_at, o.id) AS previous_at
-  FROM o JOIN order_items i ON i.order_id = o.id
-  JOIN products p ON p.id = i.product_id
+  FROM o CROSS JOIN bounds b
+  JOIN order_items i ON i.tenant_id = b.tenant_id AND i.order_id = o.id
+  JOIN products p ON p.tenant_id = b.tenant_id AND p.id = i.product_id
   WHERE i.product_id IS NOT NULL
 ),
 intervals AS (
@@ -263,18 +264,23 @@ classified AS (
          make_interval(days => least(90, greatest(1, coalesce((j.settings->>'conversion_window_days')::int, {$window})))) AS window_length,
          p.substitute_group
   FROM units u CROSS JOIN bounds b
-  JOIN communication_journeys j ON j.id = u.journey_id
-  LEFT JOIN products p ON p.id = u.product_id
+  JOIN communication_journeys j ON j.tenant_id = b.tenant_id AND j.id = u.journey_id
+  LEFT JOIN products p ON p.tenant_id = b.tenant_id AND p.id = u.product_id
 ),
 outcomes AS (
+  -- Correlated lookups on the base tables (indexed by tenant, account and date), not on the CTE.
   SELECT c.*,
          EXISTS (
-           SELECT 1 FROM o JOIN order_items i ON i.order_id = o.id LEFT JOIN products ip ON ip.id = i.product_id
-           WHERE o.account_id = c.account_id AND o.occurred_at > c.due_at AND o.occurred_at <= c.due_at + c.window_length
+           SELECT 1 FROM orders co
+           JOIN order_items i ON i.tenant_id = co.tenant_id AND i.order_id = co.id
+           LEFT JOIN products ip ON ip.tenant_id = i.tenant_id AND ip.id = i.product_id
+           WHERE co.tenant_id = b.tenant_id AND co.account_id = c.account_id AND co.status = 'completed'
+             AND co.occurred_at > c.due_at AND co.occurred_at <= c.due_at + c.window_length AND co.occurred_at < b.now_at
              AND (c.product_id IS NULL OR i.product_id = c.product_id OR (c.substitute_group IS NOT NULL AND ip.substitute_group = c.substitute_group))
          ) AS converted,
-         (SELECT coalesce(sum(o.total), 0) FROM o
-          WHERE o.account_id = c.account_id AND o.occurred_at > c.due_at AND o.occurred_at <= c.due_at + c.window_length) AS revenue
+         (SELECT coalesce(sum(co.total), 0) FROM orders co
+          WHERE co.tenant_id = b.tenant_id AND co.account_id = c.account_id AND co.status = 'completed'
+            AND co.occurred_at > c.due_at AND co.occurred_at <= c.due_at + c.window_length AND co.occurred_at < b.now_at) AS revenue
   FROM classified c CROSS JOIN bounds b
   WHERE c.grp IS NOT NULL AND c.month >= b.first_month
 )
