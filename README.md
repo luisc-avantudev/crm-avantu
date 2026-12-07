@@ -685,14 +685,16 @@ Detalle en [docs/analytics.md](docs/analytics.md). Las vistas materializadas son
 
 ### Fase 8: Ventas B2B
 
-- [ ] Leads con captura (formulario, API, importación) y conversión a cuenta, contacto y oportunidad
-- [ ] Pipelines y etapas configurables, con probabilidades
-- [ ] Oportunidades: tablero kanban, valor, fecha estimada de cierre, motivo de pérdida
-- [ ] Oportunidades automáticas desde recompra vencida en cuentas organización
-- [ ] Cotizaciones con productos, listas de precio y descuentos; PDF y envío por email
-- [ ] Conversión de cotización aceptada en orden, o envío al ERP (`OrderSink`)
-- [ ] Condiciones de crédito leídas del ERP (`CreditProvider`), si el conector lo soporta
-- [ ] Reportes: embudo, tasa de cierre, ciclo de venta y pronóstico por asesor
+- [x] Leads con captura (formulario, API, importación) y conversión a cuenta, contacto y oportunidad
+- [x] Pipelines y etapas configurables, con probabilidades
+- [x] Oportunidades: tablero kanban, valor, fecha estimada de cierre, motivo de pérdida
+- [x] Oportunidades automáticas desde recompra vencida en cuentas organización
+- [x] Cotizaciones con productos, listas de precio y descuentos; PDF y envío por email
+- [x] Conversión de cotización aceptada en orden, o envío al ERP (`OrderSink`)
+- [x] Condiciones de crédito leídas del ERP (`CreditProvider`), si el conector lo soporta
+- [x] Reportes: embudo, tasa de cierre, ciclo de venta y pronóstico por asesor
+
+Detalle en [docs/sales.md](docs/sales.md). El conector HTTP implementa `OrderSink` (`POST /orders`) y `CreditProvider` (`POST /credit`); falta el adaptador real del ERP de un cliente B2B.
 
 **Criterio de salida:** un tenant B2B lleva un lead hasta una cotización aceptada y un pedido, y ve su pronóstico del mes.
 

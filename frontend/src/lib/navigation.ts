@@ -19,7 +19,11 @@ export type NavIcon =
   | "catalog"
   | "orders"
   | "repurchase"
-  | "integrations";
+  | "integrations"
+  | "pipeline"
+  | "leads"
+  | "quotes"
+  | "forecast";
 
 export type NavItem = {
   href: string;
@@ -53,8 +57,10 @@ export const TENANT_NAV: readonly NavItem[] = [
   { href: "/recompra", label: "Recompra e inventario", section: "Módulos", icon: "repurchase", permission: "accounts.view", feature: "b2c" },
   { href: "/analitica", label: "Analítica", section: "Módulos", icon: "analytics", permission: "accounts.view", feature: "analytics" },
   { href: "/importaciones", label: "Importar datos", section: "Trabajo", icon: "upload", permission: "accounts.manage" },
-  // Modules whose screens arrive in later phases; the menu already follows the flags.
-  { href: "/ventas", label: "Ventas B2B", section: "Módulos", icon: "sales", feature: "b2b" },
+  { href: "/ventas/oportunidades", label: "Oportunidades", section: "Ventas B2B", icon: "pipeline", permission: "accounts.view", feature: "b2b" },
+  { href: "/ventas/leads", label: "Leads", section: "Ventas B2B", icon: "leads", permission: "accounts.view", feature: "b2b" },
+  { href: "/ventas/cotizaciones", label: "Cotizaciones", section: "Ventas B2B", icon: "quotes", permission: "accounts.view", feature: "b2b" },
+  { href: "/ventas/reportes", label: "Reportes de ventas", section: "Ventas B2B", icon: "forecast", permission: "accounts.view", feature: "b2b" },
   { href: "/usuarios", label: "Usuarios", section: "Administración", icon: "users", permission: "users.view" },
   { href: "/campos-personalizados", label: "Campos personalizados", section: "Administración", icon: "settings", permission: "accounts.manage" },
   { href: "/auditoria", label: "Auditoría", section: "Administración", icon: "audit", permission: "audit.view" },

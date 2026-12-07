@@ -1,5 +1,6 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+import { redirect } from "next/navigation";
 
+/** The B2B sales module starts at the opportunities board. */
 export default function Page() {
-  return <ModulePlaceholder feature="b2b" title="Ventas B2B" phase={8} />;
+  redirect("/ventas/oportunidades");
 }

@@ -109,6 +109,13 @@ export function TenantShell({ children }: { children: ReactNode }) {
         createActions={[
           ...(session.tenant.permissions.includes("accounts.manage") ? [{ label: "Nueva cuenta", href: createHref("/cuentas") }] : []),
           ...(session.tenant.permissions.includes("users.manage") ? [{ label: "Nuevo usuario", href: createHref("/usuarios") }] : []),
+          ...(session.tenant.features.b2b && session.tenant.permissions.includes("accounts.manage")
+            ? [
+                { label: "Nueva oportunidad", href: createHref("/ventas/oportunidades") },
+                { label: "Nuevo lead", href: createHref("/ventas/leads") },
+                { label: "Nueva cotización", href: createHref("/ventas/cotizaciones") },
+              ]
+            : []),
         ]}
         securityHref="/seguridad"
         onLogout={logout}
