@@ -25,7 +25,8 @@ export type NavIcon =
   | "quotes"
   | "forecast"
   | "billing"
-  | "onboarding";
+  | "onboarding"
+  | "packs";
 
 export type NavItem = {
   href: string;
@@ -74,7 +75,12 @@ export const TENANT_NAV: readonly NavItem[] = [
 ];
 
 export const ADMIN_NAV: readonly NavItem[] = [
-  { href: "/admin", label: "Empresas", section: "Plataforma", icon: "companies" },
+  { href: "/admin", label: "Resumen", section: "Plataforma", icon: "home" },
+  { href: "/admin/empresas", label: "Empresas", section: "Plataforma", icon: "companies" },
+  { href: "/admin/facturacion", label: "Facturación", section: "Ingresos", icon: "billing" },
+  { href: "/admin/planes", label: "Planes y paquetes", section: "Ingresos", icon: "packs" },
+  { href: "/admin/onboarding", label: "Onboarding", section: "Crecimiento", icon: "onboarding" },
+  { href: "/admin/seguridad", label: "Mi seguridad", section: "Mi cuenta", icon: "security" },
 ];
 
 export function can(access: Access, permission: string): boolean {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupNavItems, isActive, TENANT_NAV, visibleNavItems } from "./navigation";
+import { ADMIN_NAV, groupNavItems, isActive, TENANT_NAV, visibleNavItems } from "./navigation";
 
 const labels = (permissions: string[], features: Record<string, boolean>) =>
   visibleNavItems(TENANT_NAV, { permissions, features }).map((item) => item.label);
@@ -52,5 +52,22 @@ describe("isActive", () => {
   it("matches nested routes of a section", () => {
     expect(isActive("/usuarios", "/usuarios/42")).toBe(true);
     expect(isActive("/usuarios", "/usuarios-otros")).toBe(false);
+  });
+});
+
+describe("ADMIN_NAV", () => {
+  it("gives the superadmin a menu with every platform page", () => {
+    expect(groupNavItems(ADMIN_NAV).map((section) => [section.title, section.items.map((item) => item.href)])).toEqual([
+      ["Plataforma", ["/admin", "/admin/empresas"]],
+      ["Ingresos", ["/admin/facturacion", "/admin/planes"]],
+      ["Crecimiento", ["/admin/onboarding"]],
+      ["Mi cuenta", ["/admin/seguridad"]],
+    ]);
+  });
+
+  it("marks the summary active only on its own page", () => {
+    expect(isActive("/admin", "/admin")).toBe(true);
+    expect(isActive("/admin", "/admin/empresas")).toBe(false);
+    expect(isActive("/admin/empresas", "/admin/empresas")).toBe(true);
   });
 });

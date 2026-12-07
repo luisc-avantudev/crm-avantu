@@ -8,8 +8,8 @@ import { ADMIN_NAV, groupNavItems } from "@/lib/navigation";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
 import { createHref } from "@/lib/useModalParam";
 
+import { AdminSessionContext } from "./admin/data";
 import type { Me } from "./session";
-import { TwoFactorSettings } from "./TwoFactorSettings";
 import { AppShell } from "./ui/AppShell";
 import { ScreenMessage } from "./ui/ScreenMessage";
 
@@ -78,13 +78,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
       caption="Superadmin"
       sections={groupNavItems(ADMIN_NAV)}
       user={{ name: me.name, detail: "Superadministrador" }}
-      createActions={[{ label: "Nueva empresa", href: createHref("/admin") }]}
+      createActions={[{ label: "Nueva empresa", href: createHref("/admin/empresas") }]}
+      securityHref="/admin/seguridad"
       onLogout={logout}
     >
-      <div className="space-y-8">
-        {children}
-        <TwoFactorSettings enabled={me.two_factor_enabled} onChange={load} />
-      </div>
+      <AdminSessionContext.Provider value={{ me, reload: load }}>{children}</AdminSessionContext.Provider>
     </AppShell>
   );
 }

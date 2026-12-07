@@ -336,6 +336,7 @@ Cada módulo se activa por plan o por tenant con Pennant.
 - **Facturación de suscripciones** de los tenants (pasarela por definir).
 - **Usuarios, roles y permisos:** por módulo y acción; alcance propio, de equipo o total; 2FA.
 - **Superadmin:** alta de tenants, aplicación de paquetes y acceso de soporte con registro en la auditoría.
+  El panel (`admin.{dominio}`) tiene su menú lateral: Resumen (`/admin`), Empresas, Facturación, Planes y paquetes, Onboarding y Mi seguridad (`ADMIN_NAV` en `frontend/src/lib/navigation.ts`).
 - **Feature flags, auditoría y notificaciones.**
 - **Operación:** backups, monitoreo de errores, límites de uso.
 
