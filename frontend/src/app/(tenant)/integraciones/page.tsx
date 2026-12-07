@@ -22,6 +22,8 @@ type Connector = {
   product_key: "sku" | "external_id";
   per_store: boolean;
   supports_reservations: boolean;
+  supports_orders: boolean;
+  supports_credit: boolean;
   last_synced_at: string | null;
   last_error: string | null;
 };
@@ -106,6 +108,8 @@ function Integrations() {
       product_key: String(form.get("product_key")),
       per_store: form.get("per_store") === "on",
       supports_reservations: form.get("supports_reservations") === "on",
+      supports_orders: form.get("supports_orders") === "on",
+      supports_credit: form.get("supports_credit") === "on",
     };
     const ok = await connectorAction.run(async () => setConnector((await requestApi<{ data: Connector }>("/integrations/connector", { method: "PUT", body: JSON.stringify(body) })).data), {
       success: "Conector guardado.",
@@ -214,7 +218,7 @@ function Integrations() {
           <p className="text-sm text-muted">Cargando…</p>
         ) : (
           <div className="space-y-3">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <p className="text-sm">
                 <span className="text-muted">Tipo</span>
                 <br />
@@ -231,6 +235,11 @@ function Integrations() {
                 <span className="text-muted">Reservas</span>
                 <br />
                 {connector.supports_reservations ? "Permitidas por el sistema de origen" : "No disponibles"}
+              </p>
+              <p className="text-sm">
+                <span className="text-muted">Ventas B2B</span>
+                <br />
+                {[connector.supports_orders && "Recibe pedidos", connector.supports_credit && "Informa crédito"].filter(Boolean).join(" · ") || "Sin pedidos ni crédito"}
               </p>
             </div>
             {connector.last_error && <Notice tone="error">Último error: {connector.last_error}</Notice>}
@@ -439,6 +448,16 @@ function Integrations() {
                   {provider === "http" && (
                     <label className="flex items-center gap-2 text-sm font-medium">
                       <input type="checkbox" name="supports_reservations" defaultChecked={connector.supports_reservations} /> El sistema permite reservas
+                    </label>
+                  )}
+                  {provider === "http" && (
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" name="supports_orders" defaultChecked={connector.supports_orders} /> Recibe pedidos de cotizaciones aceptadas (B2B)
+                    </label>
+                  )}
+                  {provider === "http" && (
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" name="supports_credit" defaultChecked={connector.supports_credit} /> Informa condiciones de crédito (B2B)
                     </label>
                   )}
                 </div>

@@ -153,6 +153,12 @@ class TenancyServiceProvider extends ServiceProvider
         // Repurchase links are opened by customers: a generous budget per IP.
         RateLimiter::for('repurchase-links', fn (Request $request) => Limit::perMinute(60)->by('repurchase-links:'.$request->ip()));
 
+        // Web-to-lead forms: per IP and per tenant, so a bot cannot flood a tenant's leads.
+        RateLimiter::for('lead-forms', fn (Request $request) => [
+            Limit::perMinute(10)->by('lead-forms-ip:'.$request->ip()),
+            Limit::perMinute(120)->by('lead-forms:'.$request->route('tenantSlug')),
+        ]);
+
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(5)->by('login:'.strtolower((string) $request->input('email')).'|'.$request->ip()),
             Limit::perMinute(20)->by('login-ip:'.$request->ip()),

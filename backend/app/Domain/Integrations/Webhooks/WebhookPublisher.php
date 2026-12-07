@@ -25,6 +25,10 @@ final class WebhookPublisher
         'stock.alert_opened' => 'Alerta de agotado abierta',
         'stock.alert_resolved' => 'Alerta de agotado resuelta',
         'reservation.created' => 'Reserva creada',
+        'lead.created' => 'Lead creado',
+        'opportunity.won' => 'Oportunidad ganada',
+        'opportunity.lost' => 'Oportunidad perdida',
+        'quote.accepted' => 'Cotización aceptada',
     ];
 
     public function __construct(private readonly TenantContext $context) {}

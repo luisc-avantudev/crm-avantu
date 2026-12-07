@@ -31,6 +31,8 @@ class UpdateConnectorRequest extends FormRequest
             'product_key' => ['required', Rule::in(['sku', 'external_id'])],
             'per_store' => ['sometimes', 'boolean'],
             'supports_reservations' => ['sometimes', 'boolean'],
+            'supports_orders' => ['sometimes', 'boolean'],
+            'supports_credit' => ['sometimes', 'boolean'],
         ];
     }
 

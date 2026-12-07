@@ -15,7 +15,9 @@ describe("visibleNavItems", () => {
   });
 
   it("adds module entries only when the flag is on", () => {
-    expect(labels([], { b2c: false, b2b: true })).toEqual(["Inicio", "Ventas B2B", "Mi seguridad"]);
+    expect(labels([], { b2c: false, b2b: true })).toEqual(["Inicio", "Mi seguridad"]);
+    expect(labels(["accounts.view"], { b2b: true })).toEqual(expect.arrayContaining(["Oportunidades", "Leads", "Cotizaciones", "Reportes de ventas"]));
+    expect(labels(["accounts.view"], { b2b: false })).not.toContain("Oportunidades");
     expect(labels(["accounts.view"], { b2c: true })).toContain("Bandeja comercial");
     expect(labels(["accounts.view"], { b2c: false })).not.toContain("Bandeja comercial");
   });
@@ -23,11 +25,11 @@ describe("visibleNavItems", () => {
 
 describe("groupNavItems", () => {
   it("groups visible entries by section in menu order", () => {
-    const sections = groupNavItems(visibleNavItems(TENANT_NAV, { permissions: ["users.view"], features: { b2b: true } }));
+    const sections = groupNavItems(visibleNavItems(TENANT_NAV, { permissions: ["users.view", "accounts.view"], features: { b2b: true } }));
 
     expect(sections.map((section) => [section.title, section.items.map((item) => item.label)])).toEqual([
-      ["Trabajo", ["Inicio"]],
-      ["Módulos", ["Ventas B2B"]],
+      ["Trabajo", ["Inicio", "Cuentas", "Objetos y catálogos", "Catálogo y precios", "Órdenes"]],
+      ["Ventas B2B", ["Oportunidades", "Leads", "Cotizaciones", "Reportes de ventas"]],
       ["Administración", ["Usuarios"]],
       ["Mi cuenta", ["Mi seguridad"]],
     ]);

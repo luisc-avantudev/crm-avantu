@@ -17,6 +17,7 @@ Authorization: Bearer crm_xxxxxxxxxx_…
 | POST | `/api/v1/products/sync`, `/api/v1/orders/sync` | escritura (mismo contrato que `order-ingestion.md`) |
 | POST | `/api/v1/inventory/sync` | escritura |
 | POST | `/api/v1/accounts/{id}/repurchase-links` | escritura (módulo B2C) |
+| POST | `/api/v1/leads` | escritura (módulo B2B, ver [../sales.md](../sales.md)) |
 
 La clave de escritura también puede leer. Límite: el `api_requests_per_minute` del plan del tenant. Una clave revocada, vencida o de un tenant suspendido recibe 401/403.
 
@@ -31,6 +32,9 @@ Cada destino es una URL `https` (no se aceptan direcciones internas) con sus eve
 | `repurchase_link.clicked` | Un cliente abre un enlace de recompra |
 | `stock.alert_opened` / `stock.alert_resolved` | Se abre o resuelve una alerta de agotado |
 | `reservation.created` | Se crea una reserva |
+| `lead.created` | Llega o se crea un lead (módulo B2B) |
+| `opportunity.won` / `opportunity.lost` | Una oportunidad se gana o se pierde |
+| `quote.accepted` | Se acepta una cotización |
 
 Cuerpo: `{"id": "<uuid del evento>", "event": "…", "created_at": "…", "tenant": "<slug>", "data": {…}}`.
 

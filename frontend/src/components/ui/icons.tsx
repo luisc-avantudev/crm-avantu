@@ -16,6 +16,10 @@ import {
   ReceiptText,
   RefreshCcw,
   Plug,
+  SquareKanban,
+  UserPlus,
+  FileText,
+  TrendingUp,
 } from "lucide-react";
 
 import type { NavIcon } from "@/lib/navigation";
@@ -37,4 +41,8 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   orders: ReceiptText,
   repurchase: RefreshCcw,
   integrations: Plug,
+  pipeline: SquareKanban,
+  leads: UserPlus,
+  quotes: FileText,
+  forecast: TrendingUp,
 };

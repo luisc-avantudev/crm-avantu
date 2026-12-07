@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $tenant_id
  * @property string $provider
  * @property string $status active | disabled
- * @property array{product_key?: string, per_store?: bool, supports_reservations?: bool, endpoint?: string|null} $config
+ * @property array{product_key?: string, per_store?: bool, supports_reservations?: bool, supports_orders?: bool, supports_credit?: bool, endpoint?: string|null} $config
  * @property array{token?: string|null}|null $credentials
  * @property CarbonImmutable|null $last_synced_at
  * @property string|null $last_error

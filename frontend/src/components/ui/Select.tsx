@@ -21,6 +21,11 @@ type Props = {
   "aria-label"?: string;
   /** Classes for the field itself; defaults to the `input` look. */
   className?: string;
+  /**
+   * Called with what the user types, for lists searched on the server (accounts):
+   * the parent loads matching options and passes them in `options`.
+   */
+  onQueryChange?: (query: string) => void;
 };
 
 const GAP = 4;
@@ -42,6 +47,7 @@ export function Select({
   required,
   placeholder = "Selecciona…",
   className = "input",
+  onQueryChange,
   ...aria
 }: Props) {
   const [uncontrolled, setUncontrolled] = useState(defaultValue ?? options[0]?.value ?? "");
@@ -102,6 +108,7 @@ export function Select({
   function close() {
     setOpen(false);
     setQuery("");
+    onQueryChange?.("");
   }
 
   function choose(option: Option) {
@@ -159,6 +166,7 @@ export function Select({
         onBlur={close}
         onChange={(event) => {
           setQuery(event.target.value);
+          onQueryChange?.(event.target.value);
           setActive(0);
           if (!open) setOpen(true);
         }}
