@@ -12,6 +12,7 @@ import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 import { useModalParam } from "@/lib/useModalParam";
 
@@ -91,7 +92,8 @@ const accountTypes = [
 
 function AccountsScreen() {
   const canManage = useCan("accounts.manage");
-  const b2c = useTenantSession().tenant.features?.b2c === true;
+  const { tenant } = useTenantSession();
+  const b2c = tenant.features?.b2c === true;
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [accountTotal, setAccountTotal] = useState(0);
   const [fieldDefinitions, setFieldDefinitions] = useState<FieldDefinition[]>([]);
@@ -611,12 +613,10 @@ function AccountsScreen() {
                 <tbody>
                   {recentOrders.map((order) => (
                     <tr key={order.id}>
-                      <td>{new Date(order.occurred_at).toLocaleDateString("es-CO")}</td>
+                      <td>{formatDate(order.occurred_at, tenant)}</td>
                       <td>{order.channel || "—"}</td>
                       <td>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(", ")}</td>
-                      <td>
-                        {order.currency} {order.total}
-                      </td>
+                      <td>{formatMoney(Number(order.total), { ...tenant, currency: order.currency })}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -695,14 +695,9 @@ function AccountsScreen() {
                       <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{activity.description}</p>
                     )}
                     <p className="mt-1 text-xs text-muted">
-                      {new Date(activity.occurred_at).toLocaleString("es-CO", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
+                      {formatDateTime(activity.occurred_at, tenant)}
                       {activity.actor ? ` · ${activity.actor}` : ""}
-                      {activity.due_at
-                        ? ` · Vence ${new Date(activity.due_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}`
-                        : ""}
+                      {activity.due_at ? ` · Vence ${formatDateTime(activity.due_at, tenant)}` : ""}
                     </p>
                   </div>
                   {canManage && activity.type === "task" && (

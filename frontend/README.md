@@ -30,4 +30,12 @@ Every dropdown uses `Select` from `src/components/ui/Select.tsx`, never a native
 - The list is drawn in a floating layer over the page, so a modal's scroll area or a table never cuts it; it opens upwards when there is no room below.
 - When a saved value might be missing from the list, wrap the options with `withCurrent(options, value)` so it still shows. Regional fields (currency, time zone, language) are ready-made in `src/components/ui/RegionalFields.tsx`.
 
+## Dates and money
+
+Show dates, times and amounts with the tenant's settings, never with `toLocaleString("es-CO")` or a raw number: use `formatDate`, `formatDateTime` and `formatMoney` from `src/lib/format.ts` with `tenant` from `useTenantSession()`. Dates then follow the tenant's time zone, not the browser's. For an amount in another currency (an order or a quote), pass `{ ...tenant, currency }`.
+
+## Loading and permissions
+
+While a list loads, show `SkeletonRows` (tables) or a `Spinner` with a short text, then an `EmptyState` when it is empty. Buttons that run a request use `ActionButton` so they can't be pressed twice. Hide create, edit and run buttons from users without the `*.manage` permission (`useCan`), instead of letting the API answer 403.
+
 See the main [README](../README.md).

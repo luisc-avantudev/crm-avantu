@@ -1,11 +1,11 @@
 "use client";
 
 import { FileSpreadsheet, Upload } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { RequirePermission } from "@/components/RequirePermission";
-import { ActionButton, FieldError } from "@/components/ui/feedback";
-import { Panel } from "@/components/ui/PageHeader";
+import { ActionButton, FieldError, Spinner } from "@/components/ui/feedback";
+import { PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
 import { useAction } from "@/lib/useAction";
@@ -23,11 +23,21 @@ type ImportRecord = {
 type Field = { key: string; label: string; type: string; is_active: boolean };
 type Resource<T> = { data: T };
 
+const statusLabels: Record<string, string> = {
+  awaiting_mapping: "Esperando asignación de columnas",
+  queued: "En cola",
+  processing: "Importando…",
+  completed: "Completada",
+  completed_with_errors: "Completada con errores",
+  failed: "Falló",
+};
+
 const emptyAccount = { name: "", type: "", email: "", phone: "" };
 const emptyContact = { first_name: "", last_name: "", email: "", phone: "" };
 
 function ImportsScreen() {
   const [file, setFile] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [job, setJob] = useState<ImportRecord | null>(null);
   const [fields, setFields] = useState<Field[]>([]);
   const [accountMap, setAccountMap] = useState(emptyAccount);
@@ -93,7 +103,10 @@ function ImportsScreen() {
       },
       { fallback: "No se pudo leer el archivo." },
     );
-    if (result) setFile(null);
+    if (result) {
+      setFile(null);
+      if (fileInput.current) fileInput.current.value = "";
+    }
   }
 
   async function startImport() {
@@ -128,12 +141,10 @@ function ImportsScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Importar datos</h1>
-        <p className="mt-1 text-sm text-muted">
-          Carga cuentas y contactos desde CSV o Excel; la importación corre en segundo plano.
-        </p>
-      </div>
+      <PageHeader
+        title="Importar datos"
+        description="Carga cuentas y contactos desde CSV o Excel; la importación corre en segundo plano."
+      />
       <Panel
         title="1. Sube un archivo"
         description="CSV o XLSX de hasta 10 MB. La primera fila debe contener encabezados únicos."
@@ -141,6 +152,7 @@ function ImportsScreen() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <input
             className="input"
+            ref={fileInput}
             type="file"
             accept=".csv,.txt,.xlsx"
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
@@ -260,14 +272,23 @@ function ImportsScreen() {
               </div>
             ) : (
               <div className="flex items-center gap-3 text-sm text-muted">
-                <FileSpreadsheet className="size-5" aria-hidden="true" />
+                {job.status === "queued" || job.status === "processing" ? (
+                  <Spinner className="size-5" />
+                ) : (
+                  <FileSpreadsheet className="size-5" aria-hidden="true" />
+                )}
                 <span>
                   {job.status === "queued" || job.status === "processing"
                     ? "Importación en proceso…"
                     : job.status === "completed" || job.status === "completed_with_errors"
                       ? `${job.imported_rows} filas importadas de ${job.total_rows}; ${job.failed_rows} con error.`
-                      : `Estado: ${job.status}`}
+                      : (statusLabels[job.status] ?? job.status)}
                 </span>
+                {job.status !== "queued" && job.status !== "processing" && (
+                  <button type="button" className="btn-secondary ml-auto" onClick={() => setJob(null)}>
+                    Importar otro archivo
+                  </button>
+                )}
               </div>
             )}
           </Panel>

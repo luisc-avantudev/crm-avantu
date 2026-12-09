@@ -4,10 +4,12 @@ import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
 import { ReceiptText } from "lucide-react";
 
 import { RequirePermission } from "@/components/RequirePermission";
+import { useTenantSession } from "@/components/session";
 import { SkeletonRows } from "@/components/ui/feedback";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
+import { formatDate, formatMoney } from "@/lib/format";
 
 type Item = {
   id: number;
@@ -40,9 +42,12 @@ type Order = {
 type Page = { data: Order[]; meta: { total: number } };
 
 function OrdersScreen() {
+  const { tenant } = useTenantSession();
   const [orders, setOrders] = useState<Order[] | null>(null);
-  const [channel, setChannel] = useState("");
+  const [total, setTotal] = useState(0);
   const [queryChannel, setQueryChannel] = useState("");
+  // Channels seen so far, so filtering by one channel doesn't hide the others from the list.
+  const [channels, setChannels] = useState<string[]>([]);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
@@ -51,6 +56,12 @@ function OrdersScreen() {
       if (queryChannel) params.set("channel", queryChannel);
       const result = await requestApi<Page>(`/orders?${params.toString()}`);
       setOrders(result.data);
+      setTotal(result.meta.total);
+      setChannels((previous) => {
+        const seen = new Set(previous);
+        result.data.forEach((order) => order.channel && seen.add(order.channel));
+        return [...seen].sort();
+      });
       setError("");
     } catch (caught) {
       setError(errorMessage(caught, "No se pudieron cargar las órdenes."));
@@ -60,33 +71,28 @@ function OrdersScreen() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
-  const channels = [...new Set((orders ?? []).map((order) => order.channel).filter((value): value is string => Boolean(value)))];
+  const money = (amount: string, currency: string) => formatMoney(Number(amount), { ...tenant, currency });
   return (
     <div className="space-y-6">
       <PageHeader title="Órdenes" description="Ventas por canal, cuenta, productos, descuentos y promociones." />
       <Panel
         title="Historial de ventas"
-        description={orders === null ? "Cargando…" : `${orders.length} de ${orders.length ? "las últimas ventas" : "0 ventas"}`}
+        description={
+          orders === null
+            ? "Cargando…"
+            : total > orders.length
+              ? `Mostrando las ${orders.length} ventas más recientes de ${total}.`
+              : `${total} ${total === 1 ? "venta" : "ventas"}.`
+        }
       >
-        <form
-          className="mb-4 flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setQueryChannel(channel);
-          }}
-        >
-          <label className="relative flex-1">
-            <Select
-              aria-label="Filtrar por canal"
-              options={[{ value: "", label: "Todos los canales" }, ...channels.map((value) => ({ value, label: value }))]}
-              value={channel}
-              onChange={setChannel}
-            />
-          </label>
-          <button type="submit" className="btn-secondary">
-            Filtrar
-          </button>
-        </form>
+        <div className="mb-4 max-w-sm">
+          <Select
+            aria-label="Filtrar por canal"
+            options={[{ value: "", label: "Todos los canales" }, ...channels.map((value) => ({ value, label: value }))]}
+            value={queryChannel}
+            onChange={setQueryChannel}
+          />
+        </div>
         {error && (
           <p className="error-text mb-3" role="alert">
             {error}{" "}
@@ -114,17 +120,13 @@ function OrdersScreen() {
               {orders?.map((order) => (
                 <Fragment key={order.id}>
                   <tr className={expanded === order.id ? "bg-brand-50/50" : undefined}>
-                    <td>{new Date(order.occurred_at).toLocaleDateString("es-CO")}</td>
+                    <td>{formatDate(order.occurred_at, tenant)}</td>
                     <td>{order.account_name ?? <span className="text-amber-700">Sin identificar</span>}</td>
                     <td>{[order.channel, order.store].filter(Boolean).join(" · ") || "—"}</td>
                     <td>{order.source}</td>
                     <td>{order.items.length}</td>
-                    <td>
-                      {order.currency} {order.discount_total}
-                    </td>
-                    <td className="font-semibold">
-                      {order.currency} {order.total}
-                    </td>
+                    <td>{money(order.discount_total, order.currency)}</td>
+                    <td className="font-semibold">{money(order.total, order.currency)}</td>
                     <td>
                       <button
                         type="button"
@@ -146,7 +148,8 @@ function OrdersScreen() {
                                 {item.sku ? ` · ${item.sku}` : ""} × {item.quantity}
                               </span>
                               <span>
-                                Lista {item.list_price} · Final {item.unit_price} · Descuento {item.discount} · Total {item.total}
+                                Lista {money(item.list_price, order.currency)} · Final {money(item.unit_price, order.currency)} ·
+                                Descuento {money(item.discount, order.currency)} · Total {money(item.total, order.currency)}
                               </span>
                             </div>
                           ))}

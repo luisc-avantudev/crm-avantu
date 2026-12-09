@@ -1,9 +1,15 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+
 import { RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+
 import { RequirePermission } from "@/components/RequirePermission";
-import { PageHeader, Panel } from "@/components/ui/PageHeader";
+import { useCan, useTenantSession } from "@/components/session";
+import { ActionButton, SkeletonRows } from "@/components/ui/feedback";
+import { Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { errorMessage, requestApi } from "@/lib/api/client";
+import { formatDate, formatMoney } from "@/lib/format";
 
 type Score = {
   id: number;
@@ -37,10 +43,12 @@ type Rules = {
   second_purchase_prior: number;
 };
 function InsightsScreen() {
-  const [scores, setScores] = useState<Score[]>([]);
-  const [cycles, setCycles] = useState<Cycle[]>([]);
+  const { tenant } = useTenantSession();
+  const canManage = useCan("accounts.manage");
+  const [scores, setScores] = useState<Score[] | null>(null);
+  const [cycles, setCycles] = useState<Cycle[] | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"recalculate" | "rules" | null>(null);
   const [rules, setRules] = useState<Rules>({
     priority_weights: { churn_risk: 0.5, second_purchase_probability: 0.3, promo_sensitivity: 0.2 },
     churn_risk_cycles: 1,
@@ -75,30 +83,32 @@ function InsightsScreen() {
     void load();
   }, [load]);
   const recalculate = async () => {
-    setBusy(true);
+    setBusy("recalculate");
     try {
       await requestApi("/insights/recalculate", { method: "POST" });
       await load();
-    } catch (e) {
-      setError(errorMessage(e, "No se pudo recalcular."));
+      toast.success("Puntajes y ciclos recalculados.");
+    } catch (caught) {
+      toast.error(errorMessage(caught, "No se pudo recalcular."));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   const saveRules = async () => {
-    setError("");
     if (Math.abs(Object.values(rules.priority_weights).reduce((a, b) => a + Number(b), 0) - 1) > 0.001) {
-      setError("Los pesos de prioridad deben sumar 1.");
+      toast.error("Los pesos de prioridad deben sumar 1.");
       return;
     }
+    setBusy("rules");
     try {
       await requestApi("/insights/scoring-rules", { method: "PUT", body: JSON.stringify(rules) });
-      setBusy(true);
-      await recalculate();
-    } catch (e) {
-      setError(errorMessage(e, "No se guardaron las reglas."));
+      await requestApi("/insights/recalculate", { method: "POST" });
+      await load();
+      toast.success("Reglas guardadas y puntajes recalculados.");
+    } catch (caught) {
+      toast.error(errorMessage(caught, "No se guardaron las reglas."));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
@@ -107,16 +117,27 @@ function InsightsScreen() {
         title="Inteligencia de compra"
         description="Recurrencia observada, señales de recompra y prioridad comercial."
         actions={
-          <button className="btn-primary" disabled={busy} onClick={() => void recalculate()}>
-            <RefreshCw className="mr-2 inline size-4" />
-            {busy ? "Recalculando…" : "Recalcular"}
-          </button>
+          canManage && (
+            <ActionButton
+              type="button"
+              pending={busy === "recalculate"}
+              pendingLabel="Recalculando…"
+              disabled={busy !== null}
+              icon={<RefreshCw className="size-4" aria-hidden="true" />}
+              onClick={() => void recalculate()}
+            >
+              Recalcular
+            </ActionButton>
+          )
         }
       />
       {error && (
-        <p className="error-text" role="alert">
-          {error}
-        </p>
+        <Notice tone="error">
+          {error}{" "}
+          <button type="button" className="underline" onClick={() => void load()}>
+            Reintentar
+          </button>
+        </Notice>
       )}
       <Panel
         title="Reglas de puntaje"
@@ -127,6 +148,7 @@ function InsightsScreen() {
             Peso riesgo
             <input
               className="input mt-1"
+              disabled={!canManage}
               type="number"
               min="0"
               max="1"
@@ -144,6 +166,7 @@ function InsightsScreen() {
             Peso segunda compra
             <input
               className="input mt-1"
+              disabled={!canManage}
               type="number"
               min="0"
               max="1"
@@ -164,6 +187,7 @@ function InsightsScreen() {
             Peso promociones
             <input
               className="input mt-1"
+              disabled={!canManage}
               type="number"
               min="0"
               max="1"
@@ -181,6 +205,7 @@ function InsightsScreen() {
             Ciclos para abandono
             <input
               className="input mt-1"
+              disabled={!canManage}
               type="number"
               min="0.1"
               max="20"
@@ -193,6 +218,7 @@ function InsightsScreen() {
             Prior segunda compra
             <input
               className="input mt-1"
+              disabled={!canManage}
               type="number"
               min="0"
               max="100"
@@ -201,9 +227,18 @@ function InsightsScreen() {
             />
           </label>
         </div>
-        <button className="btn-secondary mt-4" disabled={busy} onClick={() => void saveRules()}>
-          Guardar reglas y recalcular
-        </button>
+        {canManage && (
+          <ActionButton
+            type="button"
+            className="btn-secondary mt-4"
+            pending={busy === "rules"}
+            pendingLabel="Guardando…"
+            disabled={busy !== null}
+            onClick={() => void saveRules()}
+          >
+            Guardar reglas y recalcular
+          </ActionButton>
+        )}
       </Panel>
       <Panel
         title="Prioridad de cuentas"
@@ -223,7 +258,8 @@ function InsightsScreen() {
               </tr>
             </thead>
             <tbody>
-              {scores.map((s) => (
+              {scores === null && <SkeletonRows columns={7} />}
+              {scores?.map((s) => (
                 <tr key={s.id}>
                   <td className="font-medium">{s.account?.name}</td>
                   <td>{Number(s.priority).toFixed(1)}</td>
@@ -231,10 +267,10 @@ function InsightsScreen() {
                   <td>{Number(s.second_purchase_probability).toFixed(1)}%</td>
                   <td>{Number(s.promo_sensitivity).toFixed(1)}%</td>
                   <td>{s.total_orders}</td>
-                  <td>{s.average_order_value}</td>
+                  <td>{formatMoney(Number(s.average_order_value), tenant)}</td>
                 </tr>
               ))}
-              {scores.length === 0 && (
+              {scores?.length === 0 && (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-muted">
                     Aún no hay puntajes calculados.
@@ -264,7 +300,8 @@ function InsightsScreen() {
               </tr>
             </thead>
             <tbody>
-              {cycles.map((c) => (
+              {cycles === null && <SkeletonRows columns={8} />}
+              {cycles?.map((c) => (
                 <tr key={c.id}>
                   <td>{c.account?.name}</td>
                   <td>{c.product?.name}</td>
@@ -274,7 +311,7 @@ function InsightsScreen() {
                     {c.cycle_source === "product_default" && <small className="block text-muted">respaldo del producto</small>}
                   </td>
                   <td>{c.pattern}</td>
-                  <td>{c.next_estimated_at ? new Date(c.next_estimated_at).toLocaleDateString("es-CO") : "—"}</td>
+                  <td>{c.next_estimated_at ? formatDate(c.next_estimated_at, tenant) : "—"}</td>
                   <td>{[c.habitual_brand, c.habitual_presentation].filter(Boolean).join(" · ") || "—"}</td>
                   <td>
                     {[c.brand_changed && "marca", c.presentation_changed && "presentación", c.substitute_changed && "sustituto"]
@@ -283,7 +320,7 @@ function InsightsScreen() {
                   </td>
                 </tr>
               ))}
-              {cycles.length === 0 && (
+              {cycles?.length === 0 && (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-muted">
                     No hay ciclos disponibles; sincroniza órdenes completadas.

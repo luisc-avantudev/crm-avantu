@@ -755,3 +755,10 @@ Detalle en [docs/sales.md](docs/sales.md). El conector HTTP implementa `OrderSin
 - [ ] Acordar con Holanda Pets que la primera entrega llega al cierre de la fase 4
 - [ ] Definir la pasarela para la facturación de suscripciones (el contrato y el webhook ya existen, ver [docs/billing.md](docs/billing.md)) y los precios reales de los planes
 - [x] Arrancar la fase 0: repositorio, Docker y CI
+- [x] Último ciclo de mejora de la base (9 dic 2026): desde aquí la base queda congelada y el desarrollo se enfoca en montar Holanda Pets sobre ella (entrega estimada 12–13 dic)
+
+**Fuera del alcance de la primera versión multi-tenant** (acordado el 7 dic 2026, se retoma en versiones futuras):
+
+- Botón de importación automática de migraciones desde Zoho o Monday: mientras tanto se asiste a cada cliente de forma manual con la importación CSV/XLSX existente.
+- Agente de creación de módulos a partir de notas de voz o texto.
+- Alianzas (por ejemplo con Redeban para pagos físicos y virtuales) se trabajan como integraciones por tenant, no como lógica especial en el código.
