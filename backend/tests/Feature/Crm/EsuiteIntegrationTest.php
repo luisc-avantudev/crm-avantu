@@ -3,6 +3,7 @@
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Models\Order;
 use App\Domain\Accounts\Models\Product;
+use App\Domain\Integrations\Actions\SyncFromEsuite;
 use App\Domain\Integrations\Esuite\EsuiteMapper;
 use App\Domain\Integrations\Models\Integration;
 use App\Domain\Integrations\Models\IntegrationRun;
@@ -58,8 +59,8 @@ beforeEach(function () {
                 2 => [esuiteItem('SNK-1', 'SNACK DENTAL', 'PERRO'), ['nombre' => 'sin código']],
             ])),
             $path === '/api/v1/providers' => Http::response(esuitePage((int) $query['page'], [1 => [
-                ['identificacion' => '1010', 'nombre' => 'Ana Prueba', 'ciudad' => 'Bogotá', 'celular' => '3000000001', 'correo' => 'ana@example.com'],
-                ['identificacion' => '3030', 'nombre' => 'Carla Sin Compras', 'ciudad' => 'Chía', 'celular' => '3000000003', 'correo' => 'no-es-correo'],
+                ['identificacion' => '1010', 'tipodocumento' => 'CC', 'nombre' => 'Ana Prueba', 'ciudad' => 'Bogotá', 'telefonocelular' => '3000000001', 'contactoemail' => 'ana@example.com', 'activo' => true],
+                ['identificacion' => '3030', 'tipodocumento' => 'CC', 'nombre' => 'Carla Sin Compras', 'ciudad' => 'Chía', 'telefonocelular' => '3000000003', 'contactoemail' => 'no-es-correo'],
                 ['nombre' => 'Sin documento'],
             ]])),
             $path === '/api/v1/invoices/' => isset($this->invoices[(int) $query['id']])
@@ -147,6 +148,9 @@ it('pulls catalog, customers and invoices, reading only', function () {
 
         $ana = Account::query()->where('document_number', '1010')->sole();
         expect($ana->zone)->toBe('Bogotá')
+            ->and($ana->email)->toBe('ana@example.com')
+            ->and($ana->phone)->toBe('3000000001')
+            ->and($ana->document_type)->toBe('cc')
             ->and(Account::query()->where('document_number', '3030')->sole()->email)->toBeNull()
             ->and(Account::query()->count())->toBe(3); // Ana, Carla, Beto (from his invoice)
 
@@ -259,3 +263,20 @@ it('reads the presentation from the product name', function (string $name, ?stri
     ['SHAMPOO X 250 ML', '250 ML'],
     ['SNACK DENTAL', null],
 ]);
+
+it('records the progress of a run while it works', function () {
+    configureEsuite($this);
+    $seen = [];
+    $integration = asTenant($this->tenant, fn () => Integration::query()->sole());
+    asTenant($this->tenant, function () use ($integration, &$seen) {
+        app(SyncFromEsuite::class)->handle(
+            $integration, ['products'], progress: function () use (&$seen) {
+                $run = IntegrationRun::query()->latest('id')->first();
+                $seen[] = [$run->read, $run->finished_at];
+            },
+        );
+    });
+    // After the first page the run already shows what was read, and it is still open.
+    expect($seen[0][0])->toBe(2)->and($seen[0][1])->toBeNull();
+    expect(asTenant($this->tenant, fn () => IntegrationRun::query()->sole()->finished_at))->not->toBeNull();
+});

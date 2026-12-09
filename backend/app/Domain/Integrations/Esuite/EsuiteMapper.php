@@ -65,10 +65,10 @@ final class EsuiteMapper
 
         return [
             'name' => mb_substr($name, 0, 255),
-            'document_type' => $this->documentType($provider['tipoidentificacion'] ?? $provider['tipo_identificacion'] ?? null),
+            'document_type' => $this->documentType($provider['tipodocumento'] ?? $provider['tipoidentificacion'] ?? null),
             'document_number' => $document,
-            'email' => $this->email($provider['correo'] ?? $provider['email'] ?? null),
-            'phone' => $this->text($provider['celular'] ?? null) ?? $this->text($provider['telefono'] ?? null),
+            'email' => $this->email($provider['contactoemail'] ?? $provider['correo'] ?? $provider['email'] ?? null),
+            'phone' => $this->text($provider['telefonocelular'] ?? null) ?? $this->text($provider['celular'] ?? null) ?? $this->text($provider['telefono'] ?? null),
             'zone' => $this->text($provider['ciudad'] ?? null),
         ];
     }
