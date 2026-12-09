@@ -33,7 +33,23 @@ type Connector = {
   last_synced_at: string | null;
   last_error: string | null;
 };
-type Run = { id: number; operation: string; source: string | null; started_at: string; read: number; updated: number; created: number; failed: number };
+type Run = {
+  id: number;
+  operation: string;
+  source: string | null;
+  started_at: string;
+  finished_at: string | null;
+  read: number;
+  updated: number;
+  created: number;
+  failed: number;
+  errors: { message?: string }[];
+};
+
+/** A run with no end time that started recently is still working (older ones were cut off). */
+function isRunning(run: Run): boolean {
+  return run.finished_at === null && Date.now() - new Date(run.started_at).getTime() < 35 * 60 * 1000;
+}
 type ApiKey = { id: number; name: string; prefix: string; abilities: string[]; last_used_at: string | null; expires_at: string | null; revoked_at: string | null; created_at: string };
 type Endpoint = { id: number; url: string; description: string | null; events: string[]; is_active: boolean; consecutive_failures: number; last_delivery_at: string | null };
 type Delivery = { id: number; event: string; status: string; attempts: number; response_status: number | null; error: string | null; created_at: string };
@@ -108,6 +124,20 @@ function Integrations() {
     void load();
   }, [load]);
 
+  // While a sync is working (or just queued), refresh the table every few seconds.
+  const [watchUntil, setWatchUntil] = useState(0);
+  const working = runs.some(isRunning);
+  useEffect(() => {
+    if (!working && Date.now() > watchUntil) return;
+    const timer = setInterval(() => {
+      requestApi<{ data: Run[] }>("/integrations/runs")
+        .then((result) => setRuns(result.data))
+        .catch(() => undefined);
+      if (Date.now() > watchUntil) setWatchUntil(0);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [working, watchUntil]);
+
   function openConnector() {
     connectorAction.clearError();
     setTestResult(null);
@@ -143,6 +173,7 @@ function Integrations() {
   }
 
   async function syncEsuite() {
+    setWatchUntil(Date.now() + 60_000);
     await rowAction.run(() => requestApi("/integrations/esuite/sync", { method: "POST", body: JSON.stringify({}) }), {
       success: "Sincronización con eSuite en curso. Verás el resultado en Sincronizaciones recientes.",
     });
@@ -319,9 +350,13 @@ function Integrations() {
                     <td>
                       {OPERATIONS[run.operation] ?? run.operation}
                       {run.source && <span className="block text-xs text-muted">{run.source}</span>}
+                      {!isRunning(run) && run.errors?.[0]?.message && <span className="block max-w-xs text-xs text-red-700">{run.errors[0].message}</span>}
                     </td>
                     <td className="whitespace-nowrap text-muted">{formatDateTime(run.started_at, tenant)}</td>
-                    <td>{run.read}</td>
+                    <td>
+                      {run.read}
+                      {isRunning(run) && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">En curso…</span>}
+                    </td>
                     <td>{run.updated + run.created}</td>
                     <td className={run.failed ? "font-semibold text-red-700" : undefined}>{run.failed}</td>
                   </tr>

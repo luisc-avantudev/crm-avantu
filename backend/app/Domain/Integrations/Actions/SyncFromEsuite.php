@@ -66,11 +66,16 @@ final class SyncFromEsuite
             $run = IntegrationRun::query()->create(['operation' => 'esuite_'.$part, 'source' => EsuiteConfig::SOURCE, 'started_at' => now()]);
             $stats = ['read' => 0, 'created' => 0, 'updated' => 0, 'failed' => 0, 'error' => null];
             $errors = [];
+            // The run row is updated after every page, so the screen can show the progress.
+            $report = function (string $line) use ($run, &$stats, &$errors, $progress): void {
+                $run->update(['read' => $stats['read'], 'created' => $stats['created'], 'updated' => $stats['updated'], 'failed' => $stats['failed'], 'errors' => array_slice($errors, 0, 100)]);
+                $progress($line);
+            };
             try {
                 match ($part) {
-                    'products' => $this->syncProducts($integration, $client, $stats, $progress),
-                    'customers' => $this->syncCustomers($client, $stats, $errors, $progress),
-                    'invoices' => $this->syncInvoices($integration, $config, $client, $stats, $errors, $progress, $fromInvoiceId, $maxInvoices),
+                    'products' => $this->syncProducts($integration, $client, $stats, $report),
+                    'customers' => $this->syncCustomers($client, $stats, $errors, $report),
+                    'invoices' => $this->syncInvoices($integration, $config, $client, $stats, $errors, $report, $fromInvoiceId, $maxInvoices),
                 };
             } catch (ConnectorUnavailable $error) {
                 $stats['error'] = $error->getMessage();
