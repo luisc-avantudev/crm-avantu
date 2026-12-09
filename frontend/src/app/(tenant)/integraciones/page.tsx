@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Ban, Copy, KeyRound, Pencil, Plug, Plus, RotateCcw, Send, Trash2, Webhook } from "lucide-react";
+import { Activity, Ban, Copy, KeyRound, Loader2, Pencil, Plug, Plus, RotateCcw, Send, Trash2, Webhook } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -346,7 +346,7 @@ function Integrations() {
               </thead>
               <tbody>
                 {runs.map((run) => (
-                  <tr key={run.id}>
+                  <tr key={run.id} className={isRunning(run) ? "row-running" : undefined}>
                     <td>
                       {OPERATIONS[run.operation] ?? run.operation}
                       {run.source && <span className="block text-xs text-muted">{run.source}</span>}
@@ -355,7 +355,12 @@ function Integrations() {
                     <td className="whitespace-nowrap text-muted">{formatDateTime(run.started_at, tenant)}</td>
                     <td>
                       {run.read}
-                      {isRunning(run) && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">En curso…</span>}
+                      {isRunning(run) && (
+                        <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-700">
+                          <Loader2 className="size-3 animate-spin" />
+                          En curso…
+                        </span>
+                      )}
                     </td>
                     <td>{run.updated + run.created}</td>
                     <td className={run.failed ? "font-semibold text-red-700" : undefined}>{run.failed}</td>
