@@ -113,3 +113,25 @@
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap;
   }
 }
+
+/* A run that is still working: a soft light sweeps across its row. */
+@keyframes run-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.row-running > td {
+  background-image: linear-gradient(90deg, rgb(238 243 252 / 0.9) 0%, rgb(103 232 249 / 0.28) 50%, rgb(238 243 252 / 0.9) 100%);
+  background-size: 200% 100%;
+  animation: run-sweep 2.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-running > td {
+    animation: none;
+  }
+}
