@@ -37,9 +37,25 @@ type Contact = {
   phone: string | null;
   job_title: string | null;
   is_primary: boolean;
-  communication_preferences?: { id: number; channel: string; consent_status: string; is_allowed: boolean; consented_at: string | null; consent_source: string | null; legal_basis: string | null; preferences: Record<string, unknown> }[];
+  communication_preferences?: {
+    id: number;
+    channel: string;
+    consent_status: string;
+    is_allowed: boolean;
+    consented_at: string | null;
+    consent_source: string | null;
+    legal_basis: string | null;
+    preferences: Record<string, unknown>;
+  }[];
 };
-type OrderSummary = { id: number; occurred_at: string; channel: string | null; total: string; currency: string; items: { id: number; product_name: string; quantity: string; total: string }[] };
+type OrderSummary = {
+  id: number;
+  occurred_at: string;
+  channel: string | null;
+  total: string;
+  currency: string;
+  items: { id: number; product_name: string; quantity: string; total: string }[];
+};
 type LinkedObject = { object: string; key: string; records: { id: number; data: Record<string, unknown> }[] };
 type AccountOverview = { data: Account; activities: AccountActivity[]; orders: OrderSummary[]; linked_objects: LinkedObject[] };
 type FieldDefinition = {
@@ -100,19 +116,22 @@ function AccountsScreen() {
   const activityAction = useAction();
   const createParam = useModalParam();
 
-  const load = useCallback(async (term = query) => {
-    try {
-      const params = new URLSearchParams({ per_page: "100" });
-      if (term.trim()) params.set("search", term.trim());
-      const result = await requestApi<Page<Account>>(`/accounts?${params.toString()}`);
-      setAccounts(result.data);
-      setAccountTotal(result.meta.total);
-      setLoadError("");
-    } catch (caught) {
-      const message = errorMessage(caught, "No se pudieron cargar las cuentas.");
-      setLoadError(message);
-    }
-  }, [query]);
+  const load = useCallback(
+    async (term = query) => {
+      try {
+        const params = new URLSearchParams({ per_page: "100" });
+        if (term.trim()) params.set("search", term.trim());
+        const result = await requestApi<Page<Account>>(`/accounts?${params.toString()}`);
+        setAccounts(result.data);
+        setAccountTotal(result.meta.total);
+        setLoadError("");
+      } catch (caught) {
+        const message = errorMessage(caught, "No se pudieron cargar las cuentas.");
+        setLoadError(message);
+      }
+    },
+    [query],
+  );
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -154,12 +173,15 @@ function AccountsScreen() {
       description: String(form.get("description") ?? "").trim() || null,
       due_at: String(form.get("due_at") ?? "") || null,
     };
-    const saved = await activityAction.run(async () => {
-      await requestApi<Resource<AccountActivity>>(`/accounts/${selected.id}/activities`, {
-        method: "POST",
-        body: JSON.stringify(body),
-      });
-    }, { success: "Actividad agregada a la línea de tiempo.", fallback: "No se pudo guardar la actividad." });
+    const saved = await activityAction.run(
+      async () => {
+        await requestApi<Resource<AccountActivity>>(`/accounts/${selected.id}/activities`, {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+      },
+      { success: "Actividad agregada a la línea de tiempo.", fallback: "No se pudo guardar la actividad." },
+    );
     if (saved) {
       setActivityEditor(false);
       const timeline = await requestApi<Page<AccountActivity>>(`/accounts/${selected.id}/activities?per_page=50`);
@@ -195,20 +217,27 @@ function AccountsScreen() {
       document_type: String(form.get("document_type") ?? "") || null,
       document_number: String(form.get("document_number") ?? "") || null,
       zone: String(form.get("zone") ?? "") || null,
-      custom_fields: Object.fromEntries(fieldDefinitions.filter((field) => field.is_active).map((field) => {
-        const value = form.get(`custom_${field.key}`);
-        if (field.type === "boolean") return [field.key, value === "on"];
-        return [field.key, value === "" || value === null ? null : value];
-      })),
+      custom_fields: Object.fromEntries(
+        fieldDefinitions
+          .filter((field) => field.is_active)
+          .map((field) => {
+            const value = form.get(`custom_${field.key}`);
+            if (field.type === "boolean") return [field.key, value === "on"];
+            return [field.key, value === "" || value === null ? null : value];
+          }),
+      ),
     };
     const current = accountEditor && accountEditor !== "new" ? accountEditor : null;
-    const saved = await accountAction.run(async () => {
-      const result = await requestApi<Resource<Account>>(current ? `/accounts/${current.id}` : "/accounts", {
-        method: current ? "PATCH" : "POST",
-        body: JSON.stringify(body),
-      });
-      setSelected(result.data);
-    }, { success: current ? "Cuenta actualizada." : "Cuenta creada.", fallback: "No se pudo guardar la cuenta." });
+    const saved = await accountAction.run(
+      async () => {
+        const result = await requestApi<Resource<Account>>(current ? `/accounts/${current.id}` : "/accounts", {
+          method: current ? "PATCH" : "POST",
+          body: JSON.stringify(body),
+        });
+        setSelected(result.data);
+      },
+      { success: current ? "Cuenta actualizada." : "Cuenta creada.", fallback: "No se pudo guardar la cuenta." },
+    );
     if (saved) {
       setAccountEditor(null);
       createParam.hide();
@@ -229,12 +258,15 @@ function AccountsScreen() {
       is_primary: form.get("is_primary") === "on",
     };
     const current = contactEditor && contactEditor !== "new" ? contactEditor : null;
-    const saved = await contactAction.run(async () => {
-      await requestApi<Resource<Contact>>(
-        current ? `/accounts/${selected.id}/contacts/${current.id}` : `/accounts/${selected.id}/contacts`,
-        { method: current ? "PATCH" : "POST", body: JSON.stringify(body) },
-      );
-    }, { success: current ? "Contacto actualizado." : "Contacto agregado.", fallback: "No se pudo guardar el contacto." });
+    const saved = await contactAction.run(
+      async () => {
+        await requestApi<Resource<Contact>>(
+          current ? `/accounts/${selected.id}/contacts/${current.id}` : `/accounts/${selected.id}/contacts`,
+          { method: current ? "PATCH" : "POST", body: JSON.stringify(body) },
+        );
+      },
+      { success: current ? "Contacto actualizado." : "Contacto agregado.", fallback: "No se pudo guardar el contacto." },
+    );
     if (saved) {
       setContactEditor(null);
       await choose(selected);
@@ -248,13 +280,25 @@ function AccountsScreen() {
     const form = new FormData(event.currentTarget);
     const channel = String(form.get("channel"));
     const status = String(form.get("consent_status"));
-    const saved = await consentAction.run(async () => {
-      await requestApi(`/accounts/${selected.id}/contacts/${consentEditor.id}/preferences`, {
-        method: "PUT",
-        body: JSON.stringify({ channel, consent_status: status, consent_source: String(form.get("consent_source") ?? "") || null, legal_basis: String(form.get("legal_basis") ?? "") || null, consented_at: status === "granted" || status === "withdrawn" ? new Date().toISOString() : null }),
-      });
-    }, { success: "Preferencia y consentimiento actualizados.", fallback: "No se pudo guardar el consentimiento." });
-    if (saved) { setConsentEditor(null); await choose(selected); }
+    const saved = await consentAction.run(
+      async () => {
+        await requestApi(`/accounts/${selected.id}/contacts/${consentEditor.id}/preferences`, {
+          method: "PUT",
+          body: JSON.stringify({
+            channel,
+            consent_status: status,
+            consent_source: String(form.get("consent_source") ?? "") || null,
+            legal_basis: String(form.get("legal_basis") ?? "") || null,
+            consented_at: status === "granted" || status === "withdrawn" ? new Date().toISOString() : null,
+          }),
+        });
+      },
+      { success: "Preferencia y consentimiento actualizados.", fallback: "No se pudo guardar el consentimiento." },
+    );
+    if (saved) {
+      setConsentEditor(null);
+      await choose(selected);
+    }
   }
 
   function closeAccount() {
@@ -266,16 +310,36 @@ function AccountsScreen() {
     setContactEditor(null);
     contactAction.clearError();
   }
-  function closeConsent() { setConsentEditor(null); consentAction.clearError(); }
-  function closeMerge() { setMergeEditor(false); setDuplicateAccountId(""); mergeAction.clearError(); }
+  function closeConsent() {
+    setConsentEditor(null);
+    consentAction.clearError();
+  }
+  function closeMerge() {
+    setMergeEditor(false);
+    setDuplicateAccountId("");
+    mergeAction.clearError();
+  }
 
   async function mergeDuplicate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || !duplicateAccountId) return;
-    const saved = await mergeAction.run(async () => {
-      await requestApi(`/accounts/${selected.id}/merge`, { method: "POST", body: JSON.stringify({ duplicate_account_id: Number(duplicateAccountId) }) });
-    }, { success: "Las cuentas se fusionaron. Se conservaron los registros e historial.", fallback: "No se pudieron fusionar las cuentas." });
-    if (saved) { closeMerge(); await load(); if (selected) await choose(selected); }
+    const saved = await mergeAction.run(
+      async () => {
+        await requestApi(`/accounts/${selected.id}/merge`, {
+          method: "POST",
+          body: JSON.stringify({ duplicate_account_id: Number(duplicateAccountId) }),
+        });
+      },
+      {
+        success: "Las cuentas se fusionaron. Se conservaron los registros e historial.",
+        fallback: "No se pudieron fusionar las cuentas.",
+      },
+    );
+    if (saved) {
+      closeMerge();
+      await load();
+      if (selected) await choose(selected);
+    }
   }
   function closeActivity() {
     setActivityEditor(false);
@@ -290,64 +354,237 @@ function AccountsScreen() {
       <PageHeader
         title="Cuentas"
         description="Personas y empresas en una ficha común, con sus contactos asociados."
-        actions={canManage && <><Link href="/importaciones" className="btn-secondary">Importar datos</Link><Link href="/campos-personalizados" className="btn-secondary">Configurar campos</Link><button type="button" className="btn-primary" onClick={() => setAccountEditor("new")}><Plus className="size-4" aria-hidden="true" /> Nueva cuenta</button></>}
+        actions={
+          canManage && (
+            <>
+              <Link href="/importaciones" className="btn-secondary">
+                Importar datos
+              </Link>
+              <Link href="/campos-personalizados" className="btn-secondary">
+                Configurar campos
+              </Link>
+              <button type="button" className="btn-primary" onClick={() => setAccountEditor("new")}>
+                <Plus className="size-4" aria-hidden="true" /> Nueva cuenta
+              </button>
+            </>
+          )
+        }
       />
 
       <Panel
         title="Cartera de cuentas"
         description={accounts === null ? "Cargando…" : `${accountTotal} ${accountTotal === 1 ? "cuenta" : "cuentas"}`}
         bodyClassName="p-0"
-        actions={loadError && <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>Reintentar</button>}
+        actions={
+          loadError && (
+            <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>
+              Reintentar
+            </button>
+          )
+        }
       >
-        <form className="flex flex-col gap-2 border-b border-line p-4 sm:flex-row" onSubmit={(event) => { event.preventDefault(); setQuery(search); }}>
+        <form
+          className="flex flex-col gap-2 border-b border-line p-4 sm:flex-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(search);
+          }}
+        >
           <label className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input className="input pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre" aria-label="Buscar cuentas" />
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+              aria-hidden="true"
+            />
+            <input
+              className="input pl-9"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por nombre"
+              aria-label="Buscar cuentas"
+            />
           </label>
-          <button className="btn-secondary" type="submit">Buscar</button>
+          <button className="btn-secondary" type="submit">
+            Buscar
+          </button>
         </form>
-        {loadError && <p className="error-text px-5 py-3" role="alert">{loadError}</p>}
+        {loadError && (
+          <p className="error-text px-5 py-3" role="alert">
+            {loadError}
+          </p>
+        )}
         <div className="overflow-x-auto">
           <table className="table">
-            <thead><tr><th>Cuenta</th><th>Tipo</th><th>Correo</th><th>Teléfono</th><th>Contactos</th>{canManage && <th />}</tr></thead>
+            <thead>
+              <tr>
+                <th>Cuenta</th>
+                <th>Tipo</th>
+                <th>Correo</th>
+                <th>Teléfono</th>
+                <th>Contactos</th>
+                {canManage && <th />}
+              </tr>
+            </thead>
             <tbody>
               {accounts === null && <SkeletonRows columns={canManage ? 6 : 5} />}
               {accounts?.map((account) => (
                 <tr key={account.id} className={selected?.id === account.id ? "bg-brand-50/70" : undefined}>
-                  <td><button type="button" className="font-semibold text-brand-800 hover:underline" onClick={() => void choose(account)}>{account.name}</button></td>
+                  <td>
+                    <button
+                      type="button"
+                      className="font-semibold text-brand-800 hover:underline"
+                      onClick={() => void choose(account)}
+                    >
+                      {account.name}
+                    </button>
+                  </td>
                   <td>{account.type === "person" ? "Persona" : "Empresa"}</td>
                   <td className="text-muted">{account.email || "—"}</td>
                   <td className="text-muted">{account.phone || "—"}</td>
                   <td>{account.contacts_count ?? "—"}</td>
-                  {canManage && <td className="text-right"><button type="button" className="btn-secondary px-2.5 py-1.5" onClick={() => setAccountEditor(account)} aria-label={`Editar ${account.name}`}><Pencil className="size-4" aria-hidden="true" /></button></td>}
+                  {canManage && (
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        className="btn-secondary px-2.5 py-1.5"
+                        onClick={() => setAccountEditor(account)}
+                        aria-label={`Editar ${account.name}`}
+                      >
+                        <Pencil className="size-4" aria-hidden="true" />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
-              {accounts?.length === 0 && <tr><td colSpan={canManage ? 6 : 5} className="py-10"><EmptyState icon={<ContactRound className="size-6" aria-hidden="true" />} title="Aún no hay cuentas">Crea una cuenta para empezar a organizar tu cartera.</EmptyState></td></tr>}
+              {accounts?.length === 0 && (
+                <tr>
+                  <td colSpan={canManage ? 6 : 5} className="py-10">
+                    <EmptyState icon={<ContactRound className="size-6" aria-hidden="true" />} title="Aún no hay cuentas">
+                      Crea una cuenta para empezar a organizar tu cartera.
+                    </EmptyState>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </Panel>
 
       {selected && (
-        <Panel title={selected.name} description={selected.type === "person" ? "Cuenta persona" : "Cuenta empresa"} bodyClassName="p-0" actions={canManage && <><button type="button" className="btn-secondary" onClick={() => setMergeEditor(true)}><GitMerge className="size-4" aria-hidden="true" /> Fusionar duplicado</button><button type="button" className="btn-secondary" onClick={() => setContactEditor("new")}><UserRoundPlus className="size-4" aria-hidden="true" /> Agregar contacto</button></>}>
+        <Panel
+          title={selected.name}
+          description={selected.type === "person" ? "Cuenta persona" : "Cuenta empresa"}
+          bodyClassName="p-0"
+          actions={
+            canManage && (
+              <>
+                <button type="button" className="btn-secondary" onClick={() => setMergeEditor(true)}>
+                  <GitMerge className="size-4" aria-hidden="true" /> Fusionar duplicado
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => setContactEditor("new")}>
+                  <UserRoundPlus className="size-4" aria-hidden="true" /> Agregar contacto
+                </button>
+              </>
+            )
+          }
+        >
           <div className="grid gap-4 border-b border-line bg-canvas/50 p-5 sm:grid-cols-2">
-            <p className="text-sm"><span className="text-muted">Correo</span><br />{selected.email || "Sin correo"}</p>
-            <p className="text-sm"><span className="text-muted">Teléfono</span><br />{selected.phone || "Sin teléfono"}</p>
-            <p className="text-sm"><span className="text-muted">Documento</span><br />{[selected.document_type?.toUpperCase(), selected.document_number].filter(Boolean).join(" · ") || "Sin documento"}</p>
-            <p className="text-sm"><span className="text-muted">Zona</span><br />{selected.zone || "Sin zona"}</p>
-            {fieldDefinitions.filter((field) => field.is_active && selected.custom_fields?.[field.key] !== null && selected.custom_fields?.[field.key] !== undefined && selected.custom_fields?.[field.key] !== "").map((field) => (
-              <p key={field.id} className="text-sm"><span className="text-muted">{field.label}</span><br />{String(selected.custom_fields[field.key])}</p>
-            ))}
+            <p className="text-sm">
+              <span className="text-muted">Correo</span>
+              <br />
+              {selected.email || "Sin correo"}
+            </p>
+            <p className="text-sm">
+              <span className="text-muted">Teléfono</span>
+              <br />
+              {selected.phone || "Sin teléfono"}
+            </p>
+            <p className="text-sm">
+              <span className="text-muted">Documento</span>
+              <br />
+              {[selected.document_type?.toUpperCase(), selected.document_number].filter(Boolean).join(" · ") || "Sin documento"}
+            </p>
+            <p className="text-sm">
+              <span className="text-muted">Zona</span>
+              <br />
+              {selected.zone || "Sin zona"}
+            </p>
+            {fieldDefinitions
+              .filter(
+                (field) =>
+                  field.is_active &&
+                  selected.custom_fields?.[field.key] !== null &&
+                  selected.custom_fields?.[field.key] !== undefined &&
+                  selected.custom_fields?.[field.key] !== "",
+              )
+              .map((field) => (
+                <p key={field.id} className="text-sm">
+                  <span className="text-muted">{field.label}</span>
+                  <br />
+                  {String(selected.custom_fields[field.key])}
+                </p>
+              ))}
           </div>
           <div className="overflow-x-auto">
-            <table className="table"><thead><tr><th>Contacto</th><th>Cargo</th><th>Correo</th><th>Teléfono</th><th>Principal</th>{canManage && <th />}</tr></thead>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Contacto</th>
+                  <th>Cargo</th>
+                  <th>Correo</th>
+                  <th>Teléfono</th>
+                  <th>Principal</th>
+                  {canManage && <th />}
+                </tr>
+              </thead>
               <tbody>
-                {(selected.contacts ?? []).map((contact) => <tr key={contact.id}>
-                  <td className="font-medium">{contact.first_name} {contact.last_name}</td><td>{contact.job_title || "—"}</td><td className="text-muted">{contact.email || "—"}</td><td className="text-muted">{contact.phone || "—"}</td>
-                  <td>{contact.is_primary ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">Principal</span> : "—"}</td>
-                  {canManage && <td className="text-right"><div className="flex justify-end gap-2"><button type="button" className="btn-secondary px-2.5 py-1.5" onClick={() => setContactEditor(contact)} aria-label={`Editar ${contact.first_name}`}><Pencil className="size-4" aria-hidden="true" /></button><button type="button" className="btn-secondary px-2 py-1.5" onClick={() => setConsentEditor(contact)} aria-label={`Preferencias de ${contact.first_name}`}>Consentimiento</button></div></td>}
-                </tr>)}
-                {(selected.contacts ?? []).length === 0 && <tr><td colSpan={canManage ? 6 : 5} className="py-7 text-center text-sm text-muted">Esta cuenta todavía no tiene contactos asociados.</td></tr>}
+                {(selected.contacts ?? []).map((contact) => (
+                  <tr key={contact.id}>
+                    <td className="font-medium">
+                      {contact.first_name} {contact.last_name}
+                    </td>
+                    <td>{contact.job_title || "—"}</td>
+                    <td className="text-muted">{contact.email || "—"}</td>
+                    <td className="text-muted">{contact.phone || "—"}</td>
+                    <td>
+                      {contact.is_primary ? (
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                          Principal
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    {canManage && (
+                      <td className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            className="btn-secondary px-2.5 py-1.5"
+                            onClick={() => setContactEditor(contact)}
+                            aria-label={`Editar ${contact.first_name}`}
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary px-2 py-1.5"
+                            onClick={() => setConsentEditor(contact)}
+                            aria-label={`Preferencias de ${contact.first_name}`}
+                          >
+                            Consentimiento
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {(selected.contacts ?? []).length === 0 && (
+                  <tr>
+                    <td colSpan={canManage ? 6 : 5} className="py-7 text-center text-sm text-muted">
+                      Esta cuenta todavía no tiene contactos asociados.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -356,81 +593,459 @@ function AccountsScreen() {
 
       {selected && b2c && <AccountRepurchasePanel key={selected.id} accountId={selected.id} />}
 
-      {selected && <Panel title="Historial de compras" description={`${recentOrders.length} órdenes recientes`} bodyClassName="p-0">
-        {recentOrders.length === 0 ? <p className="px-6 py-6 text-center text-sm text-muted">Esta cuenta todavía no tiene compras asociadas.</p> : <div className="overflow-x-auto"><table className="table"><thead><tr><th>Fecha</th><th>Canal</th><th>Productos</th><th>Total</th></tr></thead><tbody>{recentOrders.map((order) => <tr key={order.id}><td>{new Date(order.occurred_at).toLocaleDateString("es-CO")}</td><td>{order.channel || "—"}</td><td>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(", ")}</td><td>{order.currency} {order.total}</td></tr>)}</tbody></table></div>}
-      </Panel>}
-
-      {linkedObjects.map((object) => <Panel key={object.key} title={object.object} description="Registros vinculados a esta cuenta."><div className="grid gap-3 sm:grid-cols-2">{object.records.map((record) => <article key={record.id} className="rounded-xl border border-line p-4">{Object.entries(record.data).map(([key, value]) => <p key={key} className="text-sm"><span className="text-muted">{key.replaceAll("_", " ")}: </span>{String(value ?? "—")}</p>)}</article>)}</div></Panel>)}
-
-      {selected && <Panel title="Línea de tiempo" description="Notas, tareas y contactos registrados para esta cuenta." bodyClassName="p-0" actions={canManage && <button type="button" className="btn-secondary" onClick={() => setActivityEditor(true)}><Plus className="size-4" aria-hidden="true" /> Registrar actividad</button>}>
-        {activities.length === 0 ? <p className="px-6 py-8 text-center text-sm text-muted">Todavía no hay actividad registrada en esta cuenta.</p> : <ol className="divide-y divide-line">
-          {activities.map((activity) => <li key={activity.id} className="flex gap-4 px-5 py-4">
-            <span className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full ${activity.type === "task" ? "bg-amber-50 text-amber-700" : "bg-brand-50 text-brand-700"}`} aria-hidden="true">{activity.type === "task" && activity.completed_at ? <Check className="size-4" /> : <ContactRound className="size-4" />}</span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2"><p className={`font-semibold ${activity.type === "task" && activity.completed_at ? "text-muted line-through" : "text-ink"}`}>{activity.title}</p><span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{{ note: "Nota", task: "Tarea", call: "Llamada", email: "Correo", meeting: "Reunión" }[activity.type]}</span></div>
-              {activity.description && <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{activity.description}</p>}
-              <p className="mt-1 text-xs text-muted">{new Date(activity.occurred_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}{activity.actor ? ` · ${activity.actor}` : ""}{activity.due_at ? ` · Vence ${new Date(activity.due_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}` : ""}</p>
+      {selected && (
+        <Panel title="Historial de compras" description={`${recentOrders.length} órdenes recientes`} bodyClassName="p-0">
+          {recentOrders.length === 0 ? (
+            <p className="px-6 py-6 text-center text-sm text-muted">Esta cuenta todavía no tiene compras asociadas.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Canal</th>
+                    <th>Productos</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentOrders.map((order) => (
+                    <tr key={order.id}>
+                      <td>{new Date(order.occurred_at).toLocaleDateString("es-CO")}</td>
+                      <td>{order.channel || "—"}</td>
+                      <td>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(", ")}</td>
+                      <td>
+                        {order.currency} {order.total}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            {canManage && activity.type === "task" && <button type="button" className="btn-secondary h-fit px-3 py-1.5" disabled={activityBusy === activity.id} onClick={() => void toggleTask(activity)}>{activity.completed_at ? "Reabrir" : "Completar"}</button>}
-          </li>)}
-        </ol>}
-      </Panel>}
+          )}
+        </Panel>
+      )}
 
-      <Modal open={accountEditor !== null} onClose={closeAccount} busy={accountAction.pending} title={editingAccount ? "Editar cuenta" : "Nueva cuenta"} description="La información queda dentro de la empresa actual.">
+      {linkedObjects.map((object) => (
+        <Panel key={object.key} title={object.object} description="Registros vinculados a esta cuenta.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {object.records.map((record) => (
+              <article key={record.id} className="rounded-xl border border-line p-4">
+                {Object.entries(record.data).map(([key, value]) => (
+                  <p key={key} className="text-sm">
+                    <span className="text-muted">{key.replaceAll("_", " ")}: </span>
+                    {String(value ?? "—")}
+                  </p>
+                ))}
+              </article>
+            ))}
+          </div>
+        </Panel>
+      ))}
+
+      {selected && (
+        <Panel
+          title="Línea de tiempo"
+          description="Notas, tareas y contactos registrados para esta cuenta."
+          bodyClassName="p-0"
+          actions={
+            canManage && (
+              <button type="button" className="btn-secondary" onClick={() => setActivityEditor(true)}>
+                <Plus className="size-4" aria-hidden="true" /> Registrar actividad
+              </button>
+            )
+          }
+        >
+          {activities.length === 0 ? (
+            <p className="px-6 py-8 text-center text-sm text-muted">Todavía no hay actividad registrada en esta cuenta.</p>
+          ) : (
+            <ol className="divide-y divide-line">
+              {activities.map((activity) => (
+                <li key={activity.id} className="flex gap-4 px-5 py-4">
+                  <span
+                    className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full ${activity.type === "task" ? "bg-amber-50 text-amber-700" : "bg-brand-50 text-brand-700"}`}
+                    aria-hidden="true"
+                  >
+                    {activity.type === "task" && activity.completed_at ? (
+                      <Check className="size-4" />
+                    ) : (
+                      <ContactRound className="size-4" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p
+                        className={`font-semibold ${activity.type === "task" && activity.completed_at ? "text-muted line-through" : "text-ink"}`}
+                      >
+                        {activity.title}
+                      </p>
+                      <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">
+                        {
+                          {
+                            note: "Nota",
+                            task: "Tarea",
+                            call: "Llamada",
+                            email: "Correo",
+                            meeting: "Reunión",
+                          }[activity.type]
+                        }
+                      </span>
+                    </div>
+                    {activity.description && (
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{activity.description}</p>
+                    )}
+                    <p className="mt-1 text-xs text-muted">
+                      {new Date(activity.occurred_at).toLocaleString("es-CO", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                      {activity.actor ? ` · ${activity.actor}` : ""}
+                      {activity.due_at
+                        ? ` · Vence ${new Date(activity.due_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}`
+                        : ""}
+                    </p>
+                  </div>
+                  {canManage && activity.type === "task" && (
+                    <button
+                      type="button"
+                      className="btn-secondary h-fit px-3 py-1.5"
+                      disabled={activityBusy === activity.id}
+                      onClick={() => void toggleTask(activity)}
+                    >
+                      {activity.completed_at ? "Reabrir" : "Completar"}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
+      )}
+
+      <Modal
+        open={accountEditor !== null}
+        onClose={closeAccount}
+        busy={accountAction.pending}
+        title={editingAccount ? "Editar cuenta" : "Nueva cuenta"}
+        description="La información queda dentro de la empresa actual."
+      >
         <form key={editingAccount?.id ?? "new-account"} className="grid gap-4 sm:grid-cols-2" onSubmit={saveAccount}>
-          <label className="field sm:col-span-2">Tipo de cuenta<Select name="type" options={accountTypes} defaultValue={editingAccount?.type ?? "person"} /><FieldError message={accountAction.error?.field("type")} /></label>
-          <label className="field sm:col-span-2">Nombre<input className="input" name="name" required maxLength={255} defaultValue={editingAccount?.name ?? ""} /><FieldError message={accountAction.error?.field("name")} /></label>
-          <label className="field">Correo<input className="input" name="email" type="email" defaultValue={editingAccount?.email ?? ""} /><FieldError message={accountAction.error?.field("email")} /></label>
-          <label className="field">Teléfono<input className="input" name="phone" type="tel" defaultValue={editingAccount?.phone ?? ""} /><FieldError message={accountAction.error?.field("phone")} /></label>
-          <label className="field">Tipo de documento<Select name="document_type" options={[{ value: "", label: "Sin documento" }, { value: "cc", label: "Cédula" }, { value: "ce", label: "Cédula de extranjería" }, { value: "nit", label: "NIT" }, { value: "passport", label: "Pasaporte" }]} defaultValue={editingAccount?.document_type ?? ""} /></label>
-          <label className="field">Número de documento<input className="input" name="document_number" maxLength={80} defaultValue={editingAccount?.document_number ?? ""} /><FieldError message={accountAction.error?.field("document_number")} /></label>
-          <label className="field">Zona<input className="input" name="zone" maxLength={120} defaultValue={editingAccount?.zone ?? ""} /></label>
-          {fieldDefinitions.filter((field) => field.is_active).map((field) => <label key={field.id} className="field">
-            {field.label}{field.is_required && <span className="text-red-600"> *</span>}
-            {field.type === "boolean" ? <span className="flex items-center gap-2"><input type="checkbox" name={`custom_${field.key}`} className="size-4 accent-brand-700" defaultChecked={editingAccount?.custom_fields?.[field.key] === true} /> Sí</span> : field.type === "select" ? <Select name={`custom_${field.key}`} options={field.options.map((option) => ({ value: option, label: option }))} defaultValue={String(editingAccount?.custom_fields?.[field.key] ?? "")} /> : <input className="input" name={`custom_${field.key}`} type={field.type === "email" ? "email" : field.type === "number" ? "number" : field.type === "date" ? "date" : "text"} required={field.is_required} defaultValue={String(editingAccount?.custom_fields?.[field.key] ?? "")} />}
-            <FieldError message={accountAction.error?.field(`custom_fields.${field.key}`)} />
-          </label>)}
-          <div className="sm:col-span-2"><ModalActions error={accountAction.error && Object.keys(accountAction.error.errors).length === 0 ? accountAction.error.message : null}><button type="button" className="btn-secondary" disabled={accountAction.pending} onClick={closeAccount}>Cancelar</button><ActionButton type="submit" pending={accountAction.pending} pendingLabel="Guardando…">Guardar</ActionButton></ModalActions></div>
+          <label className="field sm:col-span-2">
+            Tipo de cuenta
+            <Select name="type" options={accountTypes} defaultValue={editingAccount?.type ?? "person"} />
+            <FieldError message={accountAction.error?.field("type")} />
+          </label>
+          <label className="field sm:col-span-2">
+            Nombre
+            <input className="input" name="name" required maxLength={255} defaultValue={editingAccount?.name ?? ""} />
+            <FieldError message={accountAction.error?.field("name")} />
+          </label>
+          <label className="field">
+            Correo
+            <input className="input" name="email" type="email" defaultValue={editingAccount?.email ?? ""} />
+            <FieldError message={accountAction.error?.field("email")} />
+          </label>
+          <label className="field">
+            Teléfono
+            <input className="input" name="phone" type="tel" defaultValue={editingAccount?.phone ?? ""} />
+            <FieldError message={accountAction.error?.field("phone")} />
+          </label>
+          <label className="field">
+            Tipo de documento
+            <Select
+              name="document_type"
+              options={[
+                { value: "", label: "Sin documento" },
+                { value: "cc", label: "Cédula" },
+                { value: "ce", label: "Cédula de extranjería" },
+                { value: "nit", label: "NIT" },
+                { value: "passport", label: "Pasaporte" },
+              ]}
+              defaultValue={editingAccount?.document_type ?? ""}
+            />
+          </label>
+          <label className="field">
+            Número de documento
+            <input className="input" name="document_number" maxLength={80} defaultValue={editingAccount?.document_number ?? ""} />
+            <FieldError message={accountAction.error?.field("document_number")} />
+          </label>
+          <label className="field">
+            Zona
+            <input className="input" name="zone" maxLength={120} defaultValue={editingAccount?.zone ?? ""} />
+          </label>
+          {fieldDefinitions
+            .filter((field) => field.is_active)
+            .map((field) => (
+              <label key={field.id} className="field">
+                {field.label}
+                {field.is_required && <span className="text-red-600"> *</span>}
+                {field.type === "boolean" ? (
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      name={`custom_${field.key}`}
+                      className="size-4 accent-brand-700"
+                      defaultChecked={editingAccount?.custom_fields?.[field.key] === true}
+                    />{" "}
+                    Sí
+                  </span>
+                ) : field.type === "select" ? (
+                  <Select
+                    name={`custom_${field.key}`}
+                    options={field.options.map((option) => ({ value: option, label: option }))}
+                    defaultValue={String(editingAccount?.custom_fields?.[field.key] ?? "")}
+                  />
+                ) : (
+                  <input
+                    className="input"
+                    name={`custom_${field.key}`}
+                    type={
+                      field.type === "email"
+                        ? "email"
+                        : field.type === "number"
+                          ? "number"
+                          : field.type === "date"
+                            ? "date"
+                            : "text"
+                    }
+                    required={field.is_required}
+                    defaultValue={String(editingAccount?.custom_fields?.[field.key] ?? "")}
+                  />
+                )}
+                <FieldError message={accountAction.error?.field(`custom_fields.${field.key}`)} />
+              </label>
+            ))}
+          <div className="sm:col-span-2">
+            <ModalActions
+              error={
+                accountAction.error && Object.keys(accountAction.error.errors).length === 0 ? accountAction.error.message : null
+              }
+            >
+              <button type="button" className="btn-secondary" disabled={accountAction.pending} onClick={closeAccount}>
+                Cancelar
+              </button>
+              <ActionButton type="submit" pending={accountAction.pending} pendingLabel="Guardando…">
+                Guardar
+              </ActionButton>
+            </ModalActions>
+          </div>
         </form>
       </Modal>
 
-      <Modal open={mergeEditor} onClose={closeMerge} busy={mergeAction.pending} title="Fusionar cuentas duplicadas" description="La cuenta abierta se conservará. Contactos, actividades, compras y objetos vinculados pasarán a ella.">
+      <Modal
+        open={mergeEditor}
+        onClose={closeMerge}
+        busy={mergeAction.pending}
+        title="Fusionar cuentas duplicadas"
+        description="La cuenta abierta se conservará. Contactos, actividades, compras y objetos vinculados pasarán a ella."
+      >
         <form className="space-y-4" onSubmit={mergeDuplicate}>
-          <label className="field">Cuenta duplicada<Select aria-label="Cuenta duplicada" placeholder="Selecciona una cuenta" options={(accounts ?? []).filter((account) => account.id !== selected?.id && account.type === selected?.type).map((account) => ({ value: String(account.id), label: account.name, hint: account.document_number ?? account.email ?? "" }))} value={duplicateAccountId} onChange={setDuplicateAccountId} /><FieldError message={mergeAction.error?.field("duplicate_account_id")} /></label>
+          <label className="field">
+            Cuenta duplicada
+            <Select
+              aria-label="Cuenta duplicada"
+              placeholder="Selecciona una cuenta"
+              options={(accounts ?? [])
+                .filter((account) => account.id !== selected?.id && account.type === selected?.type)
+                .map((account) => ({
+                  value: String(account.id),
+                  label: account.name,
+                  hint: account.document_number ?? account.email ?? "",
+                }))}
+              value={duplicateAccountId}
+              onChange={setDuplicateAccountId}
+            />
+            <FieldError message={mergeAction.error?.field("duplicate_account_id")} />
+          </label>
           <p className="text-sm text-amber-800">La fusión elimina la ficha duplicada y no se puede deshacer.</p>
-          <ModalActions error={mergeAction.error && Object.keys(mergeAction.error.errors).length === 0 ? mergeAction.error.message : null}><button type="button" className="btn-secondary" disabled={mergeAction.pending} onClick={closeMerge}>Cancelar</button><ActionButton type="submit" pending={mergeAction.pending} pendingLabel="Fusionando…" disabled={!duplicateAccountId}>Fusionar cuentas</ActionButton></ModalActions>
+          <ModalActions
+            error={mergeAction.error && Object.keys(mergeAction.error.errors).length === 0 ? mergeAction.error.message : null}
+          >
+            <button type="button" className="btn-secondary" disabled={mergeAction.pending} onClick={closeMerge}>
+              Cancelar
+            </button>
+            <ActionButton type="submit" pending={mergeAction.pending} pendingLabel="Fusionando…" disabled={!duplicateAccountId}>
+              Fusionar cuentas
+            </ActionButton>
+          </ModalActions>
         </form>
       </Modal>
 
-      <Modal open={contactEditor !== null} onClose={closeContact} busy={contactAction.pending} title={editingContact ? "Editar contacto" : "Agregar contacto"} description={selected?.name}>
+      <Modal
+        open={contactEditor !== null}
+        onClose={closeContact}
+        busy={contactAction.pending}
+        title={editingContact ? "Editar contacto" : "Agregar contacto"}
+        description={selected?.name}
+      >
         <form key={editingContact?.id ?? "new-contact"} className="grid gap-4 sm:grid-cols-2" onSubmit={saveContact}>
-          <label className="field">Nombre<input className="input" name="first_name" required defaultValue={editingContact?.first_name ?? ""} /><FieldError message={contactAction.error?.field("first_name")} /></label>
-          <label className="field">Apellido<input className="input" name="last_name" defaultValue={editingContact?.last_name ?? ""} /></label>
-          <label className="field">Correo<input className="input" name="email" type="email" defaultValue={editingContact?.email ?? ""} /><FieldError message={contactAction.error?.field("email")} /></label>
-          <label className="field">Teléfono<input className="input" name="phone" type="tel" defaultValue={editingContact?.phone ?? ""} /></label>
-          <label className="field sm:col-span-2">Cargo<input className="input" name="job_title" defaultValue={editingContact?.job_title ?? ""} /></label>
-          <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2"><input name="is_primary" type="checkbox" defaultChecked={editingContact?.is_primary ?? false} className="size-4 accent-brand-700" /> Contacto principal</label>
-          <div className="sm:col-span-2"><ModalActions error={contactAction.error && Object.keys(contactAction.error.errors).length === 0 ? contactAction.error.message : null}><button type="button" className="btn-secondary" disabled={contactAction.pending} onClick={closeContact}>Cancelar</button><ActionButton type="submit" pending={contactAction.pending} pendingLabel="Guardando…">Guardar contacto</ActionButton></ModalActions></div>
+          <label className="field">
+            Nombre
+            <input className="input" name="first_name" required defaultValue={editingContact?.first_name ?? ""} />
+            <FieldError message={contactAction.error?.field("first_name")} />
+          </label>
+          <label className="field">
+            Apellido
+            <input className="input" name="last_name" defaultValue={editingContact?.last_name ?? ""} />
+          </label>
+          <label className="field">
+            Correo
+            <input className="input" name="email" type="email" defaultValue={editingContact?.email ?? ""} />
+            <FieldError message={contactAction.error?.field("email")} />
+          </label>
+          <label className="field">
+            Teléfono
+            <input className="input" name="phone" type="tel" defaultValue={editingContact?.phone ?? ""} />
+          </label>
+          <label className="field sm:col-span-2">
+            Cargo
+            <input className="input" name="job_title" defaultValue={editingContact?.job_title ?? ""} />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2">
+            <input
+              name="is_primary"
+              type="checkbox"
+              defaultChecked={editingContact?.is_primary ?? false}
+              className="size-4 accent-brand-700"
+            />{" "}
+            Contacto principal
+          </label>
+          <div className="sm:col-span-2">
+            <ModalActions
+              error={
+                contactAction.error && Object.keys(contactAction.error.errors).length === 0 ? contactAction.error.message : null
+              }
+            >
+              <button type="button" className="btn-secondary" disabled={contactAction.pending} onClick={closeContact}>
+                Cancelar
+              </button>
+              <ActionButton type="submit" pending={contactAction.pending} pendingLabel="Guardando…">
+                Guardar contacto
+              </ActionButton>
+            </ModalActions>
+          </div>
         </form>
       </Modal>
 
-      <Modal open={activityEditor} onClose={closeActivity} busy={activityAction.pending} title="Registrar actividad" description={selected?.name}>
+      <Modal
+        open={activityEditor}
+        onClose={closeActivity}
+        busy={activityAction.pending}
+        title="Registrar actividad"
+        description={selected?.name}
+      >
         <form className="grid gap-4" onSubmit={saveActivity}>
-          <label className="field">Tipo<Select name="type" options={[{ value: "note", label: "Nota" }, { value: "task", label: "Tarea" }, { value: "call", label: "Llamada" }, { value: "email", label: "Correo" }, { value: "meeting", label: "Reunión" }]} defaultValue="note" /><FieldError message={activityAction.error?.field("type")} /></label>
-          <label className="field">Título<input className="input" name="title" required maxLength={180} /><FieldError message={activityAction.error?.field("title")} /></label>
-          <label className="field">Detalle<textarea className="input min-h-24" name="description" maxLength={10000} /><FieldError message={activityAction.error?.field("description")} /></label>
-          <label className="field">Fecha límite <span className="text-muted">(requerida para tareas)</span><input className="input" name="due_at" type="datetime-local" /><FieldError message={activityAction.error?.field("due_at")} /></label>
-          <ModalActions error={activityAction.error && Object.keys(activityAction.error.errors).length === 0 ? activityAction.error.message : null}><button type="button" className="btn-secondary" disabled={activityAction.pending} onClick={closeActivity}>Cancelar</button><ActionButton type="submit" pending={activityAction.pending} pendingLabel="Guardando…">Guardar actividad</ActionButton></ModalActions>
+          <label className="field">
+            Tipo
+            <Select
+              name="type"
+              options={[
+                { value: "note", label: "Nota" },
+                { value: "task", label: "Tarea" },
+                { value: "call", label: "Llamada" },
+                { value: "email", label: "Correo" },
+                { value: "meeting", label: "Reunión" },
+              ]}
+              defaultValue="note"
+            />
+            <FieldError message={activityAction.error?.field("type")} />
+          </label>
+          <label className="field">
+            Título
+            <input className="input" name="title" required maxLength={180} />
+            <FieldError message={activityAction.error?.field("title")} />
+          </label>
+          <label className="field">
+            Detalle
+            <textarea className="input min-h-24" name="description" maxLength={10000} />
+            <FieldError message={activityAction.error?.field("description")} />
+          </label>
+          <label className="field">
+            Fecha límite <span className="text-muted">(requerida para tareas)</span>
+            <input className="input" name="due_at" type="datetime-local" />
+            <FieldError message={activityAction.error?.field("due_at")} />
+          </label>
+          <ModalActions
+            error={
+              activityAction.error && Object.keys(activityAction.error.errors).length === 0 ? activityAction.error.message : null
+            }
+          >
+            <button type="button" className="btn-secondary" disabled={activityAction.pending} onClick={closeActivity}>
+              Cancelar
+            </button>
+            <ActionButton type="submit" pending={activityAction.pending} pendingLabel="Guardando…">
+              Guardar actividad
+            </ActionButton>
+          </ModalActions>
         </form>
       </Modal>
 
-      <Modal open={consentEditor !== null} onClose={closeConsent} busy={consentAction.pending} title="Preferencias y consentimiento" description={consentEditor ? `${consentEditor.first_name} ${consentEditor.last_name ?? ""}` : undefined}>
+      <Modal
+        open={consentEditor !== null}
+        onClose={closeConsent}
+        busy={consentAction.pending}
+        title="Preferencias y consentimiento"
+        description={consentEditor ? `${consentEditor.first_name} ${consentEditor.last_name ?? ""}` : undefined}
+      >
         <form className="grid gap-4" onSubmit={saveConsent}>
-          <label className="field">Canal<Select name="channel" options={[{ value: "email", label: "Correo electrónico" }, { value: "sms", label: "SMS" }, { value: "whatsapp", label: "WhatsApp" }, { value: "phone", label: "Llamada" }]} defaultValue={consentEditor?.communication_preferences?.[0]?.channel ?? "whatsapp"} /></label>
-          <label className="field">Estado<Select name="consent_status" options={[{ value: "unknown", label: "Sin confirmar" }, { value: "granted", label: "Autorizado" }, { value: "withdrawn", label: "Retirado" }]} defaultValue={consentEditor?.communication_preferences?.[0]?.consent_status ?? "unknown"} /><FieldError message={consentAction.error?.field("consent_status")} /></label>
-          <label className="field">Origen del consentimiento<input className="input" name="consent_source" maxLength={160} defaultValue={consentEditor?.communication_preferences?.[0]?.consent_source ?? ""} placeholder="Formulario web, caja, llamada…" /></label>
-          <label className="field">Base legal<input className="input" name="legal_basis" maxLength={120} defaultValue={consentEditor?.communication_preferences?.[0]?.legal_basis ?? ""} placeholder="Autorización expresa" /></label>
-          <ModalActions error={consentAction.error && Object.keys(consentAction.error.errors).length === 0 ? consentAction.error.message : null}><button type="button" className="btn-secondary" disabled={consentAction.pending} onClick={closeConsent}>Cancelar</button><ActionButton type="submit" pending={consentAction.pending} pendingLabel="Guardando…">Guardar preferencia</ActionButton></ModalActions>
+          <label className="field">
+            Canal
+            <Select
+              name="channel"
+              options={[
+                { value: "email", label: "Correo electrónico" },
+                { value: "sms", label: "SMS" },
+                { value: "whatsapp", label: "WhatsApp" },
+                { value: "phone", label: "Llamada" },
+              ]}
+              defaultValue={consentEditor?.communication_preferences?.[0]?.channel ?? "whatsapp"}
+            />
+          </label>
+          <label className="field">
+            Estado
+            <Select
+              name="consent_status"
+              options={[
+                { value: "unknown", label: "Sin confirmar" },
+                { value: "granted", label: "Autorizado" },
+                { value: "withdrawn", label: "Retirado" },
+              ]}
+              defaultValue={consentEditor?.communication_preferences?.[0]?.consent_status ?? "unknown"}
+            />
+            <FieldError message={consentAction.error?.field("consent_status")} />
+          </label>
+          <label className="field">
+            Origen del consentimiento
+            <input
+              className="input"
+              name="consent_source"
+              maxLength={160}
+              defaultValue={consentEditor?.communication_preferences?.[0]?.consent_source ?? ""}
+              placeholder="Formulario web, caja, llamada…"
+            />
+          </label>
+          <label className="field">
+            Base legal
+            <input
+              className="input"
+              name="legal_basis"
+              maxLength={120}
+              defaultValue={consentEditor?.communication_preferences?.[0]?.legal_basis ?? ""}
+              placeholder="Autorización expresa"
+            />
+          </label>
+          <ModalActions
+            error={
+              consentAction.error && Object.keys(consentAction.error.errors).length === 0 ? consentAction.error.message : null
+            }
+          >
+            <button type="button" className="btn-secondary" disabled={consentAction.pending} onClick={closeConsent}>
+              Cancelar
+            </button>
+            <ActionButton type="submit" pending={consentAction.pending} pendingLabel="Guardando…">
+              Guardar preferencia
+            </ActionButton>
+          </ModalActions>
         </form>
       </Modal>
     </div>
@@ -438,5 +1053,11 @@ function AccountsScreen() {
 }
 
 export default function AccountsPage() {
-  return <RequirePermission permission="accounts.view"><Suspense><AccountsScreen /></Suspense></RequirePermission>;
+  return (
+    <RequirePermission permission="accounts.view">
+      <Suspense>
+        <AccountsScreen />
+      </Suspense>
+    </RequirePermission>
+  );
 }
