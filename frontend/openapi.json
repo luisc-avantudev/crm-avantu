@@ -9322,6 +9322,39 @@
                                                 "token_configured": {
                                                     "type": "boolean"
                                                 },
+                                                "base_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "esuite_credentials_configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "price_list_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "warehouse_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "invoice_start_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_invoice_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "product_key": {
                                                     "type": "string",
                                                     "enum": [
@@ -9362,6 +9395,12 @@
                                                 "status",
                                                 "endpoint",
                                                 "token_configured",
+                                                "base_url",
+                                                "esuite_credentials_configured",
+                                                "price_list_id",
+                                                "warehouse_id",
+                                                "invoice_start_id",
+                                                "last_invoice_id",
                                                 "product_key",
                                                 "per_store",
                                                 "supports_reservations",
@@ -9460,6 +9499,39 @@
                                                 "token_configured": {
                                                     "type": "boolean"
                                                 },
+                                                "base_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "esuite_credentials_configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "price_list_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "warehouse_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "invoice_start_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_invoice_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "product_key": {
                                                     "type": "string",
                                                     "enum": [
@@ -9500,6 +9572,12 @@
                                                 "status",
                                                 "endpoint",
                                                 "token_configured",
+                                                "base_url",
+                                                "esuite_credentials_configured",
+                                                "price_list_id",
+                                                "warehouse_id",
+                                                "invoice_start_id",
+                                                "last_invoice_id",
                                                 "product_key",
                                                 "per_store",
                                                 "supports_reservations",
@@ -9704,6 +9782,105 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/integrations/esuite/sync": {
+            "post": {
+                "operationId": "connector.syncEsuite",
+                "summary": "Queues an eSuite pull (catalog, customers and new invoices)",
+                "tags": [
+                    "Integraciones",
+                    "Connector"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "parts": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "enum": [
+                                                "products",
+                                                "customers",
+                                                "invoices"
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "queued": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "queued"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"

@@ -6,6 +6,8 @@ use App\Domain\Billing\Actions\RunBilling;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
 use App\Domain\Insights\Actions\RecalculateAccountInsights;
 use App\Domain\Integrations\Actions\CheckStockAlerts;
+use App\Domain\Integrations\Actions\SyncFromEsuite;
+use App\Domain\Integrations\Models\Integration;
 use App\Domain\Sales\Actions\GenerateRepurchaseOpportunities;
 use App\Domain\Sales\Models\Quote;
 use App\Domain\Tenancy\TenantContext;
@@ -58,6 +60,33 @@ Artisan::command('integrations:check-stock', function (CheckStockAlerts $check):
 })->purpose('Open or resolve out-of-stock alerts for products with expected demand');
 // Hourly, and right before the reminders are scheduled (06:30) so they see fresh stock.
 Schedule::command('tenants:run integrations:check-stock')->hourlyAt(15)->onOneServer();
+
+Artisan::command('esuite:sync
+        {--only= : Comma-separated parts: products, customers, invoices (default: all)}
+        {--from-id= : Walk invoices from this eSuite id instead of the saved cursor}
+        {--max= : Most invoice ids to try in this run}', function (SyncFromEsuite $sync): int {
+    $integration = Integration::query()->where('provider', 'esuite')->where('status', 'active')->first();
+    if ($integration === null) {
+        return 0; // This tenant does not use eSuite.
+    }
+    $option = $this->option('only');
+    $only = array_filter(array_map('trim', explode(',', is_string($option) ? $option : '')));
+    $results = $sync->handle(
+        $integration,
+        $only === [] ? SyncFromEsuite::PARTS : array_values($only),
+        is_numeric($this->option('from-id')) ? (int) $this->option('from-id') : null,
+        is_numeric($this->option('max')) ? (int) $this->option('max') : null,
+        progress: fn (string $line) => $this->line($line),
+    );
+    foreach ($results as $part => $stats) {
+        $this->info("{$part}: {$stats['read']} leídos, {$stats['created']} creados, {$stats['updated']} actualizados, {$stats['failed']} omitidos".($stats['error'] ? " — error: {$stats['error']}" : ''));
+    }
+
+    return collect($results)->contains(fn (array $stats) => $stats['error'] !== null) ? 1 : 0;
+})->purpose('Pull catalog, customers and invoices from eSuite (read-only)');
+// Catalog and new invoices every hour; the customer master (no change cursor) once a night.
+Schedule::command("tenants:run 'esuite:sync --only=products,invoices'")->hourlyAt(40)->withoutOverlapping(120)->runInBackground()->onOneServer();
+Schedule::command("tenants:run 'esuite:sync --only=customers'")->dailyAt('01:30')->withoutOverlapping(240)->runInBackground()->onOneServer();
 
 Artisan::command('analytics:refresh {--now : Run in this process instead of queueing a job}', function (TenantContext $context): void {
     if (! Feature::active('analytics')) {

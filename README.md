@@ -608,7 +608,7 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 - [x] Catálogo con atributos de recurrencia, marca, presentación y grupos de sustitutos
 - [x] Listas de precio
 - [x] `orders` y `order_items` con precio de lista, descuento y promoción por línea
-- [ ] Primer conector eSuite (pendiente revisar API y autenticación con Holanda Pets)
+- [ ] Primer conector eSuite: construido y probado con respuestas simuladas ([docs/integrations/esuite.md](docs/integrations/esuite.md)); pendiente la primera corrida contra el servidor real
 - [x] API genérica de sincronización y upsert idempotente sobre `(tenant_id, source, external_id)`
 - [x] Resolución de identidad por documento, teléfono o email, con fusión manual de duplicados
 - [x] Vista 360 de la cuenta: objetos vinculados, historial de compras/canales y contactos
@@ -668,7 +668,7 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 
 **Criterio de salida:** ningún recordatorio sale para un producto agotado y el enlace lleva al carrito con el producto correcto.
 
-> Estado: funcionalidad completa y probada (`tests/Feature/Crm/IntegrationsAndRepurchaseTest.php`); detalle en `docs/integrations/inventory-and-repurchase.md` y `docs/integrations/public-api.md`. El criterio de salida queda pendiente de validar con el inventario real de Holanda Pets: falta el adaptador de eSuite (API por revisar) y la URL del carrito de su tienda virtual.
+> Estado: funcionalidad completa y probada (`tests/Feature/Crm/IntegrationsAndRepurchaseTest.php`); detalle en `docs/integrations/inventory-and-repurchase.md` y `docs/integrations/public-api.md`. El criterio de salida queda pendiente de validar con el inventario real de Holanda Pets: falta la primera corrida del adaptador de eSuite contra el servidor real y la URL del carrito de su tienda virtual.
 
 ### Fase 7: Analítica y medición
 
@@ -751,7 +751,7 @@ Detalle en [docs/sales.md](docs/sales.md). El conector HTTP implementa `OrderSin
 
 - [x] Front definido: Next.js
 - [x] Modelo B2B + B2C con cuentas persona y organización
-- [ ] Revisar la API de eSuite (ver [docs/clientes/holanda-pets.md](docs/clientes/holanda-pets.md))
+- [x] Revisar la API de eSuite (ver [docs/clientes/holanda-pets.md](docs/clientes/holanda-pets.md) y [docs/integrations/esuite.md](docs/integrations/esuite.md))
 - [ ] Acordar con Holanda Pets que la primera entrega llega al cierre de la fase 4
 - [ ] Definir la pasarela para la facturación de suscripciones (el contrato y el webhook ya existen, ver [docs/billing.md](docs/billing.md)) y los precios reales de los planes
 - [x] Arrancar la fase 0: repositorio, Docker y CI

@@ -15,10 +15,16 @@ import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
 type Connector = {
-  provider: "snapshot" | "http";
+  provider: "snapshot" | "http" | "esuite";
   status: "active" | "disabled";
   endpoint: string | null;
   token_configured: boolean;
+  base_url: string | null;
+  esuite_credentials_configured: boolean;
+  price_list_id: number | null;
+  warehouse_id: number | null;
+  invoice_start_id: number | null;
+  last_invoice_id: number | null;
   product_key: "sku" | "external_id";
   per_store: boolean;
   supports_reservations: boolean;
@@ -33,7 +39,19 @@ type Endpoint = { id: number; url: string; description: string | null; events: s
 type Delivery = { id: number; event: string; status: string; attempts: number; response_status: number | null; error: string | null; created_at: string };
 type EventOption = { key: string; label: string };
 
-const OPERATIONS: Record<string, string> = { inventory_sync: "Carga de inventario", stock_check: "Revisión de agotados" };
+const OPERATIONS: Record<string, string> = {
+  inventory_sync: "Carga de inventario",
+  stock_check: "Revisión de agotados",
+  esuite_products: "eSuite: productos",
+  esuite_customers: "eSuite: clientes",
+  esuite_invoices: "eSuite: facturas",
+};
+const PROVIDER_LABEL: Record<Connector["provider"], string> = { snapshot: "Inventario cargado al CRM", http: "Conector en vivo (HTTP)", esuite: "eSuite (lectura directa)" };
+
+function optionalNumber(value: FormDataEntryValue | null): number | null {
+  const text = String(value ?? "").trim();
+  return text === "" ? null : Number(text);
+}
 const DELIVERY_TONE: Record<string, string> = { delivered: "bg-emerald-50 text-emerald-700", failed: "bg-red-50 text-red-700", pending: "bg-canvas text-muted" };
 const DELIVERY_LABEL: Record<string, string> = { delivered: "Entregado", failed: "Fallido", pending: "Pendiente" };
 
@@ -105,7 +123,14 @@ function Integrations() {
       status: form.get("active") === "on" ? "active" : "disabled",
       endpoint: provider === "http" ? String(form.get("endpoint") ?? "") || null : null,
       token: String(form.get("token") ?? "") || null,
-      product_key: String(form.get("product_key")),
+      base_url: provider === "esuite" ? String(form.get("base_url") ?? "") || null : null,
+      api_key: String(form.get("api_key") ?? "") || null,
+      username: String(form.get("username") ?? "") || null,
+      password: String(form.get("password") ?? "") || null,
+      price_list_id: provider === "esuite" ? optionalNumber(form.get("price_list_id")) : null,
+      warehouse_id: provider === "esuite" ? optionalNumber(form.get("warehouse_id")) : null,
+      invoice_start_id: provider === "esuite" ? optionalNumber(form.get("invoice_start_id")) : null,
+      product_key: provider === "esuite" ? "external_id" : String(form.get("product_key")),
       per_store: form.get("per_store") === "on",
       supports_reservations: form.get("supports_reservations") === "on",
       supports_orders: form.get("supports_orders") === "on",
@@ -115,6 +140,12 @@ function Integrations() {
       success: "Conector guardado.",
     });
     if (ok) setConnectorOpen(false);
+  }
+
+  async function syncEsuite() {
+    await rowAction.run(() => requestApi("/integrations/esuite/sync", { method: "POST", body: JSON.stringify({}) }), {
+      success: "Sincronización con eSuite en curso. Verás el resultado en Sincronizaciones recientes.",
+    });
   }
 
   async function testConnector(event: FormEvent<HTMLFormElement>) {
@@ -208,10 +239,18 @@ function Integrations() {
         title="Conector de inventario y precios"
         description="El CRM no reemplaza al ERP: consulta el stock, los precios y las reservas en el sistema de origen."
         actions={
-          <button type="button" className="btn-secondary" onClick={openConnector} disabled={!connector}>
-            <Plug className="size-4" />
-            Configurar
-          </button>
+          <div className="flex gap-2">
+            {connector?.provider === "esuite" && connector.status === "active" && (
+              <button type="button" className="btn-secondary" onClick={() => void syncEsuite()} disabled={rowAction.pending}>
+                <RotateCcw className="size-4" />
+                Sincronizar ahora
+              </button>
+            )}
+            <button type="button" className="btn-secondary" onClick={openConnector} disabled={!connector}>
+              <Plug className="size-4" />
+              Configurar
+            </button>
+          </div>
         }
       >
         {connector === null ? (
@@ -222,7 +261,7 @@ function Integrations() {
               <p className="text-sm">
                 <span className="text-muted">Tipo</span>
                 <br />
-                {connector.provider === "http" ? "Conector en vivo (HTTP)" : "Inventario cargado al CRM"}
+                {PROVIDER_LABEL[connector.provider]}
                 {connector.status === "disabled" && <span className="ml-2 rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">Apagado</span>}
               </p>
               <p className="text-sm">
@@ -243,6 +282,13 @@ function Integrations() {
               </p>
             </div>
             {connector.last_error && <Notice tone="error">Último error: {connector.last_error}</Notice>}
+            {connector.provider === "esuite" && (
+              <p className="text-sm text-muted">
+                El CRM lee de eSuite cada hora el catálogo y las facturas nuevas, y cada noche los clientes. Solo consulta, nunca escribe en eSuite.
+                {connector.last_invoice_id != null && ` Última factura leída: id ${connector.last_invoice_id}.`}
+                {connector.last_synced_at && ` Última sincronización completa: ${formatDateTime(connector.last_synced_at, tenant)}.`}
+              </p>
+            )}
             {connector.provider === "snapshot" && (
               <p className="text-sm text-muted">
                 El sistema de origen envía el stock a <code className="rounded bg-canvas px-1 text-xs">{apiBaseUrl()}/v1/inventory/sync</code> con una clave de API de escritura. Los precios salen de las listas de precios del catálogo.
@@ -252,7 +298,7 @@ function Integrations() {
         )}
       </Panel>
 
-      <Panel title="Sincronizaciones recientes" description="Cargas de inventario y revisiones de agotados." bodyClassName="p-0">
+      <Panel title="Sincronizaciones recientes" description="Cargas de inventario, lecturas de eSuite y revisiones de agotados." bodyClassName="p-0">
         {runs.length === 0 ? (
           <p className="p-6 text-sm text-muted">Aún no hay sincronizaciones.</p>
         ) : (
@@ -409,6 +455,7 @@ function Integrations() {
                     options={[
                       { value: "snapshot", label: "Inventario cargado al CRM (el ERP lo envía por la API)" },
                       { value: "http", label: "Conector en vivo (el CRM consulta un servicio HTTP)" },
+                      { value: "esuite", label: "eSuite (el CRM lee productos, clientes, facturas, stock y precios)" },
                     ]}
                     value={provider}
                     onChange={setProvider}
@@ -427,7 +474,44 @@ function Integrations() {
                     </label>
                   </>
                 )}
-                <label className="field">
+                {provider === "esuite" && (
+                  <>
+                    <label className="field sm:col-span-2">
+                      URL de la API de eSuite
+                      <input className="input" type="url" name="base_url" required defaultValue={connector.base_url ?? ""} placeholder="https://" />
+                      <FieldError message={connectorAction.error?.field("base_url")} />
+                    </label>
+                    <label className="field sm:col-span-2">
+                      API key
+                      <input className="input" type="password" name="api_key" autoComplete="off" placeholder={connector.esuite_credentials_configured ? "Guardada. Déjala vacía para conservarla." : ""} />
+                      <FieldError message={connectorAction.error?.field("api_key")} />
+                    </label>
+                    <label className="field">
+                      Usuario
+                      <input className="input" type="text" name="username" autoComplete="off" placeholder={connector.esuite_credentials_configured ? "Guardado. Déjalo vacío para conservarlo." : ""} />
+                    </label>
+                    <label className="field">
+                      Contraseña
+                      <input className="input" type="password" name="password" autoComplete="new-password" placeholder={connector.esuite_credentials_configured ? "Guardada. Déjala vacía para conservarla." : ""} />
+                    </label>
+                    <label className="field">
+                      Lista de precios (id en eSuite, opcional)
+                      <input className="input" type="number" min={1} name="price_list_id" defaultValue={connector.price_list_id ?? ""} />
+                      <FieldError message={connectorAction.error?.field("price_list_id")} />
+                    </label>
+                    <label className="field">
+                      Bodega para el stock (id en eSuite, opcional)
+                      <input className="input" type="number" min={1} name="warehouse_id" defaultValue={connector.warehouse_id ?? ""} />
+                      <FieldError message={connectorAction.error?.field("warehouse_id")} />
+                    </label>
+                    <label className="field sm:col-span-2">
+                      Leer facturas desde el id (solo la primera vez)
+                      <input className="input" type="number" min={1} name="invoice_start_id" defaultValue={connector.invoice_start_id ?? ""} placeholder="1" />
+                      <FieldError message={connectorAction.error?.field("invoice_start_id")} />
+                    </label>
+                  </>
+                )}
+                <label className={provider === "esuite" ? "hidden" : "field"}>
                   El sistema identifica los productos por
                   <Select
                     name="product_key"
