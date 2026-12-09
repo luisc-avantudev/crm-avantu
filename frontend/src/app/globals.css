@@ -114,20 +114,29 @@
   }
 }
 
-/* A run that is still working: a soft light sweeps across its row. */
+/* A run that is still working: one soft light sweeps across the whole row. The gradient is
+   fixed to the viewport so every cell shows the same continuous band instead of its own. */
 @keyframes run-sweep {
   0% {
-    background-position: 200% 0;
+    background-position: 0% 0;
   }
   100% {
-    background-position: -200% 0;
+    background-position: 100% 0;
   }
 }
 
 .row-running > td {
-  background-image: linear-gradient(90deg, rgb(238 243 252 / 0.9) 0%, rgb(103 232 249 / 0.28) 50%, rgb(238 243 252 / 0.9) 100%);
-  background-size: 200% 100%;
-  animation: run-sweep 2.4s linear infinite;
+  background-image: linear-gradient(
+    90deg,
+    rgb(238 243 252 / 0.9) 0%,
+    rgb(238 243 252 / 0.9) 35%,
+    rgb(103 232 249 / 0.32) 50%,
+    rgb(238 243 252 / 0.9) 65%,
+    rgb(238 243 252 / 0.9) 100%
+  );
+  background-attachment: fixed;
+  background-size: 300% 100%;
+  animation: run-sweep 2.6s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
