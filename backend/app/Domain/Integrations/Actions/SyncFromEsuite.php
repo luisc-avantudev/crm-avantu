@@ -3,7 +3,6 @@
 namespace App\Domain\Integrations\Actions;
 
 use App\Domain\Accounts\Actions\IngestOrders;
-use App\Domain\Accounts\Actions\ResolveAccountIdentity;
 use App\Domain\Accounts\Actions\SyncProducts;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Insights\Jobs\RecalculateAccountInsightsJob;
@@ -17,6 +16,7 @@ use App\Domain\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Sleep;
 
 /**
  * Pulls catalog, customers and invoices from eSuite into the CRM's own tables
@@ -44,7 +44,6 @@ final class SyncFromEsuite
         private readonly EsuiteMapper $mapper,
         private readonly SyncProducts $products,
         private readonly IngestOrders $orders,
-        private readonly ResolveAccountIdentity $identity,
         private readonly TenantContext $context,
     ) {}
 
@@ -119,13 +118,27 @@ final class SyncFromEsuite
     }
 
     /**
+     * Matches by document only (email or phone could join two people who share them). The
+     * accounts are indexed in memory by normalized document once per run: asking the database
+     * per customer meant scanning the whole table each time, which took hours for 44,000.
+     * An ambiguous document is left for manual reconciliation.
+     *
      * @param  Stats  $stats
      * @param  Errors  $errors
      */
     private function syncCustomers(EsuiteClient $client, array &$stats, array &$errors, Closure $progress): void
     {
+        /** @var array<string, list<array{id: int, document_type: string|null, email: string|null, phone: string|null, zone: string|null}>> $known */
+        $known = [];
+        foreach (Account::query()->whereNotNull('document_number')->toBase()->select(['id', 'document_number', 'document_type', 'email', 'phone', 'zone'])->cursor() as $row) {
+            $key = $this->documentKey((string) $row->document_number);
+            if ($key !== '') {
+                $known[$key][] = ['id' => (int) $row->id, 'document_type' => $row->document_type, 'email' => $row->email, 'phone' => $row->phone, 'zone' => $row->zone];
+            }
+        }
+
         foreach ($client->pages('/providers', ['vinculocomercial' => 'CLIENTE']) as $rows) {
-            DB::transaction(function () use ($rows, &$stats, &$errors): void {
+            DB::transaction(function () use ($rows, &$stats, &$errors, &$known): void {
                 foreach ($rows as $row) {
                     $stats['read']++;
                     $customer = $this->mapper->customer($row);
@@ -134,7 +147,7 @@ final class SyncFromEsuite
 
                         continue;
                     }
-                    $this->upsertCustomer($customer, $stats, $errors);
+                    $this->upsertCustomer($customer, $known, $stats, $errors);
                 }
             });
             $progress("Clientes: {$stats['read']} leídos");
@@ -142,43 +155,47 @@ final class SyncFromEsuite
     }
 
     /**
-     * Matches by document only: email or phone could join two people who
-     * share them. An ambiguous document is left for manual reconciliation.
-     *
      * @param  array{name: string, document_type: string|null, document_number: string, email: string|null, phone: string|null, zone: string|null}  $customer
+     * @param  array<string, list<array{id: int, document_type: string|null, email: string|null, phone: string|null, zone: string|null}>>  $known
      * @param  Stats  $stats
      * @param  Errors  $errors
      */
-    private function upsertCustomer(array $customer, array &$stats, array &$errors): void
+    private function upsertCustomer(array $customer, array &$known, array &$stats, array &$errors): void
     {
-        DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$this->context->id().':account:'.$customer['document_number']]);
-        $matches = $this->identity->matches($customer['document_number'], null, null);
-        if ($matches->count() > 1) {
+        $key = $this->documentKey($customer['document_number']);
+        DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$this->context->id().':account:'.$key]);
+        $matches = $known[$key] ?? [];
+        if (count($matches) > 1) {
             $stats['failed']++;
             $errors[] = ['message' => 'Documento con más de una cuenta en el CRM; se deja para conciliar.'];
 
             return;
         }
-        $number = mb_strtoupper(preg_replace('/[^[:alnum:]]/u', '', $customer['document_number']) ?? '');
-        $account = $matches->first();
-        if ($account === null) {
-            Account::query()->create(['type' => 'person', ...$customer, 'document_number' => $number]);
+        if ($matches === []) {
+            $account = Account::query()->create(['type' => 'person', ...$customer, 'document_number' => $key]);
+            $known[$key][] = ['id' => (int) $account->id, 'document_type' => $account->document_type, 'email' => $account->email, 'phone' => $account->phone, 'zone' => $account->zone];
             $stats['created']++;
 
             return;
         }
         // Fill only what the CRM does not have: the team's edits win.
-        $changes = array_filter([
-            'document_type' => $account->document_type ?: $customer['document_type'],
-            'email' => $account->email ?: $customer['email'],
-            'phone' => $account->phone ?: $customer['phone'],
-            'zone' => $account->zone ?: $customer['zone'],
-        ], fn ($value) => $value !== null);
-        $account->fill($changes);
-        if ($account->isDirty()) {
-            $account->save();
+        $current = $matches[0];
+        $changes = [];
+        foreach (['document_type', 'email', 'phone', 'zone'] as $field) {
+            if (blank($current[$field]) && $customer[$field] !== null) {
+                $changes[$field] = $customer[$field];
+            }
+        }
+        if ($changes !== []) {
+            Account::query()->whereKey($current['id'])->update($changes);
+            $known[$key][0] = [...$current, ...$changes];
             $stats['updated']++;
         }
+    }
+
+    private function documentKey(string $document): string
+    {
+        return mb_strtoupper(preg_replace('/[^[:alnum:]]/u', '', $document) ?? '');
     }
 
     /**
@@ -196,39 +213,50 @@ final class SyncFromEsuite
         /** @var list<int> $accountIds */
         $accountIds = [];
 
-        for ($tried = 0; $tried < $max && $misses < $config->maxMissesInARow; $tried++) {
-            $id++;
-            if ($tried > 0 && $config->delayMs > 0) {
-                usleep($config->delayMs * 1000);
-            }
-            $json = $client->get('/invoices/', ['id' => $id]);
-            $invoice = is_array($json['data'] ?? null) && ! array_is_list($json['data']) ? $json['data'] : $json;
-            if ($invoice === null || $invoice === []) {
-                $misses++;
+        $delayMs = $config->delayMs;
+        $throttled = $client->throttled;
+        try {
+            for ($tried = 0; $tried < $max && $misses < $config->maxMissesInARow; $tried++) {
+                $id++;
+                if ($tried > 0 && $delayMs > 0) {
+                    Sleep::for($delayMs)->milliseconds();
+                }
+                $json = $client->get('/invoices/', ['id' => $id]);
+                // eSuite limits the requests per minute: after a 429 go slower for the rest of the run.
+                if ($client->throttled > $throttled) {
+                    $throttled = $client->throttled;
+                    $delayMs = min(3000, max(300, $delayMs * 2));
+                }
+                $invoice = is_array($json['data'] ?? null) && ! array_is_list($json['data']) ? $json['data'] : $json;
+                if ($invoice === null || $invoice === []) {
+                    $misses++;
 
-                continue;
+                    continue;
+                }
+                $misses = 0;
+                $last = $id;
+                $stats['read']++;
+                $order = $this->mapper->order($id, $invoice, $config->finalConsumerIds);
+                if ($order === null) {
+                    $stats['failed']++;
+                    $errors[] = ['message' => "Factura {$id} sin fecha o sin líneas; se omite."];
+                } else {
+                    // The same number seen twice in a batch keeps the latest version.
+                    $batch[(string) $order['external_id']] = $order;
+                }
+                if (count($batch) >= self::ORDER_BATCH) {
+                    $accountIds = [...$accountIds, ...$this->ingest($batch, $stats)];
+                    $batch = [];
+                    $this->saveCursor($integration, 'last_invoice_id', $last);
+                    $progress("Facturas: hasta el id {$last}, {$stats['read']} leídas");
+                }
             }
-            $misses = 0;
-            $last = $id;
-            $stats['read']++;
-            $order = $this->mapper->order($id, $invoice, $config->finalConsumerIds);
-            if ($order === null) {
-                $stats['failed']++;
-                $errors[] = ['message' => "Factura {$id} sin fecha o sin líneas; se omite."];
-            } else {
-                // The same number seen twice in a batch keeps the latest version.
-                $batch[(string) $order['external_id']] = $order;
-            }
-            if (count($batch) >= self::ORDER_BATCH) {
-                $accountIds = [...$accountIds, ...$this->ingest($batch, $stats)];
-                $batch = [];
-                $this->saveCursor($integration, 'last_invoice_id', $last);
-                $progress("Facturas: hasta el id {$last}, {$stats['read']} leídas");
-            }
+        } finally {
+            // Also when eSuite fails half way: what was read is kept and the next run continues from it.
+            $accountIds = [...$accountIds, ...$this->ingest($batch, $stats)];
+            $this->saveCursor($integration, 'last_invoice_id', $last);
+            $progress("Facturas: hasta el id {$last}, {$stats['read']} leídas");
         }
-        $accountIds = [...$accountIds, ...$this->ingest($batch, $stats)];
-        $this->saveCursor($integration, 'last_invoice_id', $last);
-        $progress("Facturas: hasta el id {$last}, {$stats['read']} leídas");
 
         $accountIds = array_values(array_unique($accountIds));
         if ($accountIds !== []) {

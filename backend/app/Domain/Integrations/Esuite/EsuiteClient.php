@@ -7,6 +7,7 @@ use Generator;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 /**
@@ -22,6 +23,12 @@ use Throwable;
  */
 final class EsuiteClient
 {
+    /** Times eSuite answered 429 (too many requests) to this client. */
+    public int $throttled = 0;
+
+    /** Waits (seconds) before each retry after a 429 when eSuite sends no Retry-After. */
+    private const BACKOFF = [2, 5, 15, 30, 60];
+
     public function __construct(
         private readonly string $baseUrl,
         private readonly string $apiKey,
@@ -47,6 +54,16 @@ final class EsuiteClient
         $response = $this->send($path, $query);
         if ($response->status() === 401) {
             $this->forgetToken();
+            $response = $this->send($path, $query);
+        }
+        // Rate limit: wait what eSuite asks (or a growing pause) and try again before giving up.
+        foreach (self::BACKOFF as $pause) {
+            if ($response->status() !== 429) {
+                break;
+            }
+            $this->throttled++;
+            $asked = $response->header('Retry-After');
+            Sleep::for(is_numeric($asked) ? min(120, max(1, (int) $asked)) : $pause)->seconds();
             $response = $this->send($path, $query);
         }
         if ($response->status() === 404) {
