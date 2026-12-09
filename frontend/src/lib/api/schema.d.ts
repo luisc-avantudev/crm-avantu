@@ -1103,6 +1103,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/esuite/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queues an eSuite pull (catalog, customers and new invoices) */
+        post: operations["connector.syncEsuite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integrations/runs": {
         parameters: {
             query?: never;
@@ -7748,6 +7765,12 @@ export interface operations {
                             status: string;
                             endpoint: string | null;
                             token_configured: boolean;
+                            base_url: string | null;
+                            esuite_credentials_configured: boolean;
+                            price_list_id: number | null;
+                            warehouse_id: number | null;
+                            invoice_start_id: number | null;
+                            last_invoice_id: number | null;
                             /** @enum {string} */
                             product_key: "external_id" | "sku";
                             per_store: boolean;
@@ -7804,6 +7827,12 @@ export interface operations {
                             status: string;
                             endpoint: string | null;
                             token_configured: boolean;
+                            base_url: string | null;
+                            esuite_credentials_configured: boolean;
+                            price_list_id: number | null;
+                            warehouse_id: number | null;
+                            invoice_start_id: number | null;
+                            last_invoice_id: number | null;
                             /** @enum {string} */
                             product_key: "external_id" | "sku";
                             per_store: boolean;
@@ -7871,6 +7900,53 @@ export interface operations {
                         data: {
                             ok: boolean;
                             message: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "connector.syncEsuite": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    parts?: ("products" | "customers" | "invoices")[];
+                };
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            queued: boolean;
                         };
                     };
                 };

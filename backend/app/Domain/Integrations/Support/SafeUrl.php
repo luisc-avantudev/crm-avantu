@@ -9,11 +9,15 @@ namespace App\Domain\Integrations\Support;
 final class SafeUrl
 {
     /** @return string|null why the URL is refused, or null when it is fine */
-    public static function problem(string $url): ?string
+    /**
+     * @param  bool  $allowHttp  only for source systems that are served without TLS (the eSuite test server)
+     */
+    public static function problem(string $url, bool $allowHttp = false): ?string
     {
         $parts = parse_url($url);
-        if (! is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || empty($parts['host'])) {
-            return 'La URL debe empezar por https://.';
+        $schemes = $allowHttp ? ['https', 'http'] : ['https'];
+        if (! is_array($parts) || ! in_array($parts['scheme'] ?? '', $schemes, true) || empty($parts['host'])) {
+            return $allowHttp ? 'La URL debe empezar por https:// o http://.' : 'La URL debe empezar por https://.';
         }
         if (isset($parts['user']) || isset($parts['pass'])) {
             return 'La URL no puede llevar usuario ni contraseña.';

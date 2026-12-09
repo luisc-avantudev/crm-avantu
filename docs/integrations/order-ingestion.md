@@ -54,7 +54,7 @@ Las cuentas se asocian solo cuando documento, correo o teléfono identifican una
 
 ## Estado del conector eSuite
 
-La API del tenant todavía está pendiente de revisión con Holanda Pets. Este contrato permite empezar la integración y la carga histórica sin inventar rutas, autenticación ni campos propios de eSuite. Cuando el cliente confirme sus capacidades, se implementará y configurará el adaptador de extracción/cursor correspondiente. La meta de cobertura del 80 % se mide con las ventas reales del cliente después de esa carga.
+El adaptador de eSuite ya existe y usa este mismo contrato por dentro: lee catálogo, clientes y facturas de eSuite GetData API y los ingiere con `source = esuite`. Ver [esuite.md](esuite.md). Falta su primera corrida contra el servidor real de Holanda Pets. Mientras tanto, la carga histórica manual sigue entrando por este contrato; debe usar `source = esuite` y el número de factura como `external_id` para que el adaptador no la duplique. La meta de cobertura del 80 % se mide con las ventas reales del cliente después de esa carga.
 
 ## Inteligencia de recompra (fase 4)
 

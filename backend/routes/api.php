@@ -196,6 +196,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('integrations/connector', [ConnectorController::class, 'show']);
         Route::put('integrations/connector', [ConnectorController::class, 'update']);
         Route::post('integrations/connector/test', [ConnectorController::class, 'test']);
+        Route::post('integrations/esuite/sync', [ConnectorController::class, 'syncEsuite']);
         Route::get('integrations/runs', [ConnectorController::class, 'runs']);
         Route::get('api-keys', [ApiKeyController::class, 'index']);
         Route::post('api-keys', [ApiKeyController::class, 'store']);

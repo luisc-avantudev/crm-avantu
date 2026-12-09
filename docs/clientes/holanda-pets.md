@@ -10,7 +10,7 @@ Objetivo del cliente: pasar de una gestión transaccional a un modelo de intelig
 
 | Sistema | Uso | Estado |
 |---|---|---|
-| **eSuite** (ERP) | Ventas, clientes, productos, existencias y precios | Hay acceso. **Pendiente:** revisar su API |
+| **eSuite** (ERP) | Ventas, clientes, productos, existencias y precios | API revisada y conector construido (solo lectura). **Pendiente:** primera corrida contra el servidor real |
 | POS | Ventas del punto físico | Confirmar si las ventas quedan registradas en eSuite |
 | Tienda virtual | Ventas online y destino de los enlaces de recompra | Confirmar si las ventas quedan registradas en eSuite |
 | WhatsApp Business | Recordatorios y conversación | Holanda Pets debe tramitar su cuenta a su nombre (Meta Business verificado y número dedicado) |
@@ -19,15 +19,17 @@ Si todas las ventas quedan en eSuite, será la **única fuente de compras** y la
 
 ### Qué revisar en la API de eSuite
 
-- [ ] Ventas del POS y de la tienda virtual, con canal, tienda o bodega
-- [ ] Cliente identificado en cada venta (documento, teléfono o email)
-- [ ] Líneas con precio de lista, precio final, descuento y promoción
-- [ ] Productos con marca, presentación y categoría
-- [ ] Existencias por bodega
-- [ ] Precios y promociones vigentes
-- [ ] Reservas (si existen)
-- [ ] Consulta por fecha de modificación (para sincronización incremental) y webhooks
-- [ ] Límites de uso y autenticación
+Revisado con la guía de eSuite (consultada contra el ambiente de pruebas el 2026-11-24). El conector está en [docs/integrations/esuite.md](../integrations/esuite.md).
+
+- [ ] Ventas del POS y de la tienda virtual, con canal, tienda o bodega: la factura no trae canal ni sede
+- [x] Cliente identificado en cada venta: `recibo.tercero` con documento, teléfono y correo
+- [ ] Líneas con precio de lista, precio final, descuento y promoción: hay cantidad, valor unitario y total por línea; promociones no
+- [x] Productos con marca, presentación y categoría: categoría y especie sí; marca casi siempre vacía; presentación dentro del nombre
+- [x] Existencias por bodega (`/inventory/stock`)
+- [x] Precios vigentes por lista de precios; promociones no están en la API
+- [x] Reservas: no existen en la API
+- [ ] Consulta por fecha de modificación: sí para productos (`updated_since`); las facturas no tienen listado y se recorren por id
+- [x] Autenticación: API key + token (usuario y contraseña). Límites de uso: por confirmar con eSuite
 
 ---
 

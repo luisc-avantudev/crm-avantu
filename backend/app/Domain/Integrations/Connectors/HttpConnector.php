@@ -17,8 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * A live connector: a relay in front of the source system (for example the
- * eSuite adapter) that answers three calls, authenticated with a bearer token.
+ * A live connector: a relay in front of the source system that answers three calls, authenticated with a bearer token.
  * The contract is in docs/integrations/inventory-and-repurchase.md.
  *
  *   POST {endpoint}/availability  {keys, store}            → {data: [{key, quantity, available?}]}

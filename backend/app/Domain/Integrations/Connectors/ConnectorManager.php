@@ -7,13 +7,17 @@ use App\Domain\Integrations\Contracts\InventoryProvider;
 use App\Domain\Integrations\Contracts\OrderSink;
 use App\Domain\Integrations\Contracts\PriceProvider;
 use App\Domain\Integrations\Contracts\ReservationProvider;
+use App\Domain\Integrations\Esuite\EsuiteClient;
+use App\Domain\Integrations\Esuite\EsuiteConfig;
+use App\Domain\Integrations\Esuite\EsuiteConnector;
 use App\Domain\Integrations\Models\Integration;
 use App\Domain\Repurchase\Support\RepurchaseSettings;
 use App\Domain\Tenancy\TenantContext;
 
 /**
  * Picks the current tenant's connector (README section 10, Manager pattern):
- * the one in `integrations`, or the snapshot connector when there is none.
+ * the one in `integrations` (a generic HTTP relay or eSuite), or the snapshot
+ * connector when there is none.
  */
 final class ConnectorManager
 {
@@ -86,6 +90,10 @@ final class ConnectorManager
                 (bool) ($integration->config['supports_orders'] ?? false),
                 (bool) ($integration->config['supports_credit'] ?? false),
             );
+        }
+
+        if ($integration !== null && $integration->isActive() && ($esuite = EsuiteConfig::of($integration)) !== null) {
+            return new EsuiteConnector(EsuiteClient::fromConfig($esuite), $esuite);
         }
 
         return new SnapshotConnector($integration?->productKey() ?? 'sku', $settings->priceListKey);

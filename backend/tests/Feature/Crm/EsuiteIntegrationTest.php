@@ -1,0 +1,261 @@
+<?php
+
+use App\Domain\Accounts\Models\Account;
+use App\Domain\Accounts\Models\Order;
+use App\Domain\Accounts\Models\Product;
+use App\Domain\Integrations\Esuite\EsuiteMapper;
+use App\Domain\Integrations\Models\Integration;
+use App\Domain\Integrations\Models\IntegrationRun;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
+
+/*
+| eSuite (Holanda Pets' ERP): read-only pull of catalog, customers and
+| invoices, plus live stock and prices. All data here is fictitious.
+*/
+
+const ESUITE = 'https://esuite.example.com';
+
+beforeEach(function () {
+    Carbon::setTestNow('2026-12-09 12:00:00');
+    $this->tenant = createTenant(['slug' => 'pets', 'plan' => 'growth']);
+    $this->owner = ownerOf($this->tenant);
+    $this->api = fn () => actingInTenant($this->owner, $this->tenant);
+    $this->logins = 0;
+    // Invoices 1, 2, 4 and 6 exist; 3 and 5 are gaps; 6 is an anonymous sale.
+    $this->invoices = [
+        1 => esuiteInvoice('FE1', '2026-09-01', '1010', 'Ana Prueba', [['ALI-1', 1, 150000]]),
+        2 => esuiteInvoice('FE2', '2026-10-01', '1010', 'Ana Prueba', [['ALI-1', 1, 150000], ['SNK-1', 2, 12000]]),
+        4 => esuiteInvoice('FE4', '2026-10-15', '2020', 'Beto Ficticio', [['ALI-2', 1, 98000]]),
+        6 => esuiteInvoice('FE6', '2026-11-01', '222222222222', 'CONSUMIDOR FINAL', [['SNK-1', 1, 12000]]),
+    ];
+    $this->expireTokenOnce = false;
+
+    Http::fake([ESUITE.'/*' => function (HttpRequest $request) {
+        $path = parse_url($request->url(), PHP_URL_PATH);
+        parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+        if ($path === '/api/v1/auth/login') {
+            $this->logins++;
+
+            return $request['username'] === 'crm@example.com' && $request['password'] === 'secreto'
+                ? Http::response(['access_token' => 'jwt-'.$this->logins, 'token_type' => 'bearer', 'expires_in' => 3600])
+                : Http::response(['detail' => 'bad'], 401);
+        }
+        if ($request->header('X-API-Key')[0] !== 'sk_test' || ! str_starts_with($request->header('Authorization')[0], 'Bearer jwt-')) {
+            return Http::response(['detail' => 'unauthorized'], 403);
+        }
+        if ($this->expireTokenOnce) {
+            $this->expireTokenOnce = false;
+
+            return Http::response(['detail' => 'expired'], 401);
+        }
+
+        return match (true) {
+            $path === '/api/v1/items' => Http::response(esuitePage((int) $query['page'], [
+                1 => [esuiteItem('ALI-1', 'AGILITY GOLD GATOS X 1.5 KG', 'GATO'), esuiteItem('ALI-2', 'CHUNKY ADULTO X 4 KG', 'PERRO')],
+                2 => [esuiteItem('SNK-1', 'SNACK DENTAL', 'PERRO'), ['nombre' => 'sin código']],
+            ])),
+            $path === '/api/v1/providers' => Http::response(esuitePage((int) $query['page'], [1 => [
+                ['identificacion' => '1010', 'nombre' => 'Ana Prueba', 'ciudad' => 'Bogotá', 'celular' => '3000000001', 'correo' => 'ana@example.com'],
+                ['identificacion' => '3030', 'nombre' => 'Carla Sin Compras', 'ciudad' => 'Chía', 'celular' => '3000000003', 'correo' => 'no-es-correo'],
+                ['nombre' => 'Sin documento'],
+            ]])),
+            $path === '/api/v1/invoices/' => isset($this->invoices[(int) $query['id']])
+                ? Http::response($this->invoices[(int) $query['id']])
+                : Http::response(['detail' => 'Factura no encontrada'], 404),
+            $path === '/api/v1/inventory/stock' => Http::response(['data' => [['codigointerno' => $query['codigointerno'], 'bodega_id' => 3, 'lote' => 'A', 'saldo' => 4], ['codigointerno' => $query['codigointerno'], 'bodega_id' => 3, 'lote' => 'B', 'saldo' => 2]]]),
+            str_starts_with($path, '/api/v1/items/') => basename($path) === 'NOPE'
+                ? Http::response(['detail' => 'no'], 404)
+                : Http::response([...esuiteItem(basename($path), 'X', 'GATO'), 'stock_total' => 9, 'listas_precio' => isset($query['listaprecio_id']) ? [['listaprecio_id' => 7, 'precio_con_impuestos' => 140000]] : null]),
+            default => Http::response(['detail' => 'not found'], 404),
+        };
+    }]);
+});
+
+function esuitePage(int $page, array $pages): array
+{
+    return ['page' => $page, 'per_page' => 500, 'total_pages' => count($pages), 'has_next' => isset($pages[$page + 1]), 'has_prev' => $page > 1, 'data' => $pages[$page] ?? []];
+}
+
+function esuiteItem(string $code, string $name, string $species): array
+{
+    return [
+        'codigointerno' => $code, 'codigo_barras' => '77'.$code, 'nombre' => $name, 'categoria' => 'ALIMENTO SECO',
+        'categoria_ruta' => ['ALIMENTOS', 'ALIMENTO SECO'], 'etiquetas' => [['nombre' => $species, 'tipo' => 'ESPECIE']],
+        'precio_venta' => 126050.42, 'precio_venta_con_impuestos' => 150000, 'tasa_impuesto_total' => 19, 'marca' => null,
+    ];
+}
+
+/** @param list<array{0: string, 1: int, 2: int}> $lines */
+function esuiteInvoice(string $number, string $date, string $document, string $name, array $lines): array
+{
+    return [
+        'esuite_invoice_id' => (int) substr($number, 2), 'prefijo' => 'FE', 'consecutivo' => (int) substr($number, 2), 'numero_factura' => $number, 'cufe' => 'abc',
+        'recibo' => [
+            'fecha' => $date.'T10:00:00', 'total' => array_sum(array_map(fn ($l) => $l[1] * $l[2], $lines)), 'descuento' => 0, 'impuestos' => 0,
+            'tercero' => ['nombre' => $name, 'identificacion' => $document, 'direccion' => 'Calle 1', 'telefono' => '30000'.$document, 'email' => strtolower(explode(' ', $name)[0]).'@example.com'],
+            'lineas' => array_map(fn ($l) => ['codigo' => $l[0], 'descripcion' => 'Producto '.$l[0], 'cantidad' => $l[1], 'valorunidad' => $l[2], 'valortotal' => $l[1] * $l[2]], $lines),
+        ],
+    ];
+}
+
+function configureEsuite(object $test, array $overrides = []): void
+{
+    ($test->api)()->putJson('/api/integrations/connector', [
+        'provider' => 'esuite', 'status' => 'active', 'product_key' => 'external_id',
+        'base_url' => ESUITE.'/', 'api_key' => 'sk_test', 'username' => 'crm@example.com', 'password' => 'secreto',
+        'warehouse_id' => 3, 'price_list_id' => 7,
+        ...$overrides,
+    ])->assertOk();
+}
+
+it('stores the eSuite connection without ever returning the credentials', function () {
+    ($this->api)()->putJson('/api/integrations/connector', ['provider' => 'esuite', 'status' => 'active', 'product_key' => 'sku', 'base_url' => ESUITE])
+        ->assertUnprocessable()->assertJsonValidationErrors('api_key');
+    ($this->api)()->putJson('/api/integrations/connector', ['provider' => 'esuite', 'status' => 'active', 'product_key' => 'sku', 'base_url' => 'ftp://esuite.example.com', 'api_key' => 'k', 'username' => 'u', 'password' => 'p'])
+        ->assertUnprocessable()->assertJsonValidationErrors('base_url');
+
+    configureEsuite($this);
+    $shown = ($this->api)()->getJson('/api/integrations/connector')->assertOk()
+        ->assertJsonPath('data.provider', 'esuite')
+        ->assertJsonPath('data.base_url', ESUITE)
+        ->assertJsonPath('data.esuite_credentials_configured', true)
+        ->assertJsonPath('data.product_key', 'external_id');
+    expect($shown->getContent())->not->toContain('secreto')->not->toContain('sk_test');
+
+    // Saving again with blank secrets keeps them.
+    configureEsuite($this, ['api_key' => null, 'username' => null, 'password' => null]);
+    $credentials = asTenant($this->tenant, fn () => Integration::query()->sole()->credentials);
+    expect($credentials)->toMatchArray(['api_key' => 'sk_test', 'username' => 'crm@example.com', 'password' => 'secreto']);
+});
+
+it('pulls catalog, customers and invoices, reading only', function () {
+    configureEsuite($this);
+
+    expect(asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--max' => 20])))->toBe(0);
+
+    asTenant($this->tenant, function () {
+        $food = Product::query()->where('source', 'esuite')->where('external_id', 'ALI-1')->sole();
+        expect($food->name)->toBe('AGILITY GOLD GATOS X 1.5 KG')
+            ->and($food->presentation)->toBe('1.5 KG')
+            ->and($food->category)->toBe('ALIMENTO SECO')
+            ->and($food->attributes['species'])->toBe(['GATO'])
+            ->and($food->attributes['category_path'])->toBe('ALIMENTOS > ALIMENTO SECO')
+            ->and(Product::query()->where('source', 'esuite')->count())->toBe(3);
+
+        $ana = Account::query()->where('document_number', '1010')->sole();
+        expect($ana->zone)->toBe('Bogotá')
+            ->and(Account::query()->where('document_number', '3030')->sole()->email)->toBeNull()
+            ->and(Account::query()->count())->toBe(3); // Ana, Carla, Beto (from his invoice)
+
+        $orders = Order::query()->where('source', 'esuite')->orderBy('occurred_at')->get();
+        expect($orders->pluck('external_id')->all())->toBe(['FE1', 'FE2', 'FE4', 'FE6'])
+            ->and($orders->where('account_id', $ana->id)->count())->toBe(2)
+            ->and($orders->firstWhere('external_id', 'FE6')->account_id)->toBeNull() // consumidor final
+            ->and($orders->firstWhere('external_id', 'FE2')->items()->count())->toBe(2)
+            ->and((float) $orders->firstWhere('external_id', 'FE2')->total)->toBe(174000.0)
+            ->and($orders->firstWhere('external_id', 'FE2')->source_payload)->not->toHaveKey('recibo');
+
+        $integration = Integration::query()->sole();
+        expect($integration->config['cursors']['last_invoice_id'])->toBe(6)
+            ->and($integration->config['cursors']['items_since'])->toBe(now()->toIso8601String())
+            ->and($integration->last_error)->toBeNull()
+            ->and(IntegrationRun::query()->orderBy('id')->pluck('operation')->all())->toBe(['esuite_products', 'esuite_customers', 'esuite_invoices']);
+    });
+
+    // One login reused for every call, and nothing but GET besides it.
+    expect($this->logins)->toBe(1);
+    Http::assertNotSent(fn (HttpRequest $request) => $request->method() !== 'GET' && ! str_ends_with($request->url(), '/auth/login'));
+    Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), '/items?') && str_contains($request->url(), 'per_page=500') && ! str_contains($request->url(), 'updated_since'));
+});
+
+it('continues from the cursors and does not duplicate', function () {
+    configureEsuite($this);
+    asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'products,invoices', '--max' => 20]));
+
+    $this->invoices[8] = esuiteInvoice('FE8', '2026-12-01', '2020', 'Beto Ficticio', [['ALI-2', 2, 98000]]);
+    Carbon::setTestNow('2026-12-09 13:40:00');
+    asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'products,invoices', '--max' => 20]));
+
+    Http::assertSent(fn (HttpRequest $request) => str_contains(urldecode($request->url()), 'updated_since=2026-12-09T12:00:00'));
+    // The second run starts after the last invoice found (6), not from the start.
+    $firstInvoiceAsked = Http::recorded(fn (HttpRequest $request) => str_ends_with($request->url(), '/invoices/?id=1'));
+    expect($firstInvoiceAsked)->toHaveCount(1);
+    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/invoices/?id=7'));
+    asTenant($this->tenant, function () {
+        expect(Order::query()->where('source', 'esuite')->count())->toBe(5)
+            ->and(Product::query()->where('source', 'esuite')->count())->toBe(3)
+            ->and(Integration::query()->sole()->config['cursors']['last_invoice_id'])->toBe(8);
+    });
+});
+
+it('asks for a new token once when eSuite answers 401', function () {
+    configureEsuite($this);
+    asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'products']));
+    expect($this->logins)->toBe(1);
+
+    $this->expireTokenOnce = true;
+    asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'products']));
+    expect($this->logins)->toBe(2)
+        ->and(asTenant($this->tenant, fn () => Integration::query()->sole()->last_error))->toBeNull();
+});
+
+it('records the failure without breaking when eSuite refuses the login', function () {
+    configureEsuite($this, ['password' => 'equivocada']);
+
+    expect(asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'invoices'])))->toBe(1);
+    asTenant($this->tenant, function () {
+        expect(Integration::query()->sole()->last_error)->toContain('rechazó el inicio de sesión')
+            ->and(Order::query()->count())->toBe(0)
+            ->and(IntegrationRun::query()->sole()->errors)->not->toBeEmpty();
+    });
+});
+
+it('answers stock and prices live from eSuite', function () {
+    configureEsuite($this);
+
+    ($this->api)()->postJson('/api/integrations/connector/test', ['key' => 'ALI-1'])->assertOk()
+        ->assertJsonPath('data.ok', true)
+        ->assertJsonPath('data.quantity', 6) // two lots in warehouse 3
+        ->assertJsonPath('data.price', 140000)
+        ->assertJsonPath('data.list_price', 150000);
+
+    configureEsuite($this, ['warehouse_id' => null, 'price_list_id' => null]);
+    ($this->api)()->postJson('/api/integrations/connector/test', ['key' => 'ALI-1'])
+        ->assertJsonPath('data.quantity', 9)
+        ->assertJsonPath('data.price', 150000);
+    ($this->api)()->postJson('/api/integrations/connector/test', ['key' => 'NOPE'])
+        ->assertJsonPath('data.ok', true)->assertJsonPath('data.found', false);
+});
+
+it('queues a sync from the screen only for a tenant connected to eSuite', function () {
+    ($this->api)()->postJson('/api/integrations/esuite/sync')->assertUnprocessable();
+
+    configureEsuite($this);
+    ($this->api)()->postJson('/api/integrations/esuite/sync', ['parts' => ['products']])->assertStatus(202);
+    expect(asTenant($this->tenant, fn () => Product::query()->where('source', 'esuite')->count()))->toBe(3);
+    ($this->api)()->postJson('/api/integrations/esuite/sync', ['parts' => ['everything']])->assertUnprocessable();
+
+    // Another tenant neither sees the data nor can trigger this connection.
+    $other = createTenant(['slug' => 'otra', 'plan' => 'growth']);
+    actingInTenant(ownerOf($other), $other)->postJson('/api/integrations/esuite/sync')->assertUnprocessable();
+    actingInTenant(ownerOf($other), $other)->getJson('/api/integrations/connector')->assertJsonPath('data.provider', 'snapshot');
+    expect(asTenant($other, fn () => Product::query()->count()))->toBe(0);
+});
+
+it('skips tenants without eSuite in the scheduled command', function () {
+    expect(asTenant($this->tenant, fn () => Artisan::call('esuite:sync')))->toBe(0);
+    Http::assertNothingSent();
+});
+
+it('reads the presentation from the product name', function (string $name, ?string $expected) {
+    expect((new EsuiteMapper)->presentation($name))->toBe($expected);
+})->with([
+    ['AGILITY GOLD GATOS X 1.5 KG', '1.5 KG'],
+    ['CHUNKY ADULTO X 4KG', '4 KG'],
+    ['ARENA X 10 LB', '10 LB'],
+    ['SHAMPOO X 250 ML', '250 ML'],
+    ['SNACK DENTAL', null],
+]);
