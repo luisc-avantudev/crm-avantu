@@ -183,7 +183,8 @@ it('continues from the cursors and does not duplicate', function () {
     Carbon::setTestNow('2026-12-09 13:40:00');
     asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'products,invoices', '--max' => 20]));
 
-    Http::assertSent(fn (HttpRequest $request) => str_contains(urldecode($request->url()), 'updated_since=2026-12-09T12:00:00'));
+    // Local time of the tenant (Bogotá, UTC-5) without a zone, 10 minutes before the last pass: eSuite refuses zones.
+    Http::assertSent(fn (HttpRequest $request) => str_contains(urldecode($request->url()), 'updated_since=2026-12-09T06:50:00'));
     // The second run starts after the last invoice found (6), not from the start.
     $firstInvoiceAsked = Http::recorded(fn (HttpRequest $request) => str_ends_with($request->url(), '/invoices/?id=1'));
     expect($firstInvoiceAsked)->toHaveCount(1);
