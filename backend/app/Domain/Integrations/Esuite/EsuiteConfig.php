@@ -26,7 +26,7 @@ final class EsuiteConfig
         public readonly int $invoiceStartId = 1,
         public readonly int $maxInvoicesPerRun = 2000,
         public readonly int $maxMissesInARow = 50,
-        public readonly int $delayMs = 100,
+        public readonly int $delayMs = 250,
         public readonly array $finalConsumerIds = ['222222222222'],
     ) {}
 
@@ -54,7 +54,7 @@ final class EsuiteConfig
             invoiceStartId: max(1, $int('invoice_start_id') ?? 1),
             maxInvoicesPerRun: max(1, $int('max_invoices_per_run') ?? 2000),
             maxMissesInARow: max(1, $int('max_misses_in_a_row') ?? 50),
-            delayMs: max(0, $int('delay_ms') ?? 100),
+            delayMs: max(0, $int('delay_ms') ?? 250),
             finalConsumerIds: array_values(array_filter(array_map('strval', (array) ($config['final_consumer_ids'] ?? ['222222222222'])))),
         );
     }

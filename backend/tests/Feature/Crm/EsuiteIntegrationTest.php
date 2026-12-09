@@ -11,6 +11,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 
 /*
 | eSuite (Holanda Pets' ERP): read-only pull of catalog, customers and
@@ -21,6 +22,8 @@ const ESUITE = 'https://esuite.example.com';
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-09 12:00:00');
+    Sleep::fake();
+    $this->throttle = [];
     $this->tenant = createTenant(['slug' => 'pets', 'plan' => 'growth']);
     $this->owner = ownerOf($this->tenant);
     $this->api = fn () => actingInTenant($this->owner, $this->tenant);
@@ -33,6 +36,14 @@ beforeEach(function () {
         6 => esuiteInvoice('FE6', '2026-11-01', '222222222222', 'CONSUMIDOR FINAL', [['SNK-1', 1, 12000]]),
     ];
     $this->expireTokenOnce = false;
+    $this->throttleInvoice = function (int $id) {
+        // A negative number means "always".
+        if ($this->throttle[$id] > 0) {
+            $this->throttle[$id]--;
+        }
+
+        return Http::response(['detail' => 'Too Many Requests'], 429, ['Retry-After' => '3']);
+    };
 
     Http::fake([ESUITE.'/*' => function (HttpRequest $request) {
         $path = parse_url($request->url(), PHP_URL_PATH);
@@ -63,6 +74,7 @@ beforeEach(function () {
                 ['identificacion' => '3030', 'tipodocumento' => 'CC', 'nombre' => 'Carla Sin Compras', 'ciudad' => 'Chía', 'telefonocelular' => '3000000003', 'contactoemail' => 'no-es-correo'],
                 ['nombre' => 'Sin documento'],
             ]])),
+            $path === '/api/v1/invoices/' && ($this->throttle[(int) $query['id']] ?? 0) !== 0 => ($this->throttleInvoice)((int) $query['id']),
             $path === '/api/v1/invoices/' => isset($this->invoices[(int) $query['id']])
                 ? Http::response($this->invoices[(int) $query['id']])
                 : Http::response(['detail' => 'Factura no encontrada'], 404),
@@ -280,4 +292,54 @@ it('records the progress of a run while it works', function () {
     // After the first page the run already shows what was read, and it is still open.
     expect($seen[0][0])->toBe(2)->and($seen[0][1])->toBeNull();
     expect(asTenant($this->tenant, fn () => IntegrationRun::query()->sole()->finished_at))->not->toBeNull();
+});
+
+it('waits and retries when eSuite limits the requests (429)', function () {
+    configureEsuite($this);
+    $this->throttle = [2 => 2]; // invoice 2 is refused twice, then answers
+
+    expect(asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'invoices', '--max' => 20])))->toBe(0);
+
+    asTenant($this->tenant, fn () => expect(Order::query()->where('source', 'esuite')->count())->toBe(4));
+    Sleep::assertSlept(fn ($duration) => $duration->totalSeconds === 3.0, times: 2); // the Retry-After sent
+});
+
+it('keeps what it read and where it stopped when eSuite keeps refusing', function () {
+    configureEsuite($this);
+    $this->throttle = [4 => -1]; // from invoice 4 on, always 429
+
+    expect(asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'invoices', '--max' => 20])))->toBe(1);
+
+    asTenant($this->tenant, function () {
+        $integration = Integration::query()->sole();
+        expect(Order::query()->where('source', 'esuite')->pluck('external_id')->sort()->values()->all())->toBe(['FE1', 'FE2'])
+            ->and($integration->config['cursors']['last_invoice_id'])->toBe(2)
+            ->and($integration->last_error)->toContain('429');
+        $run = IntegrationRun::query()->sole();
+        expect($run->read)->toBe(2)->and($run->created)->toBe(2);
+    });
+
+    // The next run continues from invoice 3 once eSuite answers again.
+    $this->throttle = [];
+    asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'invoices', '--max' => 20]));
+    asTenant($this->tenant, fn () => expect(Order::query()->where('source', 'esuite')->count())->toBe(4));
+});
+
+it('does not duplicate customers by document and keeps what the team already filled in', function () {
+    configureEsuite($this);
+    asTenant($this->tenant, fn () => Account::query()->create(['type' => 'person', 'name' => 'Ana (manual)', 'document_number' => '1010', 'email' => 'ana.manual@example.com']));
+    asTenant($this->tenant, fn () => Account::query()->create(['type' => 'person', 'name' => 'Dup 1', 'document_number' => '3.030']));
+    asTenant($this->tenant, fn () => Account::query()->create(['type' => 'person', 'name' => 'Dup 2', 'document_number' => '3030']));
+
+    asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'customers']));
+
+    asTenant($this->tenant, function () {
+        $ana = Account::query()->where('document_number', '1010')->sole();
+        expect($ana->name)->toBe('Ana (manual)')
+            ->and($ana->email)->toBe('ana.manual@example.com') // the team's value wins
+            ->and($ana->phone)->toBe('3000000001') // what was empty is filled
+            ->and(Account::query()->count())->toBe(3); // nobody created twice; 3030 is ambiguous and left alone
+        $run = IntegrationRun::query()->where('operation', 'esuite_customers')->sole();
+        expect($run->failed)->toBe(2); // the ambiguous one and the row without a document
+    });
 });

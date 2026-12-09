@@ -9,7 +9,7 @@ No es lógica especial de un cliente: es un tipo de conector (`provider = esuite
 | Parte | Endpoint de eSuite | Destino en el CRM | Frecuencia |
 | --- | --- | --- | --- |
 | Productos | `GET /api/v1/items?updated_since=…` (paginado, 500) | `products` (source `esuite`, `external_id` = `codigointerno`) | cada hora (`:40`) |
-| Clientes | `GET /api/v1/providers?vinculocomercial=CLIENTE` (paginado) | `accounts`, por documento | cada noche (01:30) |
+| Clientes | `GET /api/v1/providers?vinculocomercial=CLIENTE` (paginado; campos reales `tipodocumento`, `contactoemail`, `telefonocelular`) | `accounts`, por documento (índice en memoria, sin una consulta por cliente) | cada noche (01:30) |
 | Facturas | `GET /api/v1/invoices/?id=N`, una por una | `orders` + `order_items` (source `esuite`) | cada hora (`:40`) |
 | Stock en vivo | `GET /api/v1/inventory/stock?codigointerno=…&bodega_id=…` o `stock_total` de `/items/{codigo}` | revisión de stock antes de recordar una recompra | al enviar |
 | Precio en vivo | `GET /api/v1/items/{codigo}?listaprecio_id=…` | precio del mensaje de recompra | al enviar |
@@ -32,7 +32,7 @@ Para no duplicar, una carga manual del historial (Excel/CSV por `POST /api/integ
 
 ## Recorrido de facturas
 
-eSuite todavía no tiene un listado de facturas, así que se recorren los ids en orden: desde `invoice_start_id` (la primera vez) o desde el último id leído (`config.cursors.last_invoice_id`). La corrida para tras `max_misses_in_a_row` ids seguidos que no existen (50 por defecto) o tras `max_invoices_per_run` intentos (2.000), con una pausa de `delay_ms` (100 ms) entre llamadas. El cursor se guarda cada 100 facturas, así que una corrida cortada continúa donde quedó.
+eSuite todavía no tiene un listado de facturas, así que se recorren los ids en orden: desde `invoice_start_id` (la primera vez) o desde el último id leído (`config.cursors.last_invoice_id`). La corrida para tras `max_misses_in_a_row` ids seguidos que no existen (50 por defecto) o tras `max_invoices_per_run` intentos (2.000), con una pausa de `delay_ms` (250 ms) entre llamadas. eSuite limita las peticiones (responde `429`, verificado el 2026-12-09 a partir de unas 900 facturas seguidas con 100 ms): el cliente espera lo que indique `Retry-After` (o 2, 5, 15, 30 y 60 s) y reintenta; si sigue rechazando, la corrida termina con el error, conserva lo leído y la siguiente continúa desde ahí. Tras un `429`, el resto de la corrida va más despacio. El cursor se guarda cada 100 facturas, así que una corrida cortada continúa donde quedó.
 
 Carga inicial, desde el servidor:
 
@@ -59,6 +59,6 @@ La guía de eSuite (verificada el 2026-11-24) deja abiertos puntos que este cone
 3. ~~El formato que acepta `updated_since`~~ Verificado el 2026-12-09: acepta `2026-12-09T09:50:00` y `2026-12-09 09:50:00`; responde 422 a una fecha sola y 500 si lleva zona (`Z` o `+00:00`). El conector envía la hora local del tenant sin zona, con 10 minutos de solape.
 4. Los nombres de campos del listado de `/providers` (se leen `nombre`, `identificacion`, `correo`, `celular`, `ciudad`) y del saldo en `/inventory/stock` (`saldo`).
 5. La forma de `listas_precio` en `/items/{codigo}`.
-6. El límite de peticiones por minuto, para ajustar `delay_ms` en la carga inicial.
+6. El límite exacto de peticiones por minuto (hoy se sabe que existe y que 100 ms entre llamadas lo supera).
 
 Pendiente del lado de eSuite (pedido sugerido): un `GET /invoices` con listado y filtros por fecha, cliente y `updated_since`, que reemplazaría el recorrido id por id.
