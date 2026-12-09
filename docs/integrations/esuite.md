@@ -56,7 +56,7 @@ La guía de eSuite (verificada el 2026-11-24) deja abiertos puntos que este cone
 
 1. Que los ids de factura sean consecutivos y cuál es el último (define `invoice_start_id` y `max_misses_in_a_row`).
 2. Cómo se marca una factura anulada y si aparecen otros tipos de documento.
-3. El formato que acepta `updated_since` (se envía ISO 8601).
+3. ~~El formato que acepta `updated_since`~~ Verificado el 2026-12-09: acepta `2026-12-09T09:50:00` y `2026-12-09 09:50:00`; responde 422 a una fecha sola y 500 si lleva zona (`Z` o `+00:00`). El conector envía la hora local del tenant sin zona, con 10 minutos de solape.
 4. Los nombres de campos del listado de `/providers` (se leen `nombre`, `identificacion`, `correo`, `celular`, `ciudad`) y del saldo en `/inventory/stock` (`saldo`).
 5. La forma de `listas_precio` en `/items/{codigo}`.
 6. El límite de peticiones por minuto, para ajustar `delay_ms` en la carga inicial.

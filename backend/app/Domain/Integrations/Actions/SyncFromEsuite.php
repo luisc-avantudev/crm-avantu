@@ -15,6 +15,7 @@ use App\Domain\Integrations\Models\IntegrationRun;
 use App\Domain\Integrations\Support\ConnectorUnavailable;
 use App\Domain\Tenancy\TenantContext;
 use Closure;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -98,7 +99,10 @@ final class SyncFromEsuite
     private function syncProducts(Integration $integration, EsuiteClient $client, array &$stats, Closure $progress): void
     {
         $startedAt = now();
-        $since = $this->cursor($integration, 'items_since');
+        // eSuite answers 422 to a bare date and 500 to a timestamp with a zone ("Z" or "+00:00"):
+        // it wants the local time without a zone. A few minutes of overlap cost nothing (upserts).
+        $saved = $this->cursor($integration, 'items_since');
+        $since = $saved === null ? null : Carbon::parse($saved)->setTimezone($this->context->getOrFail()->timezone)->subMinutes(10)->format('Y-m-d\TH:i:s');
         foreach ($client->pages('/items', ['updated_since' => $since]) as $rows) {
             $mapped = array_values(array_filter(array_map(fn (array $row) => $this->mapper->product($row), $rows)));
             $stats['read'] += count($rows);
