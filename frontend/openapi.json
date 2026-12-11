@@ -10094,6 +10094,54 @@
                         }
                     },
                     {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "pattern",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "regular",
+                                "irregular",
+                                "insufficient_data"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "source",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "history",
+                                "product_default"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "due",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "overdue",
+                                "next_30"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "changed",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
                         "name": "X-Tenant",
                         "in": "header",
                         "required": true,
