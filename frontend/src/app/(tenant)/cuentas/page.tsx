@@ -1,15 +1,16 @@
 "use client";
 
-import { Check, ContactRound, GitMerge, Pencil, Plus, Search, UserRoundPlus } from "lucide-react";
+import { ArrowLeft, Check, ContactRound, GitMerge, Pencil, Plus, Search, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, Fragment, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { type FormEvent, Fragment, Suspense, useCallback, useEffect, useState } from "react";
 
 import { AccountRepurchasePanel } from "@/components/AccountRepurchasePanel";
 import { AccountCyclesPanel } from "@/components/insights/AccountCyclesPanel";
 import { RecordFields, readRecordFields } from "@/components/objects/RecordFields";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
-import { ActionButton, FieldError, SkeletonRows } from "@/components/ui/feedback";
+import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
@@ -110,7 +111,10 @@ function AccountsScreen() {
   const [accountTab, setAccountTab] = useState("resumen");
   const [recordEditor, setRecordEditor] = useState<RecordEditor>(null);
   const recordAction = useAction();
-  const detailRef = useRef<HTMLDivElement>(null);
+  const [opening, setOpening] = useState(false);
+  const router = useRouter();
+  const params = useSearchParams();
+  const openId = Number(params.get("cuenta")) || null;
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -163,9 +167,29 @@ function AccountsScreen() {
     }
   }, [createParam.open, accountEditor]);
 
-  async function choose(account: Account) {
+  /** Opens an account: the URL (?cuenta=ID) drives the view, so the browser's back button returns to the list. */
+  function choose(account: Pick<Account, "id">) {
+    router.push(`/cuentas?cuenta=${account.id}`, { scroll: false });
+  }
+
+  function backToList() {
+    router.push("/cuentas", { scroll: false });
+  }
+
+  useEffect(() => {
+    if (openId === null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelected(null);
+      return;
+    }
+    void openAccount(openId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
+
+  async function openAccount(id: number) {
+    setOpening(true);
     try {
-      const result = await requestApi<AccountOverview>(`/accounts/${account.id}/overview`);
+      const result = await requestApi<AccountOverview>(`/accounts/${id}/overview`);
       setSelected(result.data);
       setActivities(result.activities);
       setRecentOrders(result.orders);
@@ -179,9 +203,12 @@ function AccountsScreen() {
         ...result.linked_objects.map((object) => `objeto-${object.key}`),
       ];
       setAccountTab((current) => (tabs.includes(current) ? current : "resumen"));
-      requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      window.scrollTo({ top: 0 });
     } catch (caught) {
       setLoadError(errorMessage(caught, "No se pudo abrir la cuenta."));
+      backToList();
+    } finally {
+      setOpening(false);
     }
   }
 
@@ -274,13 +301,14 @@ function AccountsScreen() {
       ),
     };
     const current = accountEditor && accountEditor !== "new" ? accountEditor : null;
+    let savedId: number | null = null;
     const saved = await accountAction.run(
       async () => {
         const result = await requestApi<Resource<Account>>(current ? `/accounts/${current.id}` : "/accounts", {
           method: current ? "PATCH" : "POST",
           body: JSON.stringify(body),
         });
-        setSelected(result.data);
+        savedId = result.data.id;
       },
       { success: current ? "Cuenta actualizada." : "Cuenta creada.", fallback: "No se pudo guardar la cuenta." },
     );
@@ -288,6 +316,10 @@ function AccountsScreen() {
       setAccountEditor(null);
       createParam.hide();
       await load();
+      if (savedId !== null) {
+        if (savedId === selected?.id) await openAccount(savedId);
+        else choose({ id: savedId });
+      }
     }
   }
 
@@ -315,7 +347,7 @@ function AccountsScreen() {
     );
     if (saved) {
       setContactEditor(null);
-      await choose(selected);
+      await openAccount(selected.id);
       await load();
     }
   }
@@ -343,7 +375,7 @@ function AccountsScreen() {
     );
     if (saved) {
       setConsentEditor(null);
-      await choose(selected);
+      await openAccount(selected.id);
     }
   }
 
@@ -384,7 +416,7 @@ function AccountsScreen() {
     if (saved) {
       closeMerge();
       await load();
-      if (selected) await choose(selected);
+      if (selected) await openAccount(selected.id);
     }
   }
   function closeActivity() {
@@ -408,7 +440,18 @@ function AccountsScreen() {
   const editingContact = contactEditor && contactEditor !== "new" ? contactEditor : null;
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${selected || openId ? "" : "screen-fit"}`}>
+      {opening && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-white/60 backdrop-blur-[1px]"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="flex items-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 text-sm font-medium text-brand-700 shadow-md">
+            <Spinner className="size-4" /> Abriendo cuenta…
+          </span>
+        </div>
+      )}
       <PageHeader
         title="Cuentas"
         description="Personas y empresas en una ficha común, con sus contactos asociados."
@@ -429,105 +472,112 @@ function AccountsScreen() {
         }
       />
 
-      <Panel
-        title="Cartera de cuentas"
-        description={accounts === null ? "Cargando…" : `${accountTotal} ${accountTotal === 1 ? "cuenta" : "cuentas"}`}
-        bodyClassName="p-0"
-        actions={
-          loadError && (
-            <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>
-              Reintentar
-            </button>
-          )
-        }
-      >
-        <form
-          className="flex flex-col gap-2 border-b border-line p-4 sm:flex-row"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setQuery(search);
-          }}
+      {!openId && (
+        <Panel
+          className="screen-fill"
+          title="Cartera de cuentas"
+          description={accounts === null ? "Cargando…" : `${accountTotal} ${accountTotal === 1 ? "cuenta" : "cuentas"}`}
+          bodyClassName="screen-fill-body"
+          actions={
+            loadError && (
+              <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>
+                Reintentar
+              </button>
+            )
+          }
         >
-          <label className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
-              aria-hidden="true"
-            />
-            <input
-              className="input pl-9"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por nombre"
-              aria-label="Buscar cuentas"
-            />
-          </label>
-          <button className="btn-secondary" type="submit">
-            Buscar
-          </button>
-        </form>
-        {loadError && (
-          <p className="error-text px-5 py-3" role="alert">
-            {loadError}
-          </p>
-        )}
-        <div className="table-scroll-capped">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Cuenta</th>
-                <th>Tipo</th>
-                <th>Correo</th>
-                <th>Teléfono</th>
-                <th>Contactos</th>
-                {canManage && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {accounts === null && <SkeletonRows columns={canManage ? 6 : 5} />}
-              {accounts?.map((account) => (
-                <tr key={account.id} className={selected?.id === account.id ? "bg-brand-50/70" : undefined}>
-                  <td>
-                    <button
-                      type="button"
-                      className="font-semibold text-brand-800 hover:underline"
-                      onClick={() => void choose(account)}
-                    >
-                      {account.name}
-                    </button>
-                  </td>
-                  <td>{account.type === "person" ? "Persona" : "Empresa"}</td>
-                  <td className="text-muted">{account.email || "—"}</td>
-                  <td className="text-muted">{account.phone || "—"}</td>
-                  <td>{account.contacts_count ?? "—"}</td>
-                  {canManage && (
-                    <td className="text-right">
+          <form
+            className="flex flex-col gap-2 border-b border-line p-4 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setQuery(search);
+            }}
+          >
+            <label className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+                aria-hidden="true"
+              />
+              <input
+                className="input pl-9"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar por nombre"
+                aria-label="Buscar cuentas"
+              />
+            </label>
+            <button className="btn-secondary" type="submit">
+              Buscar
+            </button>
+          </form>
+          {loadError && (
+            <p className="error-text px-5 py-3" role="alert">
+              {loadError}
+            </p>
+          )}
+          <div className="table-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Cuenta</th>
+                  <th>Tipo</th>
+                  <th>Correo</th>
+                  <th>Teléfono</th>
+                  <th>Contactos</th>
+                  {canManage && <th />}
+                </tr>
+              </thead>
+              <tbody>
+                {accounts === null && <SkeletonRows columns={canManage ? 6 : 5} />}
+                {accounts?.map((account) => (
+                  <tr key={account.id} className={selected?.id === account.id ? "bg-brand-50/70" : undefined}>
+                    <td>
                       <button
                         type="button"
-                        className="btn-secondary px-2.5 py-1.5"
-                        onClick={() => setAccountEditor(account)}
-                        aria-label={`Editar ${account.name}`}
+                        className="font-semibold text-brand-800 hover:underline"
+                        onClick={() => choose(account)}
                       >
-                        <Pencil className="size-4" aria-hidden="true" />
+                        {account.name}
                       </button>
                     </td>
-                  )}
-                </tr>
-              ))}
-              {accounts?.length === 0 && (
-                <tr>
-                  <td colSpan={canManage ? 6 : 5} className="py-10">
-                    <EmptyState icon={<ContactRound className="size-6" aria-hidden="true" />} title="Aún no hay cuentas">
-                      Crea una cuenta para empezar a organizar tu cartera.
-                    </EmptyState>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
+                    <td>{account.type === "person" ? "Persona" : "Empresa"}</td>
+                    <td className="text-muted">{account.email || "—"}</td>
+                    <td className="text-muted">{account.phone || "—"}</td>
+                    <td>{account.contacts_count ?? "—"}</td>
+                    {canManage && (
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          className="btn-secondary px-2.5 py-1.5"
+                          onClick={() => setAccountEditor(account)}
+                          aria-label={`Editar ${account.name}`}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {accounts?.length === 0 && (
+                  <tr>
+                    <td colSpan={canManage ? 6 : 5} className="py-10">
+                      <EmptyState icon={<ContactRound className="size-6" aria-hidden="true" />} title="Aún no hay cuentas">
+                        Crea una cuenta para empezar a organizar tu cartera.
+                      </EmptyState>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
 
-      <div ref={detailRef} className="scroll-mt-4" aria-hidden="true" />
+      {openId && (
+        <button type="button" className="btn-secondary" onClick={backToList}>
+          <ArrowLeft className="size-4" aria-hidden="true" /> Volver a la lista de cuentas
+        </button>
+      )}
 
       {selected && (
         <Panel
