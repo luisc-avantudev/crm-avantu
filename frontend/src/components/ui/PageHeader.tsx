@@ -21,6 +21,7 @@ export function Panel({
   children,
   bodyClassName = "p-6",
   className = "",
+  embedded = false,
 }: {
   title?: string;
   description?: ReactNode;
@@ -29,9 +30,11 @@ export function Panel({
   bodyClassName?: string;
   /** Extra classes for the card, e.g. `screen-fill` in a `screen-fit` screen. */
   className?: string;
+  /** Inside another card (e.g. a tab of the account): no border, rounding or shadow of its own. */
+  embedded?: boolean;
 }) {
   return (
-    <section className={`card overflow-hidden ${className}`.trim()}>
+    <section className={`${embedded ? "" : "card"} overflow-hidden ${className}`.trim()}>
       {title && (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
           <div>

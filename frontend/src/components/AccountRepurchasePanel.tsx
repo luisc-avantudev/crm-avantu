@@ -38,7 +38,7 @@ const STOCK: Record<string, { label: string; tone: string }> = {
  * Account 360 (B2C): the next best actions, cross-sell suggestions, repurchase
  * links for the store cart and, if the source system allows it, reservations.
  */
-export function AccountRepurchasePanel({ accountId }: { accountId: number }) {
+export function AccountRepurchasePanel({ accountId, embedded = false }: { accountId: number; embedded?: boolean }) {
   const canManage = useCan("accounts.manage");
   const [actions, setActions] = useState<NextAction[] | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -105,6 +105,7 @@ export function AccountRepurchasePanel({ accountId }: { accountId: number }) {
 
   return (
     <Panel
+      embedded={embedded}
       title="Siguiente mejor acción"
       description="Qué conviene hacer hoy con este cliente, según su ciclo de compra, sus puntajes, sus segmentos y la venta cruzada."
       actions={
