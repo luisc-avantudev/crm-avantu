@@ -2,14 +2,15 @@
 
 import { RefreshCw } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { type Cycle, CycleTable } from "@/components/insights/CycleTable";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
-import { ActionButton, SkeletonRows } from "@/components/ui/feedback";
+import { ActionButton, LoadingOverlay, SkeletonRows } from "@/components/ui/feedback";
 import { Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
+import { Pager } from "@/components/ui/Pager";
 import { Select } from "@/components/ui/Select";
 import { Tabs } from "@/components/ui/Tabs";
 import { errorMessage, requestApi } from "@/lib/api/client";
@@ -50,6 +51,8 @@ function InsightsScreen() {
   const [cycles, setCycles] = useState<Cycle[] | null>(null);
   const [cycleMeta, setCycleMeta] = useState<Omit<CyclePage, "data">>();
   const [cyclePage, setCyclePage] = useState(1);
+  const [cyclesLoading, setCyclesLoading] = useState(false);
+  const cycleBox = useRef<HTMLDivElement>(null);
   const [cycleSearch, setCycleSearch] = useState("");
   const [pattern, setPattern] = useState("");
   const [source, setSource] = useState("");
@@ -86,6 +89,7 @@ function InsightsScreen() {
   }, []);
   const cycleFilters = Boolean(cycleSearch.trim() || pattern || source || due || changed);
   const loadCycles = useCallback(async () => {
+    setCyclesLoading(true);
     const params = new URLSearchParams({ page: String(cyclePage), per_page: "50" });
     if (cycleSearch.trim()) params.set("search", cycleSearch.trim());
     if (pattern) params.set("pattern", pattern);
@@ -96,9 +100,12 @@ function InsightsScreen() {
       const { data, ...meta } = await requestApi<CyclePage>(`/insights/cycles?${params}`);
       setCycles(data);
       setCycleMeta(meta);
+      cycleBox.current?.querySelector(".table-scroll")?.scrollTo({ top: 0 });
     } catch (e) {
       setCycles([]);
       toast.error(errorMessage(e, "No se pudieron cargar los ciclos."));
+    } finally {
+      setCyclesLoading(false);
     }
   }, [cyclePage, cycleSearch, pattern, source, due, changed]);
   useEffect(() => {
@@ -245,38 +252,26 @@ function InsightsScreen() {
                 </button>
               )}
             </div>
-            <CycleTable
-              className="table-scroll"
-              cycles={cycles}
-              settings={tenant}
-              emptyText={
-                cycleFilters ? "Ningún ciclo con estos filtros." : "No hay ciclos disponibles; sincroniza órdenes completadas."
-              }
-            />
-            {cycleMeta && cycleMeta.last_page > 1 && (
-              <div className="flex items-center justify-between border-t border-line px-5 py-3 text-sm text-muted">
-                <span>
-                  Página {cycleMeta.current_page} de {cycleMeta.last_page} · {cycleMeta.total} ciclos
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className="btn-secondary px-3 py-1.5"
-                    disabled={cyclePage <= 1}
-                    onClick={() => setCyclePage(cyclePage - 1)}
-                  >
-                    Anterior
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary px-3 py-1.5"
-                    disabled={cyclePage >= cycleMeta.last_page}
-                    onClick={() => setCyclePage(cyclePage + 1)}
-                  >
-                    Siguiente
-                  </button>
-                </div>
-              </div>
+            <div ref={cycleBox} className="relative flex min-h-0 flex-1 flex-col">
+              <CycleTable
+                className="table-scroll"
+                cycles={cycles}
+                settings={tenant}
+                emptyText={
+                  cycleFilters ? "Ningún ciclo con estos filtros." : "No hay ciclos disponibles; sincroniza órdenes completadas."
+                }
+              />
+              <LoadingOverlay show={cyclesLoading && cycles !== null} />
+            </div>
+            {cycleMeta && (
+              <Pager
+                page={cycleMeta.current_page}
+                lastPage={cycleMeta.last_page}
+                total={cycleMeta.total}
+                noun="ciclos"
+                loading={cyclesLoading}
+                onPage={setCyclePage}
+              />
             )}
           </Panel>
         </>

@@ -6,9 +6,10 @@ import { type FormEvent, Suspense, useCallback, useEffect, useState } from "reac
 import { ProductSelect } from "@/components/catalog/ProductSelect";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan } from "@/components/session";
-import { ActionButton, FieldError, SkeletonRows } from "@/components/ui/feedback";
+import { ActionButton, FieldError, LoadingOverlay, SkeletonRows } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
+import { Pager } from "@/components/ui/Pager";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
 import { useAction } from "@/lib/useAction";
@@ -68,6 +69,7 @@ function CatalogScreen() {
   const [productMeta, setProductMeta] = useState<Page<Product>["meta"]>();
   const [facets, setFacets] = useState<Facets>({ categories: [], brands: [] });
   const [page, setPage] = useState(1);
+  const [productsLoading, setProductsLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [brand, setBrand] = useState("");
@@ -87,6 +89,7 @@ function CatalogScreen() {
   const hasFilters = Boolean(search.trim() || category || brand || recurrenceType || cycle || status);
 
   const loadProducts = useCallback(async () => {
+    setProductsLoading(true);
     const params = new URLSearchParams({ page: String(page), per_page: "50" });
     if (search.trim()) params.set("search", search.trim());
     if (category) params.set("category", category);
@@ -101,6 +104,8 @@ function CatalogScreen() {
       setLoadError("");
     } catch (error) {
       setLoadError(errorMessage(error, "No se pudo cargar el catálogo."));
+    } finally {
+      setProductsLoading(false);
     }
   }, [page, search, category, brand, recurrenceType, cycle, status]);
 
@@ -293,85 +298,81 @@ function CatalogScreen() {
             </button>
           )}
         </div>
-        <div className="table-scroll-capped">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Producto</th>
-                <th>SKU</th>
-                <th>Categoría</th>
-                <th>Marca / presentación</th>
-                <th>Recurrencia</th>
-                <th>Ciclo / aviso</th>
-                <th>Sustitutos</th>
-                {canManage && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {products === null && <SkeletonRows columns={canManage ? 8 : 7} />}
-              {products?.map((product) => (
-                <tr key={product.id}>
-                  <td className="font-medium">
-                    {product.name}
-                    {!product.is_active && <span className="ml-2 text-xs font-normal text-muted">(inactivo)</span>}
-                  </td>
-                  <td>{product.sku || "—"}</td>
-                  <td>{product.category || "—"}</td>
-                  <td>{[product.brand, product.presentation].filter(Boolean).join(" · ") || "—"}</td>
-                  <td>{recurrence.find((item) => item.value === product.recurrence_type)?.label ?? product.recurrence_type}</td>
-                  <td>{product.cycle_days ? `${product.cycle_days} d / ${product.reminder_days ?? 0} d antes` : "—"}</td>
-                  <td>{product.substitute_group || "—"}</td>
-                  {canManage && (
-                    <td className="text-right">
-                      <button
-                        type="button"
-                        className="btn-secondary px-2.5 py-1.5"
-                        onClick={() => setProductEditor(product)}
-                        aria-label={`Editar ${product.name}`}
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-              {products?.length === 0 && (
+        <div className="relative">
+          <LoadingOverlay show={productsLoading && products !== null} />
+          <div className="table-scroll-capped">
+            <table className="table">
+              <thead>
                 <tr>
-                  <td colSpan={canManage ? 8 : 7} className="py-8">
-                    {hasFilters ? (
-                      <EmptyState icon={<Box className="size-6" aria-hidden="true" />} title="Ningún producto con estos filtros">
-                        Cambia o limpia los filtros para ver más productos.
-                      </EmptyState>
-                    ) : (
-                      <EmptyState icon={<Box className="size-6" aria-hidden="true" />} title="Catálogo vacío">
-                        Agrega productos manualmente o sincronízalos desde tu sistema de origen.
-                      </EmptyState>
-                    )}
-                  </td>
+                  <th>Producto</th>
+                  <th>SKU</th>
+                  <th>Categoría</th>
+                  <th>Marca / presentación</th>
+                  <th>Recurrencia</th>
+                  <th>Ciclo / aviso</th>
+                  <th>Sustitutos</th>
+                  {canManage && <th />}
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {productMeta && productMeta.last_page > 1 && (
-          <div className="flex items-center justify-between border-t border-line px-5 py-3 text-sm text-muted">
-            <span>
-              Página {productMeta.current_page} de {productMeta.last_page} · {productMeta.total} productos
-            </span>
-            <div className="flex gap-2">
-              <button type="button" className="btn-secondary px-3 py-1.5" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                Anterior
-              </button>
-              <button
-                type="button"
-                className="btn-secondary px-3 py-1.5"
-                disabled={page >= productMeta.last_page}
-                onClick={() => setPage(page + 1)}
-              >
-                Siguiente
-              </button>
-            </div>
+              </thead>
+              <tbody>
+                {products === null && <SkeletonRows columns={canManage ? 8 : 7} />}
+                {products?.map((product) => (
+                  <tr key={product.id}>
+                    <td className="font-medium">
+                      {product.name}
+                      {!product.is_active && <span className="ml-2 text-xs font-normal text-muted">(inactivo)</span>}
+                    </td>
+                    <td>{product.sku || "—"}</td>
+                    <td>{product.category || "—"}</td>
+                    <td>{[product.brand, product.presentation].filter(Boolean).join(" · ") || "—"}</td>
+                    <td>{recurrence.find((item) => item.value === product.recurrence_type)?.label ?? product.recurrence_type}</td>
+                    <td>{product.cycle_days ? `${product.cycle_days} d / ${product.reminder_days ?? 0} d antes` : "—"}</td>
+                    <td>{product.substitute_group || "—"}</td>
+                    {canManage && (
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          className="btn-secondary px-2.5 py-1.5"
+                          onClick={() => setProductEditor(product)}
+                          aria-label={`Editar ${product.name}`}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {products?.length === 0 && (
+                  <tr>
+                    <td colSpan={canManage ? 8 : 7} className="py-8">
+                      {hasFilters ? (
+                        <EmptyState
+                          icon={<Box className="size-6" aria-hidden="true" />}
+                          title="Ningún producto con estos filtros"
+                        >
+                          Cambia o limpia los filtros para ver más productos.
+                        </EmptyState>
+                      ) : (
+                        <EmptyState icon={<Box className="size-6" aria-hidden="true" />} title="Catálogo vacío">
+                          Agrega productos manualmente o sincronízalos desde tu sistema de origen.
+                        </EmptyState>
+                      )}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
+        </div>
+        {productMeta && (
+          <Pager
+            page={productMeta.current_page}
+            lastPage={productMeta.last_page}
+            total={productMeta.total}
+            noun="productos"
+            loading={productsLoading}
+            onPage={setPage}
+          />
         )}
       </Panel>
       <Panel
