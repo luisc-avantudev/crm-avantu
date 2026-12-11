@@ -20,15 +20,18 @@ export function Panel({
   actions,
   children,
   bodyClassName = "p-6",
+  className = "",
 }: {
   title?: string;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   bodyClassName?: string;
+  /** Extra classes for the card, e.g. `screen-fill` in a `screen-fit` screen. */
+  className?: string;
 }) {
   return (
-    <section className="card overflow-hidden">
+    <section className={`card overflow-hidden ${className}`.trim()}>
       {title && (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
           <div>

@@ -49,22 +49,27 @@ export function CycleTable({
   settings,
   showAccount = true,
   emptyText,
+  className = "overflow-x-auto",
 }: {
   cycles: Cycle[] | null;
   settings: RegionalSettings;
   showAccount?: boolean;
   emptyText: string;
+  /** Classes of the scroll box around the table (`table-scroll` for an inner scroll). */
+  className?: string;
 }) {
   const columns = showAccount ? 8 : 7;
   return (
-    <div className="overflow-x-auto">
+    <div className={className}>
       <table className="table">
         <thead>
           <tr>
             {showAccount && <th>Cuenta</th>}
             <th>Producto</th>
             <th>Compras</th>
-            <th>Cada cuánto compra</th>
+            <th title="Con tres compras o más se usa el promedio del cliente; antes, el ciclo del producto.">
+              Cada cuánto compra
+            </th>
             <th>Patrón</th>
             <th>Próxima compra estimada</th>
             <th>Marca / presentación</th>
@@ -88,12 +93,12 @@ export function CycleTable({
                   {fromHistory ? (
                     <>
                       {Number(cycle.average_days).toFixed(1)} días
-                      {variation && <small className="block text-muted">{variation}</small>}
+                      {variation && <small className="block whitespace-nowrap text-muted">{variation}</small>}
                     </>
                   ) : cycle.cycle_days ? (
                     <>
                       {cycle.cycle_days} días
-                      <small className="block text-muted">ciclo del producto</small>
+                      <small className="block whitespace-nowrap text-muted">ciclo del producto</small>
                     </>
                   ) : (
                     "—"

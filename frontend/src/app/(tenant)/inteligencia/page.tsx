@@ -151,7 +151,7 @@ function InsightsScreen() {
     }
   };
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${tab === "reglas" ? "" : "screen-fit"}`}>
       <PageHeader
         title="Inteligencia de compra"
         description="Recurrencia observada, señales de recompra y prioridad comercial."
@@ -190,25 +190,17 @@ function InsightsScreen() {
       />
       {tab === "ciclos" && (
         <>
-          <Panel
-            title="Ciclos por cliente y producto"
-            description={
-              cycleMeta === undefined
-                ? "Cargando…"
-                : `${cycleMeta.total} ciclos${cycleFilters ? " con estos filtros" : ""}. Con tres compras o más se usa el promedio del cliente; antes, el ciclo del producto.`
-            }
-            bodyClassName="p-0"
-          >
-            <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
+          <Panel className="screen-fill" bodyClassName="screen-fill-body">
+            <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
               <input
-                className="input w-64"
+                className="input w-52"
                 type="search"
                 aria-label="Buscar ciclo"
                 placeholder="Buscar cliente, producto o SKU…"
                 value={cycleSearch}
                 onChange={(event) => filterCycles(setCycleSearch)(event.target.value)}
               />
-              <div className="w-44">
+              <div className="w-36">
                 <Select
                   aria-label="Patrón"
                   options={[{ value: "", label: "Todo patrón" }, ...CYCLE_PATTERNS]}
@@ -216,7 +208,7 @@ function InsightsScreen() {
                   onChange={filterCycles(setPattern)}
                 />
               </div>
-              <div className="w-52">
+              <div className="w-44">
                 <Select
                   aria-label="Origen del ciclo"
                   options={[{ value: "", label: "Todo origen" }, ...CYCLE_SOURCES]}
@@ -224,7 +216,7 @@ function InsightsScreen() {
                   onChange={filterCycles(setSource)}
                 />
               </div>
-              <div className="w-52">
+              <div className="w-40">
                 <Select
                   aria-label="Próxima compra"
                   options={[
@@ -236,7 +228,7 @@ function InsightsScreen() {
                   onChange={filterCycles(setDue)}
                 />
               </div>
-              <div className="w-52">
+              <div className="w-48">
                 <Select
                   aria-label="Cambios"
                   options={[
@@ -254,6 +246,7 @@ function InsightsScreen() {
               )}
             </div>
             <CycleTable
+              className="table-scroll"
               cycles={cycles}
               settings={tenant}
               emptyText={
@@ -290,11 +283,11 @@ function InsightsScreen() {
       )}
       {tab === "prioridad" && (
         <>
-          <Panel
-            title="Prioridad de cuentas"
-            description="Puntajes de 0 a 100; la prioridad combina riesgo, recompra y respuesta a promociones."
-          >
-            <div className="overflow-x-auto">
+          <Panel className="screen-fill" bodyClassName="screen-fill-body">
+            <p className="border-b border-line px-5 py-2.5 text-xs text-muted">
+              Puntajes de 0 a 100; la prioridad combina riesgo, recompra y respuesta a promociones.
+            </p>
+            <div className="table-scroll">
               <table className="table">
                 <thead>
                   <tr>
