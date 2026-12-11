@@ -133,12 +133,19 @@
     @apply min-h-0 flex-1 overflow-auto max-lg:max-h-[70dvh];
   }
 
-  .table-scroll .table thead th {
+  /* Long tables on screens with more than one card: capped height, inner scroll. */
+  .table-scroll-capped {
+    @apply max-h-[65dvh] overflow-auto;
+  }
+
+  .table-scroll .table thead th,
+  .table-scroll-capped .table thead th {
     @apply sticky top-0 z-[1] bg-white px-3 py-2.5 shadow-[inset_0_-1px_0_var(--color-line)] first:pl-5;
   }
 
   /* Denser rows so more of the list fits on a laptop screen. */
-  .table-scroll .table td {
+  .table-scroll .table td,
+  .table-scroll-capped .table td {
     @apply px-3 py-2 first:pl-5;
   }
 

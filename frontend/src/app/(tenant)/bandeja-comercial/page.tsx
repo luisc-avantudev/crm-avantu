@@ -261,7 +261,7 @@ function CommercialInbox() {
             Las tareas nacen de los ciclos de compra, los segmentos y los puntajes. Se actualizan cada mañana o con “Actualizar bandeja”.
           </EmptyState>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="-my-2 max-h-[65dvh] divide-y divide-line overflow-y-auto pr-1">
             {(tasks ?? []).map((task) => {
               const overdue = task.due_at !== null && !task.completed_at && new Date(task.due_at) < new Date();
               return (

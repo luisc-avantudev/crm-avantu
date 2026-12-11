@@ -415,7 +415,7 @@ function AccountsScreen() {
             {loadError}
           </p>
         )}
-        <div className="overflow-x-auto">
+        <div className="table-scroll-capped">
           <table className="table">
             <thead>
               <tr>
@@ -603,7 +603,7 @@ function AccountsScreen() {
           {recentOrders.length === 0 ? (
             <p className="px-6 py-6 text-center text-sm text-muted">Esta cuenta todavía no tiene compras asociadas.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="table-scroll-capped">
               <table className="table">
                 <thead>
                   <tr>

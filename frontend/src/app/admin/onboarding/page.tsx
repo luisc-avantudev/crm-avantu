@@ -19,7 +19,7 @@ export default function AdminOnboardingPage() {
   const rows = [...(tenants ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   return (
-    <div className="space-y-6">
+    <div className="screen-fit space-y-6">
       <PageHeader title="Onboarding" description="Cuánto tarda cada empresa en quedar operativa desde que se crea. Meta: menos de 60 minutos." />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -34,9 +34,9 @@ export default function AdminOnboardingPage() {
         />
       </div>
 
-      <Panel
+      <Panel className="screen-fill"
         title="Por empresa"
-        bodyClassName="overflow-x-auto"
+        bodyClassName="table-scroll"
         actions={
           loadFailed && (
             <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>

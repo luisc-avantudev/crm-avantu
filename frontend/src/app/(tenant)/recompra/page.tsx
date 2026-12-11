@@ -308,7 +308,7 @@ function Repurchase() {
             </EmptyState>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll-capped">
             <table className="table">
               <thead>
                 <tr>

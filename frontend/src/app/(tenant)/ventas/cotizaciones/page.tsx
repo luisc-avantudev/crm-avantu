@@ -89,7 +89,7 @@ function Quotes() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="screen-fit space-y-5">
       <PageHeader
         title="Cotizaciones"
         description="Productos con la lista de precio de la cuenta, descuentos e impuestos. Descarga el PDF, envíalo por email y, al aceptarla, se crea el pedido."
@@ -110,7 +110,7 @@ function Quotes() {
         <input className="input w-64" type="search" placeholder="Buscar número o cuenta…" value={search} onChange={(event) => filter(setSearch)(event.target.value)} />
       </div>
 
-      <Panel bodyClassName="p-0">
+      <Panel className="screen-fill" bodyClassName="screen-fill-body">
         {quotes !== null && quotes.length === 0 ? (
           <div className="p-6">
             <EmptyState icon={<FileText className="size-6" />} title="No hay cotizaciones">
@@ -118,7 +118,7 @@ function Quotes() {
             </EmptyState>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll">
             <table className="table">
               <thead>
                 <tr>

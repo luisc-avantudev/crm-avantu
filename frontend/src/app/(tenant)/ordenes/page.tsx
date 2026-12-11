@@ -73,9 +73,11 @@ function OrdersScreen() {
   }, [load]);
   const money = (amount: string, currency: string) => formatMoney(Number(amount), { ...tenant, currency });
   return (
-    <div className="space-y-6">
+    <div className="screen-fit space-y-6">
       <PageHeader title="Órdenes" description="Ventas por canal, cuenta, productos, descuentos y promociones." />
       <Panel
+        className="screen-fill"
+        bodyClassName="screen-fill-body p-6"
         title="Historial de ventas"
         description={
           orders === null
@@ -101,7 +103,7 @@ function OrdersScreen() {
             </button>
           </p>
         )}
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="table">
             <thead>
               <tr>
