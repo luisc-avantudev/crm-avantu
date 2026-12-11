@@ -4,6 +4,9 @@ use App\Domain\Accounts\Actions\GenerateCommercialTasks;
 use App\Domain\Analytics\Jobs\RefreshAnalyticsJob;
 use App\Domain\Billing\Actions\RunBilling;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
+use App\Domain\Demo\Actions\DeletePurchaseDemo;
+use App\Domain\Demo\Actions\LoadPurchaseDemo;
+use App\Domain\Demo\PurchaseDemoData;
 use App\Domain\Insights\Actions\RecalculateAccountInsights;
 use App\Domain\Integrations\Actions\CheckStockAlerts;
 use App\Domain\Integrations\Actions\SyncFromEsuite;
@@ -126,3 +129,27 @@ Artisan::command('billing:run', function (RunBilling $run): void {
     $this->info("Billing: {$result['subscriptions']} subscriptions reconciled, {$result['started']} started.");
 })->purpose('Issue subscription invoices, mark past due subscriptions and suspend tenants that did not pay');
 Schedule::command('billing:run')->dailyAt('05:00')->onOneServer();
+
+/*
+| Demo purchase history (fictitious) in its own tenant, demo-mascotas, to try
+| recompra, analítica, segmentos and grupos de control without real data.
+| See docs/datos-demo.md. Never runs on a schedule.
+*/
+Artisan::command('demo:purchases
+        {--delete : Remove the demo tenant and all its data}
+        {--customers=240 : How many fictitious customers}
+        {--seed='.PurchaseDemoData::DEFAULT_SEED.' : Random seed (same seed, same data)}', function (LoadPurchaseDemo $load, DeletePurchaseDemo $remove): int {
+    if ($this->option('delete')) {
+        $this->info($remove->handle()
+            ? 'Empresa demo '.LoadPurchaseDemo::SLUG.' borrada con todos sus datos.'
+            : 'No hay empresa demo '.LoadPurchaseDemo::SLUG.'; nada que borrar.');
+
+        return 0;
+    }
+    $customers = max(10, min(5000, (int) $this->option('customers')));
+    $result = $load->handle((int) $this->option('seed'), $customers, fn (string $line) => $this->line($line));
+    $this->info("Listo: {$result['customers']} clientes, {$result['invoices']} facturas y {$result['reminders']} recordatorios en la empresa demo.");
+    $this->line('Entra con '.LoadPurchaseDemo::OWNER_EMAIL.' / password en http://'.LoadPurchaseDemo::SLUG.'.localhost:3000');
+
+    return 0;
+})->purpose('Load (or --delete) a fictitious 12-month purchase history in the demo-mascotas tenant');

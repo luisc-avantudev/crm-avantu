@@ -188,6 +188,8 @@ docker compose exec app php artisan migrate --database=pgsql_migrations --seed
 
 El seeder crea datos de desarrollo: el superadmin `admin@crm.local` (panel en `http://admin.localhost:3000`) y el tenant `demo` con su propietario `owner@demo.local`, ambos con la contraseña `password`.
 
+Para revisar recompra, analítica y grupos de control con historial de compras ficticio (12 meses, empresa aparte `demo-mascotas`): `docker compose exec app php artisan demo:purchases`, y para borrarlo `--delete`. Ver [docs/datos-demo.md](docs/datos-demo.md).
+
 Al primer arranque, el contenedor `app` crea `backend/.env` desde `.env.example`, instala las dependencias de Composer y genera `APP_KEY`. El front instala sus dependencias con `npm ci`.
 
 En Linux/WSL, si tu usuario no tiene UID 1000, exporta `HOST_UID=$(id -u)` y `HOST_GID=$(id -g)` antes del primer `docker compose build`.
