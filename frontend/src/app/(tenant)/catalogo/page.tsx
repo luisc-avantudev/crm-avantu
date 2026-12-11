@@ -3,6 +3,7 @@
 import { Box, Pencil, Plus, Tags } from "lucide-react";
 import { type FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 
+import { ProductSelect } from "@/components/catalog/ProductSelect";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan } from "@/components/session";
 import { ActionButton, FieldError, SkeletonRows } from "@/components/ui/feedback";
@@ -38,7 +39,7 @@ type PriceList = {
 };
 type Page<T> = { data: T[]; meta: { total: number; current_page: number; last_page: number } };
 type Facets = { categories: string[]; brands: string[] };
-type Row = { product_id: string; unit_price: string };
+type Row = { product_id: string; unit_price: string; product?: { id: number; name: string; sku: string | null } };
 type ProductEditor = Product | "new" | null;
 type PriceEditor = PriceList | "new" | null;
 
@@ -65,7 +66,6 @@ function CatalogScreen() {
   const canManage = useCan("accounts.manage");
   const [products, setProducts] = useState<Product[] | null>(null);
   const [productMeta, setProductMeta] = useState<Page<Product>["meta"]>();
-  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [facets, setFacets] = useState<Facets>({ categories: [], brands: [] });
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -106,12 +106,10 @@ function CatalogScreen() {
 
   const loadSupport = useCallback(async () => {
     try {
-      const [all, lists, options] = await Promise.all([
-        requestApi<Page<Product>>("/products?per_page=100"),
+      const [lists, options] = await Promise.all([
         requestApi<Page<PriceList>>("/price-lists"),
         requestApi<{ data: Facets }>("/products/facets"),
       ]);
-      setAllProducts(all.data);
       setPriceLists(lists.data);
       setFacets(options.data);
     } catch (error) {
@@ -414,6 +412,7 @@ function CatalogScreen() {
                           list.items.map((item) => ({
                             product_id: String(item.product_id),
                             unit_price: String(item.unit_price),
+                            product: { id: item.product_id, name: item.product_name, sku: item.sku },
                           })),
                         );
                         setPriceEditor(list);
@@ -604,14 +603,8 @@ function CatalogScreen() {
           </label>
           {priceRows.map((row, index) => (
             <div key={index} className="grid gap-3 sm:grid-cols-[1fr_10rem_auto]">
-              <Select
-                aria-label="Producto"
-                placeholder="Selecciona producto"
-                options={allProducts.map((product) => ({
-                  value: String(product.id),
-                  label: product.name,
-                  hint: product.sku ?? undefined,
-                }))}
+              <ProductSelect
+                initial={row.product}
                 value={row.product_id}
                 onChange={(value) =>
                   setPriceRows((current) =>
