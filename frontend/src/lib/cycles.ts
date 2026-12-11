@@ -3,10 +3,26 @@
  * The API keeps the codes in English; the screens show them in Spanish.
  */
 export const CYCLE_PATTERNS = [
-  { value: "regular", label: "Regular" },
-  { value: "irregular", label: "Irregular" },
-  { value: "insufficient_data", label: "Pocos datos" },
+  {
+    value: "regular",
+    label: "Regular",
+    description: "3 compras o más y los días entre compras varían poco (hasta 25 % del promedio).",
+  },
+  {
+    value: "irregular",
+    label: "Irregular",
+    description: "3 compras o más, pero los días entre compras varían más de 25 % del promedio.",
+  },
+  {
+    value: "insufficient_data",
+    label: "Pocos datos",
+    description: "Menos de 3 compras: se usa el ciclo configurado en el producto.",
+  },
 ];
+
+export function patternDescription(pattern: string): string | undefined {
+  return CYCLE_PATTERNS.find((item) => item.value === pattern)?.description;
+}
 
 export const CYCLE_SOURCES = [
   { value: "history", label: "Historial del cliente" },

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { daysUntil, patternLabel, variationLabel } from "./cycles";
+import { daysUntil, patternDescription, patternLabel, variationLabel } from "./cycles";
 
 describe("cycle labels", () => {
   it("translates the pattern codes and keeps unknown ones", () => {
     expect(patternLabel("regular")).toBe("Regular");
     expect(patternLabel("insufficient_data")).toBe("Pocos datos");
     expect(patternLabel("otro")).toBe("otro");
+    expect(patternDescription("irregular")).toContain("25 %");
+    expect(patternDescription("otro")).toBeUndefined();
   });
 
   it("formats the variation in days", () => {
