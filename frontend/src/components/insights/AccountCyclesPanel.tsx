@@ -8,7 +8,7 @@ import { Panel } from "@/components/ui/PageHeader";
 import { requestApi } from "@/lib/api/client";
 
 /** The account's own purchase cycle with each product it buys (B2C). */
-export function AccountCyclesPanel({ accountId }: { accountId: number }) {
+export function AccountCyclesPanel({ accountId, embedded = false }: { accountId: number; embedded?: boolean }) {
   const { tenant } = useTenantSession();
   const [cycles, setCycles] = useState<Cycle[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -24,6 +24,7 @@ export function AccountCyclesPanel({ accountId }: { accountId: number }) {
 
   return (
     <Panel
+      embedded={embedded}
       title="Ciclos de compra"
       description="Cada cuánto compra cada producto y cuándo debería volver. Se recalcula cada noche."
       bodyClassName="p-0"

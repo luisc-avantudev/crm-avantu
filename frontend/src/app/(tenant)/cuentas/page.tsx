@@ -194,7 +194,7 @@ function AccountsScreen() {
       setActivities(result.activities);
       setRecentOrders(result.orders);
       setLinkedObjects(result.linked_objects);
-      // Keep the open tab when it exists for this account too (e.g. Mascotas from one client to the next).
+      // Another account always opens on Resumen; reloading the same one (after saving) keeps the tab.
       const tabs = [
         "resumen",
         "accion",
@@ -202,7 +202,8 @@ function AccountsScreen() {
         "actividad",
         ...result.linked_objects.map((object) => `objeto-${object.key}`),
       ];
-      setAccountTab((current) => (tabs.includes(current) ? current : "resumen"));
+      const sameAccount = result.data.id === selected?.id;
+      setAccountTab((current) => (sameAccount && tabs.includes(current) ? current : "resumen"));
       window.scrollTo({ top: 0 });
     } catch (caught) {
       setLoadError(errorMessage(caught, "No se pudo abrir la cuenta."));
@@ -706,178 +707,188 @@ function AccountsScreen() {
               </div>
             </>
           )}
-        </Panel>
-      )}
 
-      {selected && b2c && accountTab === "accion" && <AccountRepurchasePanel key={selected.id} accountId={selected.id} />}
-
-      {selected && b2c && accountTab === "compras" && (
-        <AccountCyclesPanel key={`cycles-${selected.id}`} accountId={selected.id} />
-      )}
-
-      {selected && accountTab === "compras" && (
-        <Panel title="Historial de compras" description={`${recentOrders.length} órdenes recientes`} bodyClassName="p-0">
-          {recentOrders.length === 0 ? (
-            <p className="px-6 py-6 text-center text-sm text-muted">Esta cuenta todavía no tiene compras asociadas.</p>
-          ) : (
-            <div className="table-scroll-capped">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Fecha</th>
-                    <th>Canal</th>
-                    <th>Productos</th>
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentOrders.map((order) => (
-                    <tr key={order.id}>
-                      <td>{formatDate(order.occurred_at, tenant)}</td>
-                      <td>{order.channel || "—"}</td>
-                      <td>
-                        {order.items
-                          .map((item) => `${item.product_name} × ${formatNumber(Number(item.quantity), tenant)}`)
-                          .join(", ")}
-                      </td>
-                      <td>{formatMoney(Number(order.total), { ...tenant, currency: order.currency })}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {selected && b2c && accountTab === "accion" && (
+            <AccountRepurchasePanel key={selected.id} accountId={selected.id} embedded />
           )}
-        </Panel>
-      )}
 
-      {linkedObjects
-        .filter((object) => accountTab === `objeto-${object.key}`)
-        .map((object) => {
-          const titleField = object.fields.find((field) => field.type === "text") ?? object.fields[0];
-          return (
+          {selected && b2c && accountTab === "compras" && (
+            <AccountCyclesPanel key={`cycles-${selected.id}`} accountId={selected.id} embedded />
+          )}
+
+          {selected && accountTab === "compras" && (
             <Panel
-              key={object.key}
-              title={object.plural_label || object.object}
-              description={`${object.records.length} vinculad${object.records.length === 1 ? "o" : "os"} a esta cuenta.`}
+              embedded
+              className="border-t border-line"
+              title="Historial de compras"
+              description={`${recentOrders.length} órdenes recientes`}
+              bodyClassName="p-0"
+            >
+              {recentOrders.length === 0 ? (
+                <p className="px-6 py-6 text-center text-sm text-muted">Esta cuenta todavía no tiene compras asociadas.</p>
+              ) : (
+                <div className="table-scroll-capped">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Fecha</th>
+                        <th>Canal</th>
+                        <th>Productos</th>
+                        <th>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recentOrders.map((order) => (
+                        <tr key={order.id}>
+                          <td>{formatDate(order.occurred_at, tenant)}</td>
+                          <td>{order.channel || "—"}</td>
+                          <td>
+                            {order.items
+                              .map((item) => `${item.product_name} × ${formatNumber(Number(item.quantity), tenant)}`)
+                              .join(", ")}
+                          </td>
+                          <td>{formatMoney(Number(order.total), { ...tenant, currency: order.currency })}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+          )}
+
+          {linkedObjects
+            .filter((object) => accountTab === `objeto-${object.key}`)
+            .map((object) => {
+              const titleField = object.fields.find((field) => field.type === "text") ?? object.fields[0];
+              return (
+                <Panel
+                  embedded
+                  key={object.key}
+                  title={object.plural_label || object.object}
+                  description={`${object.records.length} vinculad${object.records.length === 1 ? "o" : "os"} a esta cuenta.`}
+                  actions={
+                    canManage && (
+                      <button type="button" className="btn-secondary" onClick={() => setRecordEditor({ object, record: null })}>
+                        <Plus className="size-4" aria-hidden="true" /> Agregar {object.object.toLowerCase()}
+                      </button>
+                    )
+                  }
+                >
+                  {object.records.length === 0 ? (
+                    <p className="py-4 text-center text-sm text-muted">
+                      Esta cuenta todavía no tiene registros en {object.plural_label || object.object}.
+                    </p>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {object.records.map((record) => (
+                        <article key={record.id} className="rounded-xl border border-line p-4">
+                          <header className="mb-2 flex items-start justify-between gap-2">
+                            <h3 className="font-semibold text-ink">
+                              {titleField ? formatFieldValue(titleField, record.data[titleField.key], tenant) : `#${record.id}`}
+                            </h3>
+                            {canManage && (
+                              <button
+                                type="button"
+                                className="btn-secondary px-2 py-1"
+                                onClick={() => setRecordEditor({ object, record })}
+                                aria-label={`Editar ${String(titleField ? (record.data[titleField.key] ?? "") : record.id)}`}
+                              >
+                                <Pencil className="size-4" aria-hidden="true" />
+                              </button>
+                            )}
+                          </header>
+                          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                            {object.fields
+                              .filter((field) => field.key !== titleField?.key)
+                              .map((field) => (
+                                <Fragment key={field.key}>
+                                  <dt className="text-muted">{displayLabel(field)}</dt>
+                                  <dd>{formatFieldValue(field, record.data[field.key], tenant)}</dd>
+                                </Fragment>
+                              ))}
+                          </dl>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </Panel>
+              );
+            })}
+
+          {selected && accountTab === "actividad" && (
+            <Panel
+              embedded
+              title="Línea de tiempo"
+              description="Notas, tareas y contactos registrados para esta cuenta."
+              bodyClassName="p-0"
               actions={
                 canManage && (
-                  <button type="button" className="btn-secondary" onClick={() => setRecordEditor({ object, record: null })}>
-                    <Plus className="size-4" aria-hidden="true" /> Agregar {object.object.toLowerCase()}
+                  <button type="button" className="btn-secondary" onClick={() => setActivityEditor(true)}>
+                    <Plus className="size-4" aria-hidden="true" /> Registrar actividad
                   </button>
                 )
               }
             >
-              {object.records.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted">
-                  Esta cuenta todavía no tiene registros en {object.plural_label || object.object}.
-                </p>
+              {activities.length === 0 ? (
+                <p className="px-6 py-8 text-center text-sm text-muted">Todavía no hay actividad registrada en esta cuenta.</p>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {object.records.map((record) => (
-                    <article key={record.id} className="rounded-xl border border-line p-4">
-                      <header className="mb-2 flex items-start justify-between gap-2">
-                        <h3 className="font-semibold text-ink">
-                          {titleField ? formatFieldValue(titleField, record.data[titleField.key], tenant) : `#${record.id}`}
-                        </h3>
-                        {canManage && (
-                          <button
-                            type="button"
-                            className="btn-secondary px-2 py-1"
-                            onClick={() => setRecordEditor({ object, record })}
-                            aria-label={`Editar ${String(titleField ? (record.data[titleField.key] ?? "") : record.id)}`}
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </button>
+                <ol className="divide-y divide-line">
+                  {activities.map((activity) => (
+                    <li key={activity.id} className="flex gap-4 px-5 py-4">
+                      <span
+                        className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full ${activity.type === "task" ? "bg-amber-50 text-amber-700" : "bg-brand-50 text-brand-700"}`}
+                        aria-hidden="true"
+                      >
+                        {activity.type === "task" && activity.completed_at ? (
+                          <Check className="size-4" />
+                        ) : (
+                          <ContactRound className="size-4" />
                         )}
-                      </header>
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                        {object.fields
-                          .filter((field) => field.key !== titleField?.key)
-                          .map((field) => (
-                            <Fragment key={field.key}>
-                              <dt className="text-muted">{displayLabel(field)}</dt>
-                              <dd>{formatFieldValue(field, record.data[field.key], tenant)}</dd>
-                            </Fragment>
-                          ))}
-                      </dl>
-                    </article>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p
+                            className={`font-semibold ${activity.type === "task" && activity.completed_at ? "text-muted line-through" : "text-ink"}`}
+                          >
+                            {activity.title}
+                          </p>
+                          <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">
+                            {
+                              {
+                                note: "Nota",
+                                task: "Tarea",
+                                call: "Llamada",
+                                email: "Correo",
+                                meeting: "Reunión",
+                              }[activity.type]
+                            }
+                          </span>
+                        </div>
+                        {activity.description && (
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{activity.description}</p>
+                        )}
+                        <p className="mt-1 text-xs text-muted">
+                          {formatDateTime(activity.occurred_at, tenant)}
+                          {activity.actor ? ` · ${activity.actor}` : ""}
+                          {activity.due_at ? ` · Vence ${formatDateTime(activity.due_at, tenant)}` : ""}
+                        </p>
+                      </div>
+                      {canManage && activity.type === "task" && (
+                        <button
+                          type="button"
+                          className="btn-secondary h-fit px-3 py-1.5"
+                          disabled={activityBusy === activity.id}
+                          onClick={() => void toggleTask(activity)}
+                        >
+                          {activity.completed_at ? "Reabrir" : "Completar"}
+                        </button>
+                      )}
+                    </li>
                   ))}
-                </div>
+                </ol>
               )}
             </Panel>
-          );
-        })}
-
-      {selected && accountTab === "actividad" && (
-        <Panel
-          title="Línea de tiempo"
-          description="Notas, tareas y contactos registrados para esta cuenta."
-          bodyClassName="p-0"
-          actions={
-            canManage && (
-              <button type="button" className="btn-secondary" onClick={() => setActivityEditor(true)}>
-                <Plus className="size-4" aria-hidden="true" /> Registrar actividad
-              </button>
-            )
-          }
-        >
-          {activities.length === 0 ? (
-            <p className="px-6 py-8 text-center text-sm text-muted">Todavía no hay actividad registrada en esta cuenta.</p>
-          ) : (
-            <ol className="divide-y divide-line">
-              {activities.map((activity) => (
-                <li key={activity.id} className="flex gap-4 px-5 py-4">
-                  <span
-                    className={`mt-1 flex size-8 shrink-0 items-center justify-center rounded-full ${activity.type === "task" ? "bg-amber-50 text-amber-700" : "bg-brand-50 text-brand-700"}`}
-                    aria-hidden="true"
-                  >
-                    {activity.type === "task" && activity.completed_at ? (
-                      <Check className="size-4" />
-                    ) : (
-                      <ContactRound className="size-4" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p
-                        className={`font-semibold ${activity.type === "task" && activity.completed_at ? "text-muted line-through" : "text-ink"}`}
-                      >
-                        {activity.title}
-                      </p>
-                      <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">
-                        {
-                          {
-                            note: "Nota",
-                            task: "Tarea",
-                            call: "Llamada",
-                            email: "Correo",
-                            meeting: "Reunión",
-                          }[activity.type]
-                        }
-                      </span>
-                    </div>
-                    {activity.description && (
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{activity.description}</p>
-                    )}
-                    <p className="mt-1 text-xs text-muted">
-                      {formatDateTime(activity.occurred_at, tenant)}
-                      {activity.actor ? ` · ${activity.actor}` : ""}
-                      {activity.due_at ? ` · Vence ${formatDateTime(activity.due_at, tenant)}` : ""}
-                    </p>
-                  </div>
-                  {canManage && activity.type === "task" && (
-                    <button
-                      type="button"
-                      className="btn-secondary h-fit px-3 py-1.5"
-                      disabled={activityBusy === activity.id}
-                      onClick={() => void toggleTask(activity)}
-                    >
-                      {activity.completed_at ? "Reabrir" : "Completar"}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
           )}
         </Panel>
       )}
