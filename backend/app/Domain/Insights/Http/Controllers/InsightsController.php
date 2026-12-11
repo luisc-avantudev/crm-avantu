@@ -38,14 +38,33 @@ class InsightsController extends Controller
             ->paginate(min(100, max(1, $request->integer('per_page', 25))));
     }
 
-    /** @return LengthAwarePaginator<int, AccountProductCycle> */
+    /**
+     * Cycles per account and product. Filters: account_id, search (account,
+     * product or SKU), pattern, source (history | product_default), due
+     * (overdue | next_30) and changed (brand, presentation or substitute).
+     *
+     * @return LengthAwarePaginator<int, AccountProductCycle>
+     */
     public function cycles(Request $request): LengthAwarePaginator
     {
         $this->guard();
 
         return AccountProductCycle::query()->with(['account:id,name', 'product:id,name,sku'])
             ->when($request->filled('account_id'), fn ($query) => $query->where('account_id', $request->integer('account_id')))
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $term = '%'.$request->string('search').'%';
+                $query->where(fn ($query) => $query
+                    ->whereHas('account', fn ($account) => $account->whereLike('name', $term))
+                    ->orWhereHas('product', fn ($product) => $product->whereLike('name', $term)->orWhereLike('sku', $term)));
+            })
+            ->when(in_array($request->query('pattern'), ['regular', 'irregular', 'insufficient_data'], true), fn ($query) => $query->where('pattern', $request->query('pattern')))
+            ->when(in_array($request->query('source'), ['history', 'product_default'], true), fn ($query) => $query->where('cycle_source', $request->query('source')))
+            ->when($request->query('due') === 'overdue', fn ($query) => $query->where('next_estimated_at', '<', now()))
+            ->when($request->query('due') === 'next_30', fn ($query) => $query->whereBetween('next_estimated_at', [now(), now()->addDays(30)]))
+            ->when($request->boolean('changed'), fn ($query) => $query->where(fn ($query) => $query
+                ->where('brand_changed', true)->orWhere('presentation_changed', true)->orWhere('substitute_changed', true)))
             ->orderBy('next_estimated_at')
+            ->orderBy('id')
             ->paginate(min(100, max(1, $request->integer('per_page', 25))));
     }
 

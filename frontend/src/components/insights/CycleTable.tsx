@@ -1,0 +1,136 @@
+"use client";
+
+import { SkeletonRows } from "@/components/ui/feedback";
+import { daysUntil, patternLabel, variationLabel } from "@/lib/cycles";
+import { formatDate, type RegionalSettings } from "@/lib/format";
+
+export type Cycle = {
+  id: number;
+  purchase_count: number;
+  average_days: string | null;
+  standard_deviation_days: string | null;
+  pattern: string;
+  cycle_source: string;
+  cycle_days: number | null;
+  next_estimated_at: string | null;
+  habitual_brand: string | null;
+  habitual_presentation: string | null;
+  brand_changed: boolean;
+  presentation_changed: boolean;
+  substitute_changed: boolean;
+  account: { id: number; name: string };
+  product: { id: number; name: string; sku: string | null };
+};
+
+const PATTERN_TONES: Record<string, string> = {
+  regular: "bg-emerald-50 text-emerald-700",
+  irregular: "bg-amber-50 text-amber-800",
+  insufficient_data: "bg-slate-100 text-slate-600",
+};
+
+function NextDate({ date, settings }: { date: string | null; settings: RegionalSettings }) {
+  const days = daysUntil(date);
+  if (!date || days === null) return <>—</>;
+  const note = days < 0 ? `vencida hace ${-days} d` : days === 0 ? "hoy" : `en ${days} d`;
+  return (
+    <>
+      {formatDate(date, settings)}
+      <small className={`block ${days < 0 ? "font-medium text-red-700" : "text-muted"}`}>{note}</small>
+    </>
+  );
+}
+
+/**
+ * Purchase cycles per account and product: the account's own average once it
+ * has three purchases, else the product's configured cycle.
+ */
+export function CycleTable({
+  cycles,
+  settings,
+  showAccount = true,
+  emptyText,
+}: {
+  cycles: Cycle[] | null;
+  settings: RegionalSettings;
+  showAccount?: boolean;
+  emptyText: string;
+}) {
+  const columns = showAccount ? 8 : 7;
+  return (
+    <div className="overflow-x-auto">
+      <table className="table">
+        <thead>
+          <tr>
+            {showAccount && <th>Cuenta</th>}
+            <th>Producto</th>
+            <th>Compras</th>
+            <th>Cada cuánto compra</th>
+            <th>Patrón</th>
+            <th>Próxima compra estimada</th>
+            <th>Marca / presentación</th>
+            <th>Cambios</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cycles === null && <SkeletonRows columns={columns} />}
+          {cycles?.map((cycle) => {
+            const variation = variationLabel(cycle.standard_deviation_days);
+            const fromHistory = cycle.cycle_source === "history" && cycle.average_days;
+            return (
+              <tr key={cycle.id}>
+                {showAccount && <td className="font-medium">{cycle.account?.name}</td>}
+                <td>
+                  {cycle.product?.name}
+                  {cycle.product?.sku && <small className="block text-muted">{cycle.product.sku}</small>}
+                </td>
+                <td>{cycle.purchase_count}</td>
+                <td>
+                  {fromHistory ? (
+                    <>
+                      {Number(cycle.average_days).toFixed(1)} días
+                      {variation && <small className="block text-muted">{variation}</small>}
+                    </>
+                  ) : cycle.cycle_days ? (
+                    <>
+                      {cycle.cycle_days} días
+                      <small className="block text-muted">ciclo del producto</small>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${PATTERN_TONES[cycle.pattern] ?? "bg-slate-100 text-slate-600"}`}
+                  >
+                    {patternLabel(cycle.pattern)}
+                  </span>
+                </td>
+                <td>
+                  <NextDate date={cycle.next_estimated_at} settings={settings} />
+                </td>
+                <td>{[cycle.habitual_brand, cycle.habitual_presentation].filter(Boolean).join(" · ") || "—"}</td>
+                <td>
+                  {[
+                    cycle.brand_changed && "marca",
+                    cycle.presentation_changed && "presentación",
+                    cycle.substitute_changed && "sustituto",
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "—"}
+                </td>
+              </tr>
+            );
+          })}
+          {cycles?.length === 0 && (
+            <tr>
+              <td colSpan={columns} className="py-8 text-center text-muted">
+                {emptyText}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}

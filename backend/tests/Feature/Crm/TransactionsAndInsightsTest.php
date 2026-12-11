@@ -116,3 +116,27 @@ it('filters the catalog and lists its categories and brands', function () {
         ->assertJsonPath('data.categories', ['Accesorios', 'Alimento', 'Antiparasitarios'])
         ->assertJsonPath('data.brands', ['Dogui', 'Frontline']);
 });
+
+it('filters the cycles per account and product', function () {
+    Carbon::setTestNow('2026-12-01 12:00:00');
+    $orders = [];
+    foreach (['2026-08-01', '2026-08-31', '2026-09-30', '2026-10-30'] as $i => $date) {
+        $orders[] = petOrder("O-{$i}", $date);
+    }
+    $orders[] = petOrder('B-1', '2026-11-20', ['name' => 'Bruno', 'document_number' => '999', 'email' => 'bruno@example.com'], ['product_external_id' => 'P-2', 'product_name' => 'Arena gato 10 kg']);
+    ($this->api)()->postJson('/api/integrations/orders/sync', ['source' => 'esuite', 'orders' => $orders])->assertOk();
+
+    $accounts = fn (string $query) => collect(($this->api)()->getJson('/api/insights/cycles?'.$query)->assertOk()->json('data'))->pluck('account.name')->all();
+
+    expect($accounts(''))->toBe(['Ana Pérez', 'Bruno'])
+        ->and($accounts('search=bruno'))->toBe(['Bruno'])
+        ->and($accounts('search=arena'))->toBe(['Bruno'])
+        ->and($accounts('pattern=regular'))->toBe(['Ana Pérez'])
+        ->and($accounts('pattern=insufficient_data'))->toBe(['Bruno'])
+        ->and($accounts('source=product_default'))->toBe(['Bruno'])
+        ->and($accounts('due=overdue'))->toBe(['Ana Pérez'])
+        ->and($accounts('due=next_30'))->toBe(['Bruno'])
+        ->and($accounts('changed=1'))->toBe([]);
+
+    ($this->api)()->getJson('/api/insights/cycles?pattern=regular')->assertJsonPath('data.0.standard_deviation_days', fn ($value) => $value !== null);
+});

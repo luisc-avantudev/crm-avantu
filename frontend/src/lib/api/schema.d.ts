@@ -8076,6 +8076,11 @@ export interface operations {
             query?: {
                 account_id?: number;
                 per_page?: number;
+                search?: string;
+                pattern?: "regular" | "irregular" | "insufficient_data";
+                source?: "history" | "product_default";
+                due?: "overdue" | "next_30";
+                changed?: boolean;
             };
             header: {
                 /** @description Tenant slug (the subdomain the front is served from). */

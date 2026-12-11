@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 
 import { AccountRepurchasePanel } from "@/components/AccountRepurchasePanel";
+import { AccountCyclesPanel } from "@/components/insights/AccountCyclesPanel";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, SkeletonRows } from "@/components/ui/feedback";
@@ -594,6 +595,8 @@ function AccountsScreen() {
       )}
 
       {selected && b2c && <AccountRepurchasePanel key={selected.id} accountId={selected.id} />}
+
+      {selected && b2c && <AccountCyclesPanel key={`cycles-${selected.id}`} accountId={selected.id} />}
 
       {selected && (
         <Panel title="Historial de compras" description={`${recentOrders.length} órdenes recientes`} bodyClassName="p-0">
