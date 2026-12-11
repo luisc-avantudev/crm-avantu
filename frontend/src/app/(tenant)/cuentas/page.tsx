@@ -112,6 +112,7 @@ function AccountsScreen() {
   const [recordEditor, setRecordEditor] = useState<RecordEditor>(null);
   const recordAction = useAction();
   const [opening, setOpening] = useState(false);
+  const [editingInline, setEditingInline] = useState(false);
   const router = useRouter();
   const params = useSearchParams();
   const openId = Number(params.get("cuenta")) || null;
@@ -203,6 +204,7 @@ function AccountsScreen() {
         ...result.linked_objects.map((object) => `objeto-${object.key}`),
       ];
       const sameAccount = result.data.id === selected?.id;
+      if (!sameAccount) setEditingInline(params.get("editar") !== null);
       setAccountTab((current) => (sameAccount && tabs.includes(current) ? current : "resumen"));
       window.scrollTo({ top: 0 });
     } catch (caught) {
@@ -301,7 +303,7 @@ function AccountsScreen() {
           }),
       ),
     };
-    const current = accountEditor && accountEditor !== "new" ? accountEditor : null;
+    const current = editingInline ? selected : accountEditor && accountEditor !== "new" ? accountEditor : null;
     let savedId: number | null = null;
     const saved = await accountAction.run(
       async () => {
@@ -315,6 +317,7 @@ function AccountsScreen() {
     );
     if (saved) {
       setAccountEditor(null);
+      setEditingInline(false);
       createParam.hide();
       await load();
       if (savedId !== null) {
@@ -437,6 +440,99 @@ function AccountsScreen() {
     { value: "actividad", label: "Actividad", count: activities.length },
   ];
 
+  /** The account inputs, shared by the "Nueva cuenta" modal and the inline edit of the Resumen tab. */
+  function accountFields(editing: Account | null) {
+    return (
+      <>
+        <label className="field sm:col-span-2">
+          Tipo de cuenta
+          <Select name="type" options={accountTypes} defaultValue={editing?.type ?? "person"} />
+          <FieldError message={accountAction.error?.field("type")} />
+        </label>
+        <label className="field sm:col-span-2">
+          Nombre
+          <input className="input" name="name" required maxLength={255} defaultValue={editing?.name ?? ""} />
+          <FieldError message={accountAction.error?.field("name")} />
+        </label>
+        <label className="field">
+          Correo
+          <input className="input" name="email" type="email" defaultValue={editing?.email ?? ""} />
+          <FieldError message={accountAction.error?.field("email")} />
+        </label>
+        <label className="field">
+          Teléfono
+          <input className="input" name="phone" type="tel" defaultValue={editing?.phone ?? ""} />
+          <FieldError message={accountAction.error?.field("phone")} />
+        </label>
+        <label className="field">
+          Tipo de documento
+          <Select
+            name="document_type"
+            options={[
+              { value: "", label: "Sin documento" },
+              { value: "cc", label: "Cédula" },
+              { value: "ce", label: "Cédula de extranjería" },
+              { value: "nit", label: "NIT" },
+              { value: "passport", label: "Pasaporte" },
+            ]}
+            defaultValue={editing?.document_type ?? ""}
+          />
+        </label>
+        <label className="field">
+          Número de documento
+          <input className="input" name="document_number" maxLength={80} defaultValue={editing?.document_number ?? ""} />
+          <FieldError message={accountAction.error?.field("document_number")} />
+        </label>
+        <label className="field">
+          Zona
+          <input className="input" name="zone" maxLength={120} defaultValue={editing?.zone ?? ""} />
+        </label>
+        {fieldDefinitions
+          .filter((field) => field.is_active)
+          .map((field) => (
+            <label key={field.id} className="field">
+              {field.label}
+              {field.is_required && <span className="text-red-600"> *</span>}
+              {field.type === "boolean" ? (
+                <span className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    name={`custom_${field.key}`}
+                    className="size-4 accent-brand-700"
+                    defaultChecked={editing?.custom_fields?.[field.key] === true}
+                  />{" "}
+                  Sí
+                </span>
+              ) : field.type === "select" ? (
+                <Select
+                  name={`custom_${field.key}`}
+                  options={field.options.map((option) => ({ value: option, label: option }))}
+                  defaultValue={String(editing?.custom_fields?.[field.key] ?? "")}
+                />
+              ) : (
+                <input
+                  className="input"
+                  name={`custom_${field.key}`}
+                  type={
+                    field.type === "email"
+                      ? "email"
+                      : field.type === "number"
+                        ? "number"
+                        : field.type === "date"
+                          ? "date"
+                          : "text"
+                  }
+                  required={field.is_required}
+                  defaultValue={String(editing?.custom_fields?.[field.key] ?? "")}
+                />
+              )}
+              <FieldError message={accountAction.error?.field(`custom_fields.${field.key}`)} />
+            </label>
+          ))}
+      </>
+    );
+  }
+
   const editingAccount = accountEditor && accountEditor !== "new" ? accountEditor : null;
   const editingContact = contactEditor && contactEditor !== "new" ? contactEditor : null;
 
@@ -550,7 +646,7 @@ function AccountsScreen() {
                         <button
                           type="button"
                           className="btn-secondary px-2.5 py-1.5"
-                          onClick={() => setAccountEditor(account)}
+                          onClick={() => router.push(`/cuentas?cuenta=${account.id}&editar=1`, { scroll: false })}
                           aria-label={`Editar ${account.name}`}
                         >
                           <Pencil className="size-4" aria-hidden="true" />
@@ -588,9 +684,18 @@ function AccountsScreen() {
           actions={
             canManage && (
               <>
-                <button type="button" className="btn-secondary" onClick={() => setAccountEditor(selected)}>
-                  <Pencil className="size-4" aria-hidden="true" /> Editar cuenta
-                </button>
+                {!editingInline && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                      setAccountTab("resumen");
+                      setEditingInline(true);
+                    }}
+                  >
+                    <Pencil className="size-4" aria-hidden="true" /> Editar cuenta
+                  </button>
+                )}
                 <button type="button" className="btn-secondary" onClick={() => setMergeEditor(true)}>
                   <GitMerge className="size-4" aria-hidden="true" /> Fusionar duplicado
                 </button>
@@ -606,44 +711,70 @@ function AccountsScreen() {
           </div>
           {accountTab === "resumen" && (
             <>
-              <div className="grid gap-4 border-b border-line bg-canvas/50 p-5 sm:grid-cols-2">
-                <p className="text-sm">
-                  <span className="text-muted">Correo</span>
-                  <br />
-                  {selected.email || "Sin correo"}
-                </p>
-                <p className="text-sm">
-                  <span className="text-muted">Teléfono</span>
-                  <br />
-                  {selected.phone || "Sin teléfono"}
-                </p>
-                <p className="text-sm">
-                  <span className="text-muted">Documento</span>
-                  <br />
-                  {[selected.document_type?.toUpperCase(), selected.document_number].filter(Boolean).join(" · ") ||
-                    "Sin documento"}
-                </p>
-                <p className="text-sm">
-                  <span className="text-muted">Zona</span>
-                  <br />
-                  {selected.zone || "Sin zona"}
-                </p>
-                {fieldDefinitions
-                  .filter(
-                    (field) =>
-                      field.is_active &&
-                      selected.custom_fields?.[field.key] !== null &&
-                      selected.custom_fields?.[field.key] !== undefined &&
-                      selected.custom_fields?.[field.key] !== "",
-                  )
-                  .map((field) => (
-                    <p key={field.id} className="text-sm">
-                      <span className="text-muted">{field.label}</span>
-                      <br />
-                      {formatFieldValue(field, selected.custom_fields[field.key], tenant)}
-                    </p>
-                  ))}
-              </div>
+              {editingInline ? (
+                <form
+                  key={selected.id}
+                  className="grid gap-4 border-b border-line bg-canvas/50 p-5 sm:grid-cols-2"
+                  onSubmit={(event) => void saveAccount(event)}
+                >
+                  {accountFields(selected)}
+                  <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-2">
+                    {accountAction.error && Object.keys(accountAction.error.errors).length === 0 && (
+                      <p className="error-text mr-auto">{accountAction.error.message}</p>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={accountAction.pending}
+                      onClick={() => setEditingInline(false)}
+                    >
+                      Cancelar
+                    </button>
+                    <ActionButton type="submit" pending={accountAction.pending} pendingLabel="Guardando…">
+                      Guardar cambios
+                    </ActionButton>
+                  </div>
+                </form>
+              ) : (
+                <div className="grid gap-4 border-b border-line bg-canvas/50 p-5 sm:grid-cols-2">
+                  <p className="text-sm">
+                    <span className="text-muted">Correo</span>
+                    <br />
+                    {selected.email || "Sin correo"}
+                  </p>
+                  <p className="text-sm">
+                    <span className="text-muted">Teléfono</span>
+                    <br />
+                    {selected.phone || "Sin teléfono"}
+                  </p>
+                  <p className="text-sm">
+                    <span className="text-muted">Documento</span>
+                    <br />
+                    {[selected.document_type?.toUpperCase(), selected.document_number].filter(Boolean).join(" · ") ||
+                      "Sin documento"}
+                  </p>
+                  <p className="text-sm">
+                    <span className="text-muted">Zona</span>
+                    <br />
+                    {selected.zone || "Sin zona"}
+                  </p>
+                  {fieldDefinitions
+                    .filter(
+                      (field) =>
+                        field.is_active &&
+                        selected.custom_fields?.[field.key] !== null &&
+                        selected.custom_fields?.[field.key] !== undefined &&
+                        selected.custom_fields?.[field.key] !== "",
+                    )
+                    .map((field) => (
+                      <p key={field.id} className="text-sm">
+                        <span className="text-muted">{field.label}</span>
+                        <br />
+                        {formatFieldValue(field, selected.custom_fields[field.key], tenant)}
+                      </p>
+                    ))}
+                </div>
+              )}
               <div className="overflow-x-auto">
                 <table className="table">
                   <thead>
@@ -945,91 +1076,7 @@ function AccountsScreen() {
         description="La información queda dentro de la empresa actual."
       >
         <form key={editingAccount?.id ?? "new-account"} className="grid gap-4 sm:grid-cols-2" onSubmit={saveAccount}>
-          <label className="field sm:col-span-2">
-            Tipo de cuenta
-            <Select name="type" options={accountTypes} defaultValue={editingAccount?.type ?? "person"} />
-            <FieldError message={accountAction.error?.field("type")} />
-          </label>
-          <label className="field sm:col-span-2">
-            Nombre
-            <input className="input" name="name" required maxLength={255} defaultValue={editingAccount?.name ?? ""} />
-            <FieldError message={accountAction.error?.field("name")} />
-          </label>
-          <label className="field">
-            Correo
-            <input className="input" name="email" type="email" defaultValue={editingAccount?.email ?? ""} />
-            <FieldError message={accountAction.error?.field("email")} />
-          </label>
-          <label className="field">
-            Teléfono
-            <input className="input" name="phone" type="tel" defaultValue={editingAccount?.phone ?? ""} />
-            <FieldError message={accountAction.error?.field("phone")} />
-          </label>
-          <label className="field">
-            Tipo de documento
-            <Select
-              name="document_type"
-              options={[
-                { value: "", label: "Sin documento" },
-                { value: "cc", label: "Cédula" },
-                { value: "ce", label: "Cédula de extranjería" },
-                { value: "nit", label: "NIT" },
-                { value: "passport", label: "Pasaporte" },
-              ]}
-              defaultValue={editingAccount?.document_type ?? ""}
-            />
-          </label>
-          <label className="field">
-            Número de documento
-            <input className="input" name="document_number" maxLength={80} defaultValue={editingAccount?.document_number ?? ""} />
-            <FieldError message={accountAction.error?.field("document_number")} />
-          </label>
-          <label className="field">
-            Zona
-            <input className="input" name="zone" maxLength={120} defaultValue={editingAccount?.zone ?? ""} />
-          </label>
-          {fieldDefinitions
-            .filter((field) => field.is_active)
-            .map((field) => (
-              <label key={field.id} className="field">
-                {field.label}
-                {field.is_required && <span className="text-red-600"> *</span>}
-                {field.type === "boolean" ? (
-                  <span className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      name={`custom_${field.key}`}
-                      className="size-4 accent-brand-700"
-                      defaultChecked={editingAccount?.custom_fields?.[field.key] === true}
-                    />{" "}
-                    Sí
-                  </span>
-                ) : field.type === "select" ? (
-                  <Select
-                    name={`custom_${field.key}`}
-                    options={field.options.map((option) => ({ value: option, label: option }))}
-                    defaultValue={String(editingAccount?.custom_fields?.[field.key] ?? "")}
-                  />
-                ) : (
-                  <input
-                    className="input"
-                    name={`custom_${field.key}`}
-                    type={
-                      field.type === "email"
-                        ? "email"
-                        : field.type === "number"
-                          ? "number"
-                          : field.type === "date"
-                            ? "date"
-                            : "text"
-                    }
-                    required={field.is_required}
-                    defaultValue={String(editingAccount?.custom_fields?.[field.key] ?? "")}
-                  />
-                )}
-                <FieldError message={accountAction.error?.field(`custom_fields.${field.key}`)} />
-              </label>
-            ))}
+          {accountFields(editingAccount)}
           <div className="sm:col-span-2">
             <ModalActions
               error={
