@@ -5,12 +5,14 @@ import { type FormEvent, Suspense, useCallback, useEffect, useState } from "reac
 import { toast } from "sonner";
 
 import { RequirePermission } from "@/components/RequirePermission";
-import { useCan } from "@/components/session";
+import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, SkeletonRows } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
+import { RecordFields, readRecordFields } from "@/components/objects/RecordFields";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
+import { formatFieldValue } from "@/lib/customFields";
 import { useAction } from "@/lib/useAction";
 
 type Field = {
@@ -19,7 +21,7 @@ type Field = {
   type: "text" | "number" | "date" | "email" | "boolean" | "select" | "calculated";
   required?: boolean;
   options?: string[];
-  formula?: Record<string, string | string[]>;
+  formula?: Record<string, string | string[] | Record<string, unknown>>;
 };
 type ObjectType = {
   id: number;
@@ -54,10 +56,12 @@ const formulaTypes = [
   { value: "days_between", label: "Días entre fechas" },
   { value: "days_since", label: "Días desde una fecha" },
   { value: "add_days", label: "Sumar días a una fecha" },
+  { value: "age_stage", label: "Etapa según la edad" },
 ];
 
 function ObjectsScreen() {
   const canManage = useCan("accounts.manage");
+  const { tenant } = useTenantSession();
   const [objects, setObjects] = useState<ObjectType[] | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [selected, setSelected] = useState<ObjectType | null>(null);
@@ -165,15 +169,7 @@ function ObjectsScreen() {
     event.preventDefault();
     if (!selected) return;
     const form = new FormData(event.currentTarget);
-    const data: Record<string, unknown> = {};
-    for (const field of selected.fields) {
-      if (field.type === "calculated") continue;
-      const value = form.get(`record_${field.key}`);
-      if (field.type === "boolean") data[field.key] = value === "on";
-      else if (value === "" || value === null) data[field.key] = null;
-      else if (field.type === "number") data[field.key] = Number(value);
-      else data[field.key] = String(value);
-    }
+    const data = readRecordFields(selected.fields, form);
     const accountId = selected.is_catalog ? null : Number(form.get("account_id"));
     const saved = await recordAction.run(
       async () => {
@@ -399,13 +395,7 @@ function ObjectsScreen() {
                       </td>
                     )}
                     {selected.fields.map((field) => (
-                      <td key={field.key}>
-                        {field.type === "boolean"
-                          ? record.data[field.key]
-                            ? "Sí"
-                            : "No"
-                          : String(record.data[field.key] ?? "—")}
-                      </td>
+                      <td key={field.key}>{formatFieldValue(field, record.data[field.key], tenant)}</td>
                     ))}
                     {canManage && (
                       <td className="text-right">
@@ -634,6 +624,11 @@ function ObjectsScreen() {
                             />
                           </label>
                         </>
+                      ) : String(field.formula?.op) === "age_stage" ? (
+                        <p className="text-sm text-muted sm:col-span-2">
+                          Toma la edad desde «{String(field.formula?.field ?? "")}» y elige la etapa según «
+                          {String(field.formula?.by ?? "")}». Las edades de cada etapa vienen del paquete de la industria.
+                        </p>
                       ) : String(field.formula?.op) === "add_days" ? (
                         <>
                           <label className="field">
@@ -742,56 +737,11 @@ function ObjectsScreen() {
                 <FieldError message={recordAction.error?.field("account_id")} />
               </label>
             )}
-            {selected.fields
-              .filter((field) => field.type !== "calculated")
-              .map((field) => (
-                <label key={field.key} className="field">
-                  {field.label}
-                  {field.required && <span className="text-red-600"> *</span>}
-                  {field.type === "boolean" ? (
-                    <span className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        name={`record_${field.key}`}
-                        className="size-4 accent-brand-700"
-                        defaultChecked={editingRecord?.data[field.key] === true}
-                      />{" "}
-                      Sí
-                    </span>
-                  ) : field.type === "select" ? (
-                    <Select
-                      name={`record_${field.key}`}
-                      options={(field.options ?? []).map((option) => ({ value: option, label: option }))}
-                      defaultValue={String(editingRecord?.data[field.key] ?? "")}
-                    />
-                  ) : (
-                    <input
-                      className="input"
-                      name={`record_${field.key}`}
-                      type={
-                        field.type === "email"
-                          ? "email"
-                          : field.type === "number"
-                            ? "number"
-                            : field.type === "date"
-                              ? "date"
-                              : "text"
-                      }
-                      required={field.required}
-                      defaultValue={String(editingRecord?.data[field.key] ?? "")}
-                    />
-                  )}
-                  <FieldError message={recordAction.error?.field(`data.${field.key}`)} />
-                </label>
-              ))}
-            {selected.fields
-              .filter((field) => field.type === "calculated")
-              .map((field) => (
-                <p key={field.key} className="field rounded-lg bg-brand-50 p-3 sm:col-span-2">
-                  <Calculator className="mr-1 inline size-4" aria-hidden="true" />
-                  {field.label} se calculará al guardar.
-                </p>
-              ))}
+            <RecordFields
+              fields={selected.fields}
+              values={editingRecord?.data}
+              error={(field) => recordAction.error?.field(field)}
+            />
             <div className="sm:col-span-2">
               <ModalActions
                 error={

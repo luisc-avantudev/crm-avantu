@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Accounts\Actions\RecalculateCustomRecords;
 use App\Domain\Accounts\Models\CustomObjectType;
 use App\Domain\Accounts\Models\FieldDefinition;
 use App\Domain\Communications\Models\CommunicationJourney;
@@ -61,6 +62,41 @@ it('creates the pet pack objects, paused journeys and settings', function () {
             ->toBe(Segment::query()->where('key', 'riesgo-abandono')->value('id'))
             ->and(CrossSellRule::query()->count())->toBe(2)
             ->and($tenant->refresh()->settings['commercial_inbox']['default_channel'])->toBe('whatsapp');
+    });
+});
+
+it('calculates the pet life stage and brings older pet objects up to date', function () {
+    $tenant = createTenant(['plan' => 'growth']);
+    asTenant($tenant, function () {
+        // The pet object as an earlier pack version created it: life stage typed by hand, no needs field.
+        $type = CustomObjectType::query()->create(['key' => 'mascotas', 'label' => 'Mascota', 'plural_label' => 'Mascotas', 'fields' => [
+            ['key' => 'nombre', 'label' => 'Nombre', 'type' => 'text', 'required' => true],
+            ['key' => 'especie', 'label' => 'Especie', 'type' => 'select', 'options' => ['Perro', 'Gato']],
+            ['key' => 'fecha_nacimiento', 'label' => 'Fecha de nacimiento', 'type' => 'date'],
+            ['key' => 'etapa_vida', 'label' => 'Etapa de vida', 'type' => 'select', 'options' => ['Cachorro', 'Joven', 'Adulto', 'Senior']],
+            ['key' => 'mi_campo', 'label' => 'Campo propio', 'type' => 'text'],
+        ]]);
+        $type->records()->create(['data' => ['nombre' => 'Toby', 'especie' => 'Perro', 'fecha_nacimiento' => now()->subYears(8)->toDateString(), 'etapa_vida' => 'Joven']]);
+        $type->records()->create(['data' => ['nombre' => 'Mia', 'especie' => 'Gato', 'fecha_nacimiento' => now()->subYears(8)->toDateString()]]);
+        $type->records()->create(['data' => ['nombre' => 'Rocky', 'especie' => 'Perro', 'fecha_nacimiento' => now()->subMonths(5)->toDateString()]]);
+    });
+
+    app(ApplyIndustryPack::class)->handle($tenant, 'retail-mascotas');
+
+    asTenant($tenant, function () {
+        $type = CustomObjectType::query()->where('key', 'mascotas')->firstOrFail();
+        $fields = collect($type->fields)->keyBy('key');
+        $stages = $type->records()->get()->mapWithKeys(fn ($record) => [$record->data['nombre'] => $record->data['etapa_vida'] ?? null])->all();
+        // Eight years: senior for a dog, still adult for a cat.
+        expect($fields['etapa_vida']['type'])->toBe('calculated')
+            ->and($fields->has('necesidades'))->toBeTrue()
+            ->and($fields->has('mi_campo'))->toBeTrue()
+            ->and($stages)->toBe(['Toby' => 'Senior', 'Mia' => 'Adulto', 'Rocky' => 'Cachorro']);
+
+        // A year later the nightly job moves the puppy on, without touching the audit log.
+        $this->travel(1)->years();
+        expect(app(RecalculateCustomRecords::class)->handle())->toBeGreaterThan(0)
+            ->and($type->records()->get()->firstWhere('data.nombre', 'Rocky')->data['etapa_vida'])->toBe('Adulto');
     });
 });
 

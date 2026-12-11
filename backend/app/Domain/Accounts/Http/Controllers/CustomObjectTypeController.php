@@ -85,7 +85,7 @@ class CustomObjectTypeController extends Controller
             'fields.*.options' => ['sometimes', 'array', 'max:100'],
             'fields.*.options.*' => ['string', 'max:120', 'distinct'],
             'fields.*.formula' => ['required_if:fields.*.type,calculated', 'array'],
-            'fields.*.formula.op' => ['required_if:fields.*.type,calculated', Rule::in(['sum', 'subtract', 'multiply', 'divide', 'days_between', 'days_since', 'add_days'])],
+            'fields.*.formula.op' => ['required_if:fields.*.type,calculated', Rule::in(['sum', 'subtract', 'multiply', 'divide', 'days_between', 'days_since', 'add_days', 'age_stage'])],
             'fields.*.formula.fields' => ['sometimes', 'array', 'min:1'],
             'fields.*.formula.fields.*' => ['string'],
             'fields.*.formula.left' => ['sometimes', 'string'],
@@ -96,6 +96,11 @@ class CustomObjectTypeController extends Controller
             'fields.*.formula.date' => ['sometimes', 'string'],
             'fields.*.formula.days_field' => ['sometimes', 'string'],
             'fields.*.formula.days' => ['sometimes', 'numeric'],
+            'fields.*.formula.by' => ['sometimes', 'string'],
+            'fields.*.formula.stages' => ['sometimes', 'array'],
+            'fields.*.formula.stages.*' => ['array', 'min:1'],
+            'fields.*.formula.stages.*.*.label' => ['required', 'string', 'max:60'],
+            'fields.*.formula.stages.*.*.max_months' => ['nullable', 'integer', 'min:1'],
         ];
     }
 }

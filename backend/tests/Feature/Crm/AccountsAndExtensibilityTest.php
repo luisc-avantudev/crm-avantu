@@ -64,7 +64,8 @@ it('links custom objects with calculated fields to accounts and filters by them'
     $api->postJson('/api/custom-objects/pet/records', ['account_id' => $account, 'data' => ['name' => 'Mia', 'species' => 'gato']])->assertCreated();
 
     $api->getJson('/api/custom-objects/pet/records?field=species&value=perro')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.data.name', 'Toby');
-    $api->getJson("/api/accounts/{$account}/overview")->assertOk()->assertJsonPath('linked_objects.0.key', 'pet')->assertJsonCount(2, 'linked_objects.0.records');
+    $api->getJson("/api/accounts/{$account}/overview")->assertOk()->assertJsonPath('linked_objects.0.key', 'pet')->assertJsonCount(2, 'linked_objects.0.records')
+        ->assertJsonPath('linked_objects.0.plural_label', 'Mascotas')->assertJsonPath('linked_objects.0.fields.3.label', 'Edad (días)');
 });
 
 it('imports accounts from a CSV with column mapping', function () {

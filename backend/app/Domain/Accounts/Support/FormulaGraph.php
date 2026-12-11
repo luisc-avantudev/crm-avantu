@@ -34,11 +34,15 @@ final class FormulaGraph
                 'subtract', 'multiply', 'divide' => [$formula['left'] ?? '', $formula['right'] ?? ''],
                 'days_between' => [$formula['from'] ?? '', $formula['to'] ?? ''],
                 'days_since' => [$formula['field'] ?? ''],
+                'age_stage' => array_values(array_filter([$formula['field'] ?? '', $formula['by'] ?? ''])),
                 'add_days' => array_filter([$formula['date'] ?? '', $formula['days_field'] ?? '']),
                 default => [],
             };
             if ($sources === [] || count(array_filter($sources, 'is_string')) !== count($sources) || array_diff($sources, array_keys($keys)) !== []) {
                 throw ValidationException::withMessages(['fields' => 'Cada fórmula debe referirse a campos existentes del mismo objeto.']);
+            }
+            if ($op === 'age_stage' && (! is_array($formula['stages'] ?? null) || $formula['stages'] === [])) {
+                throw ValidationException::withMessages(['fields' => 'La etapa por edad necesita al menos un grupo de etapas.']);
             }
             if (in_array($field['key'], $sources, true)) {
                 throw ValidationException::withMessages(['fields' => 'Un campo calculado no puede depender de sí mismo.']);

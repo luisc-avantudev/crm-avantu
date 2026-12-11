@@ -19,7 +19,8 @@ Un paquete es la **configuración inicial** de una industria. Son datos, no cód
 Reglas:
 
 - El plan debe incluir los módulos que el paquete requiere; si no, se rechaza y se indica el plan recomendado. Al elegir un paquete en «Nueva empresa», el plan cambia solo al recomendado si el actual no sirve.
-- **Solo agrega**: lo que la empresa ya tiene con la misma clave (o el pipeline con el mismo nombre, o la sección de ajustes ya configurada) no se toca. Aplicar un paquete dos veces no cambia nada.
+- **Solo agrega**: lo que la empresa ya tiene con la misma clave (o el pipeline con el mismo nombre, o la sección de ajustes ya configurada) no se toca. Aplicar un paquete dos veces no cambia nada. Excepción en los objetos: si el paquete trae campos nuevos se agregan, y si ahora calcula un campo que antes se llenaba a mano (por ejemplo la etapa de vida de la mascota) ese campo pasa a calculado y se recalculan los registros. Los demás campos propios de la empresa se conservan.
+- **Campos calculados con fecha**: la edad (`days_since`) y la etapa por edad (`age_stage`: rangos en meses por valor de otro campo, con `*` como respaldo) se recalculan cada noche a la 01:50 con `custom-objects:recalculate`.
 - Los **journeys quedan en pausa** hasta que la empresa configure su canal y los active.
 - Todo queda en la auditoría de la empresa (`industry_pack_applied`, con lo que se creó).
 

@@ -480,7 +480,6 @@ final class PurchaseDemoData
                 'fecha_nacimiento' => $this->today->subDays($days)->toDateString(),
                 'etapa_vida' => match (true) {
                     $days < 365 => 'Cachorro',
-                    $days < 730 => 'Joven',
                     $days < ($kind === 'Gato' ? 3650 : 2555) => 'Adulto',
                     default => 'Senior',
                 },

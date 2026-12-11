@@ -55,6 +55,7 @@ final class ResolveCalculatedFields
                 'divide' => $this->binary($formula, $get, static fn (float $left, float $right) => $right === 0.0 ? null : $left / $right),
                 'days_between' => $this->daysBetween($get((string) ($formula['from'] ?? '')), $get((string) ($formula['to'] ?? ''))),
                 'days_since' => $this->daysBetween($get((string) ($formula['field'] ?? '')), now()),
+                'age_stage' => $this->ageStage($get((string) ($formula['field'] ?? '')), $get((string) ($formula['by'] ?? '')), $formula['stages'] ?? []),
                 'add_days' => $this->addDays($get((string) ($formula['date'] ?? '')), (float) ($get((string) ($formula['days_field'] ?? '')) ?? $formula['days'] ?? 0)),
                 default => null,
             };
@@ -116,5 +117,33 @@ final class ResolveCalculatedFields
         }
 
         return CarbonImmutable::parse($date)->addDays((int) $days)->toDateString();
+    }
+
+    /**
+     * Stage of life from a birth date: the first stage whose `max_months` the
+     * age has not reached yet (a stage without it closes the list). `stages`
+     * is keyed by the value of the `by` field (e.g. the species), with `*` as
+     * the fallback, so a cat and a dog of the same age can be in different stages.
+     *
+     * @param  mixed  $stages  array<string, list<array{label: string, max_months?: int|null}>>
+     */
+    private function ageStage(mixed $born, mixed $group, mixed $stages): ?string
+    {
+        if (! $born || ! is_array($stages)) {
+            return null;
+        }
+        $bands = $stages[is_scalar($group) ? (string) $group : ''] ?? $stages['*'] ?? null;
+        if (! is_array($bands)) {
+            return null;
+        }
+        $months = (int) CarbonImmutable::parse($born)->startOfDay()->diffInMonths(CarbonImmutable::now()->startOfDay());
+        foreach ($bands as $band) {
+            $max = $band['max_months'] ?? null;
+            if ($max === null || $months < (int) $max) {
+                return isset($band['label']) ? (string) $band['label'] : null;
+            }
+        }
+
+        return null;
     }
 }
