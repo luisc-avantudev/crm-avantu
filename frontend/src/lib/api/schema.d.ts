@@ -1500,6 +1500,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Distinct categories and brands of the catalog, for the list filters. */
+        get: operations["product.facets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/{product}": {
         parameters: {
             query?: never;
@@ -9328,7 +9345,12 @@ export interface operations {
     "product.index": {
         parameters: {
             query?: {
+                search?: string;
                 category?: string;
+                brand?: string;
+                recurrence_type?: "consumption" | "replenishment" | "periodic_administration" | "follow_up" | "occasional";
+                cycle?: "with" | "without";
+                status?: "active" | "inactive";
                 per_page?: number;
             };
             header: {
@@ -9444,6 +9466,33 @@ export interface operations {
                     "application/json": {
                         /** @description Error overview. */
                         message: string;
+                    };
+                };
+            };
+        };
+    };
+    "product.facets": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            categories: string[];
+                            brands: string[];
+                        };
                     };
                 };
             };

@@ -161,6 +161,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('custom-objects/{object}/records/{record}', [CustomRecordController::class, 'update'])->where('object', '[a-z][a-z0-9_-]*')->whereNumber('record');
         Route::delete('custom-objects/{object}/records/{record}', [CustomRecordController::class, 'destroy'])->where('object', '[a-z][a-z0-9_-]*')->whereNumber('record');
         Route::get('products', [ProductController::class, 'index']);
+        Route::get('products/facets', [ProductController::class, 'facets']);
         Route::post('products', [ProductController::class, 'store']);
         Route::patch('products/{product}', [ProductController::class, 'update'])->whereNumber('product');
         Route::delete('products/{product}', [ProductController::class, 'destroy'])->whereNumber('product');

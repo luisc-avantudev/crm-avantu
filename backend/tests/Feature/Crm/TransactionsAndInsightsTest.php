@@ -95,3 +95,24 @@ it('hides the B2C intelligence from plans without the module', function () {
     $api->getJson('/api/communications/templates')->assertNotFound();
     $api->getJson('/api/accounts')->assertOk();
 });
+
+it('filters the catalog and lists its categories and brands', function () {
+    $create = fn (array $data) => ($this->api)()->postJson('/api/products', $data)->assertCreated();
+    $create(['name' => 'Croquetas perro 8 kg', 'sku' => 'A-1', 'category' => 'Alimento', 'brand' => 'Dogui', 'recurrence_type' => 'consumption', 'cycle_days' => 30, 'reminder_days' => 3]);
+    $create(['name' => 'Pipeta antipulgas', 'sku' => 'B-1', 'category' => 'Antiparasitarios', 'brand' => 'Frontline', 'recurrence_type' => 'periodic_administration', 'cycle_days' => 90]);
+    $create(['name' => 'Collar', 'sku' => 'C-1', 'category' => 'Accesorios', 'brand' => 'Dogui', 'recurrence_type' => 'occasional', 'is_active' => false]);
+
+    $names = fn (string $query) => collect(($this->api)()->getJson('/api/products?'.$query)->assertOk()->json('data'))->pluck('name')->all();
+
+    expect($names('category=Alimento'))->toBe(['Croquetas perro 8 kg'])
+        ->and($names('brand=Dogui'))->toBe(['Collar', 'Croquetas perro 8 kg'])
+        ->and($names('recurrence_type=periodic_administration'))->toBe(['Pipeta antipulgas'])
+        ->and($names('cycle=without'))->toBe(['Collar'])
+        ->and($names('cycle=with&brand=Dogui'))->toBe(['Croquetas perro 8 kg'])
+        ->and($names('status=inactive'))->toBe(['Collar'])
+        ->and($names('status=active&search=b-1'))->toBe(['Pipeta antipulgas']);
+
+    ($this->api)()->getJson('/api/products/facets')->assertOk()
+        ->assertJsonPath('data.categories', ['Accesorios', 'Alimento', 'Antiparasitarios'])
+        ->assertJsonPath('data.brands', ['Dogui', 'Frontline']);
+});

@@ -36,7 +36,8 @@ type PriceList = {
   ends_at: string | null;
   items: PriceItem[];
 };
-type Page<T> = { data: T[]; meta: { total: number } };
+type Page<T> = { data: T[]; meta: { total: number; current_page: number; last_page: number } };
+type Facets = { categories: string[]; brands: string[] };
 type Row = { product_id: string; unit_price: string };
 type ProductEditor = Product | "new" | null;
 type PriceEditor = PriceList | "new" | null;
@@ -49,9 +50,30 @@ const recurrence = [
   { value: "follow_up", label: "Seguimiento" },
 ];
 
+const cycleOptions = [
+  { value: "", label: "Con y sin ciclo" },
+  { value: "with", label: "Con ciclo" },
+  { value: "without", label: "Sin ciclo" },
+];
+const statusOptions = [
+  { value: "", label: "Activos e inactivos" },
+  { value: "active", label: "Solo activos" },
+  { value: "inactive", label: "Solo inactivos" },
+];
+
 function CatalogScreen() {
   const canManage = useCan("accounts.manage");
   const [products, setProducts] = useState<Product[] | null>(null);
+  const [productMeta, setProductMeta] = useState<Page<Product>["meta"]>();
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [facets, setFacets] = useState<Facets>({ categories: [], brands: [] });
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [brand, setBrand] = useState("");
+  const [recurrenceType, setRecurrenceType] = useState("");
+  const [cycle, setCycle] = useState("");
+  const [status, setStatus] = useState("");
   const [priceLists, setPriceLists] = useState<PriceList[] | null>(null);
   const [productEditor, setProductEditor] = useState<ProductEditor>(null);
   const [priceEditor, setPriceEditor] = useState<PriceEditor>(null);
@@ -62,24 +84,69 @@ function CatalogScreen() {
   const editingProduct = productEditor && productEditor !== "new" ? productEditor : null;
   const editingPriceList = priceEditor && priceEditor !== "new" ? priceEditor : null;
 
-  const load = useCallback(async () => {
+  const hasFilters = Boolean(search.trim() || category || brand || recurrenceType || cycle || status);
+
+  const loadProducts = useCallback(async () => {
+    const params = new URLSearchParams({ page: String(page), per_page: "50" });
+    if (search.trim()) params.set("search", search.trim());
+    if (category) params.set("category", category);
+    if (brand) params.set("brand", brand);
+    if (recurrenceType) params.set("recurrence_type", recurrenceType);
+    if (cycle) params.set("cycle", cycle);
+    if (status) params.set("status", status);
     try {
-      const [p, l] = await Promise.all([
+      const result = await requestApi<Page<Product>>(`/products?${params}`);
+      setProducts(result.data);
+      setProductMeta(result.meta);
+      setLoadError("");
+    } catch (error) {
+      setLoadError(errorMessage(error, "No se pudo cargar el catálogo."));
+    }
+  }, [page, search, category, brand, recurrenceType, cycle, status]);
+
+  const loadSupport = useCallback(async () => {
+    try {
+      const [all, lists, options] = await Promise.all([
         requestApi<Page<Product>>("/products?per_page=100"),
         requestApi<Page<PriceList>>("/price-lists"),
+        requestApi<{ data: Facets }>("/products/facets"),
       ]);
-      setProducts(p.data);
-      setPriceLists(l.data);
-      setLoadError("");
+      setAllProducts(all.data);
+      setPriceLists(lists.data);
+      setFacets(options.data);
     } catch (error) {
       setLoadError(errorMessage(error, "No se pudo cargar el catálogo."));
     }
   }, []);
 
+  const load = useCallback(async () => {
+    await Promise.all([loadProducts(), loadSupport()]);
+  }, [loadProducts, loadSupport]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadProducts(), search ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [loadProducts, search]);
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [load]);
+    void loadSupport();
+  }, [loadSupport]);
+
+  const filter = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    setPage(1);
+  };
+
+  function clearFilters() {
+    setSearch("");
+    setCategory("");
+    setBrand("");
+    setRecurrenceType("");
+    setCycle("");
+    setStatus("");
+    setPage(1);
+  }
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -173,7 +240,61 @@ function CatalogScreen() {
           </button>
         </p>
       )}
-      <Panel title="Productos" description={products === null ? "Cargando…" : `${products.length} productos`} bodyClassName="p-0">
+      <Panel
+        title="Productos"
+        description={
+          productMeta === undefined ? "Cargando…" : `${productMeta.total} productos${hasFilters ? " con estos filtros" : ""}`
+        }
+        bodyClassName="p-0"
+      >
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
+          <input
+            className="input w-64"
+            type="search"
+            aria-label="Buscar producto"
+            placeholder="Buscar nombre o SKU…"
+            value={search}
+            onChange={(event) => filter(setSearch)(event.target.value)}
+          />
+          <div className="w-48">
+            <Select
+              aria-label="Categoría"
+              options={[
+                { value: "", label: "Todas las categorías" },
+                ...facets.categories.map((item) => ({ value: item, label: item })),
+              ]}
+              value={category}
+              onChange={filter(setCategory)}
+            />
+          </div>
+          <div className="w-48">
+            <Select
+              aria-label="Marca"
+              options={[{ value: "", label: "Todas las marcas" }, ...facets.brands.map((item) => ({ value: item, label: item }))]}
+              value={brand}
+              onChange={filter(setBrand)}
+            />
+          </div>
+          <div className="w-56">
+            <Select
+              aria-label="Recurrencia"
+              options={[{ value: "", label: "Toda recurrencia" }, ...recurrence]}
+              value={recurrenceType}
+              onChange={filter(setRecurrenceType)}
+            />
+          </div>
+          <div className="w-44">
+            <Select aria-label="Ciclo" options={cycleOptions} value={cycle} onChange={filter(setCycle)} />
+          </div>
+          <div className="w-48">
+            <Select aria-label="Estado" options={statusOptions} value={status} onChange={filter(setStatus)} />
+          </div>
+          {hasFilters && (
+            <button type="button" className="text-sm font-medium text-brand-700 underline" onClick={clearFilters}>
+              Limpiar filtros
+            </button>
+          )}
+        </div>
         <div className="overflow-x-auto">
           <table className="table">
             <thead>
@@ -192,7 +313,10 @@ function CatalogScreen() {
               {products === null && <SkeletonRows columns={canManage ? 8 : 7} />}
               {products?.map((product) => (
                 <tr key={product.id}>
-                  <td className="font-medium">{product.name}</td>
+                  <td className="font-medium">
+                    {product.name}
+                    {!product.is_active && <span className="ml-2 text-xs font-normal text-muted">(inactivo)</span>}
+                  </td>
                   <td>{product.sku || "—"}</td>
                   <td>{product.category || "—"}</td>
                   <td>{[product.brand, product.presentation].filter(Boolean).join(" · ") || "—"}</td>
@@ -216,15 +340,41 @@ function CatalogScreen() {
               {products?.length === 0 && (
                 <tr>
                   <td colSpan={canManage ? 8 : 7} className="py-8">
-                    <EmptyState icon={<Box className="size-6" aria-hidden="true" />} title="Catálogo vacío">
-                      Agrega productos manualmente o sincronízalos desde tu sistema de origen.
-                    </EmptyState>
+                    {hasFilters ? (
+                      <EmptyState icon={<Box className="size-6" aria-hidden="true" />} title="Ningún producto con estos filtros">
+                        Cambia o limpia los filtros para ver más productos.
+                      </EmptyState>
+                    ) : (
+                      <EmptyState icon={<Box className="size-6" aria-hidden="true" />} title="Catálogo vacío">
+                        Agrega productos manualmente o sincronízalos desde tu sistema de origen.
+                      </EmptyState>
+                    )}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+        {productMeta && productMeta.last_page > 1 && (
+          <div className="flex items-center justify-between border-t border-line px-5 py-3 text-sm text-muted">
+            <span>
+              Página {productMeta.current_page} de {productMeta.last_page} · {productMeta.total} productos
+            </span>
+            <div className="flex gap-2">
+              <button type="button" className="btn-secondary px-3 py-1.5" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                Anterior
+              </button>
+              <button
+                type="button"
+                className="btn-secondary px-3 py-1.5"
+                disabled={page >= productMeta.last_page}
+                onClick={() => setPage(page + 1)}
+              >
+                Siguiente
+              </button>
+            </div>
+          </div>
+        )}
       </Panel>
       <Panel
         title="Listas de precios"
@@ -457,7 +607,7 @@ function CatalogScreen() {
               <Select
                 aria-label="Producto"
                 placeholder="Selecciona producto"
-                options={(products ?? []).map((product) => ({
+                options={allProducts.map((product) => ({
                   value: String(product.id),
                   label: product.name,
                   hint: product.sku ?? undefined,
