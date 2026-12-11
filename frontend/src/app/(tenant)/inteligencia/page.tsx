@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -36,6 +37,20 @@ type Rules = {
   second_purchase_prior: number;
 };
 const TABS = ["ciclos", "prioridad", "reglas"] as const;
+
+/** What each score in the "Prioridad de cuentas" tab means, shown as a legend and header tooltips. */
+const PRIORITY_LEGEND = [
+  {
+    label: "Prioridad",
+    description: "0 a 100; a quién contactar primero. Combina las tres columnas siguientes según sus pesos.",
+  },
+  {
+    label: "Riesgo de abandono",
+    description: "Sube cuando la cuenta pasa su ciclo habitual sin comprar; 100 % es atraso máximo.",
+  },
+  { label: "Segunda compra", description: "Probabilidad de volver a comprar; 100 % si ya compró dos veces o más." },
+  { label: "Sensibilidad promo", description: "Qué parte de lo que compra fue con descuento." },
+];
 type TabKey = (typeof TABS)[number];
 
 function InsightsScreen() {
@@ -283,18 +298,32 @@ function InsightsScreen() {
       {tab === "prioridad" && (
         <>
           <Panel className="screen-fill" bodyClassName="screen-fill-body">
-            <p className="border-b border-line px-5 py-2.5 text-xs text-muted">
-              Puntajes de 0 a 100; la prioridad combina riesgo, recompra y respuesta a promociones.
-            </p>
+            <dl className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-b border-line bg-canvas/60 px-5 py-2 text-xs text-muted">
+              {PRIORITY_LEGEND.map((item) => (
+                <div key={item.label} className="flex items-baseline gap-1.5">
+                  <dt className="font-semibold text-ink">{item.label}:</dt>
+                  <dd>{item.description}</dd>
+                </div>
+              ))}
+              <div className="flex items-baseline gap-1.5">
+                <dd>
+                  Los pesos se ajustan en{" "}
+                  <Link href="/inteligencia?tab=reglas" className="font-medium text-brand-700 underline">
+                    Reglas de puntaje
+                  </Link>
+                  .
+                </dd>
+              </div>
+            </dl>
             <div className="table-scroll">
               <table className="table">
                 <thead>
                   <tr>
                     <th>Cuenta</th>
-                    <th>Prioridad</th>
-                    <th>Riesgo de abandono</th>
-                    <th>Segunda compra</th>
-                    <th>Sensibilidad promo</th>
+                    <th title={PRIORITY_LEGEND[0].description}>Prioridad</th>
+                    <th title={PRIORITY_LEGEND[1].description}>Riesgo de abandono</th>
+                    <th title={PRIORITY_LEGEND[2].description}>Segunda compra</th>
+                    <th title={PRIORITY_LEGEND[3].description}>Sensibilidad promo</th>
                     <th>Órdenes</th>
                     <th>Compra media</th>
                   </tr>
