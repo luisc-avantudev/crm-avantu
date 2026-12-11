@@ -1,7 +1,7 @@
 "use client";
 
 import { SkeletonRows } from "@/components/ui/feedback";
-import { daysUntil, patternLabel, variationLabel } from "@/lib/cycles";
+import { CYCLE_PATTERNS, daysUntil, patternDescription, patternLabel, variationLabel } from "@/lib/cycles";
 import { formatDate, type RegionalSettings } from "@/lib/format";
 
 export type Cycle = {
@@ -27,6 +27,24 @@ const PATTERN_TONES: Record<string, string> = {
   irregular: "bg-amber-50 text-amber-800",
   insufficient_data: "bg-slate-100 text-slate-600",
 };
+
+/** What each pattern means, above the table. */
+function PatternLegend() {
+  return (
+    <dl className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-b border-line bg-canvas/60 px-5 py-2 text-xs text-muted">
+      {CYCLE_PATTERNS.map((item) => (
+        <div key={item.value} className="flex items-center gap-1.5">
+          <dt>
+            <span className={`rounded-full px-2 py-0.5 font-semibold whitespace-nowrap ${PATTERN_TONES[item.value]}`}>
+              {item.label}
+            </span>
+          </dt>
+          <dd>{item.description}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 function NextDate({ date, settings }: { date: string | null; settings: RegionalSettings }) {
   const days = daysUntil(date);
@@ -60,82 +78,86 @@ export function CycleTable({
 }) {
   const columns = showAccount ? 8 : 7;
   return (
-    <div className={className}>
-      <table className="table">
-        <thead>
-          <tr>
-            {showAccount && <th>Cuenta</th>}
-            <th>Producto</th>
-            <th>Compras</th>
-            <th title="Con tres compras o más se usa el promedio del cliente; antes, el ciclo del producto.">
-              Cada cuánto compra
-            </th>
-            <th>Patrón</th>
-            <th>Próxima compra estimada</th>
-            <th>Marca / presentación</th>
-            <th>Cambios</th>
-          </tr>
-        </thead>
-        <tbody>
-          {cycles === null && <SkeletonRows columns={columns} />}
-          {cycles?.map((cycle) => {
-            const variation = variationLabel(cycle.standard_deviation_days);
-            const fromHistory = cycle.cycle_source === "history" && cycle.average_days;
-            return (
-              <tr key={cycle.id}>
-                {showAccount && <td className="font-medium">{cycle.account?.name}</td>}
-                <td>
-                  {cycle.product?.name}
-                  {cycle.product?.sku && <small className="block text-muted">{cycle.product.sku}</small>}
-                </td>
-                <td>{cycle.purchase_count}</td>
-                <td>
-                  {fromHistory ? (
-                    <>
-                      {Number(cycle.average_days).toFixed(1)} días
-                      {variation && <small className="block whitespace-nowrap text-muted">{variation}</small>}
-                    </>
-                  ) : cycle.cycle_days ? (
-                    <>
-                      {cycle.cycle_days} días
-                      <small className="block whitespace-nowrap text-muted">ciclo del producto</small>
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${PATTERN_TONES[cycle.pattern] ?? "bg-slate-100 text-slate-600"}`}
-                  >
-                    {patternLabel(cycle.pattern)}
-                  </span>
-                </td>
-                <td>
-                  <NextDate date={cycle.next_estimated_at} settings={settings} />
-                </td>
-                <td>{[cycle.habitual_brand, cycle.habitual_presentation].filter(Boolean).join(" · ") || "—"}</td>
-                <td>
-                  {[
-                    cycle.brand_changed && "marca",
-                    cycle.presentation_changed && "presentación",
-                    cycle.substitute_changed && "sustituto",
-                  ]
-                    .filter(Boolean)
-                    .join(", ") || "—"}
+    <>
+      <PatternLegend />
+      <div className={className}>
+        <table className="table">
+          <thead>
+            <tr>
+              {showAccount && <th>Cuenta</th>}
+              <th>Producto</th>
+              <th>Compras</th>
+              <th title="Con tres compras o más se usa el promedio del cliente; antes, el ciclo del producto.">
+                Cada cuánto compra
+              </th>
+              <th>Patrón</th>
+              <th>Próxima compra estimada</th>
+              <th>Marca / presentación</th>
+              <th>Cambios</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cycles === null && <SkeletonRows columns={columns} />}
+            {cycles?.map((cycle) => {
+              const variation = variationLabel(cycle.standard_deviation_days);
+              const fromHistory = cycle.cycle_source === "history" && cycle.average_days;
+              return (
+                <tr key={cycle.id}>
+                  {showAccount && <td className="font-medium">{cycle.account?.name}</td>}
+                  <td>
+                    {cycle.product?.name}
+                    {cycle.product?.sku && <small className="block text-muted">{cycle.product.sku}</small>}
+                  </td>
+                  <td>{cycle.purchase_count}</td>
+                  <td>
+                    {fromHistory ? (
+                      <>
+                        {Number(cycle.average_days).toFixed(1)} días
+                        {variation && <small className="block whitespace-nowrap text-muted">{variation}</small>}
+                      </>
+                    ) : cycle.cycle_days ? (
+                      <>
+                        {cycle.cycle_days} días
+                        <small className="block whitespace-nowrap text-muted">ciclo del producto</small>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td>
+                    <span
+                      title={patternDescription(cycle.pattern)}
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${PATTERN_TONES[cycle.pattern] ?? "bg-slate-100 text-slate-600"}`}
+                    >
+                      {patternLabel(cycle.pattern)}
+                    </span>
+                  </td>
+                  <td>
+                    <NextDate date={cycle.next_estimated_at} settings={settings} />
+                  </td>
+                  <td>{[cycle.habitual_brand, cycle.habitual_presentation].filter(Boolean).join(" · ") || "—"}</td>
+                  <td>
+                    {[
+                      cycle.brand_changed && "marca",
+                      cycle.presentation_changed && "presentación",
+                      cycle.substitute_changed && "sustituto",
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "—"}
+                  </td>
+                </tr>
+              );
+            })}
+            {cycles?.length === 0 && (
+              <tr>
+                <td colSpan={columns} className="py-8 text-center text-muted">
+                  {emptyText}
                 </td>
               </tr>
-            );
-          })}
-          {cycles?.length === 0 && (
-            <tr>
-              <td colSpan={columns} className="py-8 text-center text-muted">
-                {emptyText}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
