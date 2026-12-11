@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 
 import { filterOptions, type Option } from "@/lib/options";
 
+import { Spinner } from "./feedback";
+
 type Props = {
   options: Option[];
   /** Form field name; the value is submitted through a hidden input. */
@@ -26,6 +28,8 @@ type Props = {
    * the parent loads matching options and passes them in `options`.
    */
   onQueryChange?: (query: string) => void;
+  /** Options are being loaded (server search): shows a spinner in the field and the list. */
+  loading?: boolean;
 };
 
 const GAP = 4;
@@ -48,6 +52,7 @@ export function Select({
   placeholder = "Selecciona…",
   className = "input",
   onQueryChange,
+  loading = false,
   ...aria
 }: Props) {
   const [uncontrolled, setUncontrolled] = useState(defaultValue ?? options[0]?.value ?? "");
@@ -172,7 +177,9 @@ export function Select({
         }}
         onKeyDown={onKeyDown}
       />
-      {open ? (
+      {loading ? (
+        <Spinner className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-brand-600" />
+      ) : open ? (
         <Search className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
       ) : (
         <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 opacity-60" aria-hidden="true" />
@@ -186,7 +193,14 @@ export function Select({
             style={position}
             className="fixed z-[60] w-max overflow-y-auto rounded-lg border border-line bg-white py-1 text-sm font-normal shadow-lg"
           >
-            {matches.length === 0 && <li className="px-3 py-2 text-muted">Sin resultados para “{query}”</li>}
+            {loading && (
+              <li className="flex items-center gap-2 px-3 py-2 text-muted" role="status">
+                <Spinner className="size-4 text-brand-600" /> Cargando…
+              </li>
+            )}
+            {!loading && matches.length === 0 && (
+              <li className="px-3 py-2 text-muted">{query ? `Sin resultados para “${query}”` : "Sin opciones"}</li>
+            )}
             {matches.map((option, index) => (
               <li
                 key={option.value}

@@ -29,6 +29,7 @@ export function AccountSelect({
 }) {
   const [query, setQuery] = useState("");
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [loading, setLoading] = useState(true);
   const known = useRef(new Map<string, Account>());
 
   useEffect(() => {
@@ -38,7 +39,8 @@ export function AccountSelect({
           result.data.forEach((account) => known.current.set(String(account.id), account));
           setAccounts(result.data);
         })
-        .catch(() => setAccounts([]));
+        .catch(() => setAccounts([]))
+        .finally(() => setLoading(false));
     }, query ? 250 : 0);
     return () => window.clearTimeout(timer);
   }, [query]);
@@ -57,7 +59,12 @@ export function AccountSelect({
       value={value}
       placeholder={placeholder}
       disabled={disabled}
-      onQueryChange={setQuery}
+      loading={loading}
+      onQueryChange={(next) => {
+        if (next === query) return;
+        setLoading(true);
+        setQuery(next);
+      }}
       onChange={(next) => onChange(next, known.current.get(next) ?? null)}
     />
   );

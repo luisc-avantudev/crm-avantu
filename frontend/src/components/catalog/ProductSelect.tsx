@@ -25,6 +25,7 @@ export function ProductSelect({
 }) {
   const [query, setQuery] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   // The last product picked here, so its name stays visible after a new search.
   const [picked, setPicked] = useState<Product | null>(null);
 
@@ -33,7 +34,8 @@ export function ProductSelect({
       () => {
         requestApi<{ data: Product[] }>(`/products?per_page=30${query ? `&search=${encodeURIComponent(query)}` : ""}`)
           .then((result) => setProducts(result.data))
-          .catch(() => setProducts([]));
+          .catch(() => setProducts([]))
+          .finally(() => setLoading(false));
       },
       query ? 250 : 0,
     );
@@ -54,7 +56,12 @@ export function ProductSelect({
       options={options}
       value={value}
       placeholder={placeholder}
-      onQueryChange={setQuery}
+      loading={loading}
+      onQueryChange={(next) => {
+        if (next === query) return;
+        setLoading(true);
+        setQuery(next);
+      }}
       onChange={(next) => {
         setPicked(products.find((product) => String(product.id) === next) ?? null);
         onChange(next);
