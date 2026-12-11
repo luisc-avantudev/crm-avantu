@@ -36,6 +36,8 @@
 @layer base {
   html {
     color-scheme: light;
+    /* 15px instead of 16px: every rem size (text, spacing) shrinks a little. */
+    font-size: 93.75%;
   }
 
   body {
@@ -103,6 +105,41 @@
 
   .table tbody tr {
     @apply transition-colors hover:bg-brand-50/40;
+  }
+
+  /*
+   * Screens whose main list scrolls inside its card instead of the page
+   * (desktop): the screen takes the viewport below the 72px top bar and the
+   * main padding, its last card fills the rest and the table scrolls inside,
+   * with the column titles fixed. On small screens the table caps at 70dvh.
+   */
+  .screen-fit {
+    @apply lg:flex lg:h-[calc(100dvh-72px-4rem)] lg:flex-col;
+  }
+
+  .screen-fit > * {
+    @apply lg:shrink-0;
+  }
+
+  .screen-fit > .screen-fill {
+    @apply lg:flex lg:min-h-0 lg:flex-1 lg:shrink lg:flex-col;
+  }
+
+  .screen-fill-body {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+
+  .table-scroll {
+    @apply min-h-0 flex-1 overflow-auto max-lg:max-h-[70dvh];
+  }
+
+  .table-scroll .table thead th {
+    @apply sticky top-0 z-[1] bg-white px-3 py-2.5 shadow-[inset_0_-1px_0_var(--color-line)] first:pl-5;
+  }
+
+  /* Denser rows so more of the list fits on a laptop screen. */
+  .table-scroll .table td {
+    @apply px-3 py-2 first:pl-5;
   }
 
   .error-text {
