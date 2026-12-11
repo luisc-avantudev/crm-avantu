@@ -588,6 +588,9 @@ function AccountsScreen() {
           actions={
             canManage && (
               <>
+                <button type="button" className="btn-secondary" onClick={() => setAccountEditor(selected)}>
+                  <Pencil className="size-4" aria-hidden="true" /> Editar cuenta
+                </button>
                 <button type="button" className="btn-secondary" onClick={() => setMergeEditor(true)}>
                   <GitMerge className="size-4" aria-hidden="true" /> Fusionar duplicado
                 </button>
