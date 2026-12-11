@@ -128,7 +128,8 @@ it('filters the cycles per account and product', function () {
 
     $accounts = fn (string $query) => collect(($this->api)()->getJson('/api/insights/cycles?'.$query)->assertOk()->json('data'))->pluck('account.name')->all();
 
-    expect($accounts(''))->toBe(['Ana Pérez', 'Bruno'])
+    // Upcoming (Bruno, 2026-12-20) before overdue (Ana, 2026-11-29).
+    expect($accounts(''))->toBe(['Bruno', 'Ana Pérez'])
         ->and($accounts('search=bruno'))->toBe(['Bruno'])
         ->and($accounts('search=arena'))->toBe(['Bruno'])
         ->and($accounts('pattern=regular'))->toBe(['Ana Pérez'])

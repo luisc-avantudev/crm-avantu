@@ -42,6 +42,7 @@ class InsightsController extends Controller
      * Cycles per account and product. Filters: account_id, search (account,
      * product or SKU), pattern, source (history | product_default), due
      * (overdue | next_30) and changed (brand, presentation or substitute).
+     * Order: upcoming first (nearest first), then overdue (most recent first).
      *
      * @return LengthAwarePaginator<int, AccountProductCycle>
      */
@@ -63,7 +64,11 @@ class InsightsController extends Controller
             ->when($request->query('due') === 'next_30', fn ($query) => $query->whereBetween('next_estimated_at', [now(), now()->addDays(30)]))
             ->when($request->boolean('changed'), fn ($query) => $query->where(fn ($query) => $query
                 ->where('brand_changed', true)->orWhere('presentation_changed', true)->orWhere('substitute_changed', true)))
-            ->orderBy('next_estimated_at')
+            // Upcoming purchases first (nearest to today), then the overdue ones
+            // (most recently overdue first), then those without an estimate.
+            ->orderByRaw('CASE WHEN next_estimated_at IS NULL THEN 2 WHEN next_estimated_at < now() THEN 1 ELSE 0 END')
+            ->orderByRaw('CASE WHEN next_estimated_at >= now() THEN next_estimated_at END ASC')
+            ->orderByDesc('next_estimated_at')
             ->orderBy('id')
             ->paginate(min(100, max(1, $request->integer('per_page', 25))));
     }
