@@ -26,10 +26,28 @@ class ProductController extends Controller
                 ->whereLike('name', '%'.$request->string('search').'%')
                 ->orWhereLike('sku', '%'.$request->string('search').'%')))
             ->when($request->filled('category'), fn ($query) => $query->where('category', $request->string('category')))
+            ->when($request->filled('brand'), fn ($query) => $query->where('brand', $request->string('brand')))
+            ->when($request->filled('recurrence_type'), fn ($query) => $query->where('recurrence_type', $request->string('recurrence_type')))
+            ->when($request->query('cycle') === 'with', fn ($query) => $query->whereNotNull('cycle_days'))
+            ->when($request->query('cycle') === 'without', fn ($query) => $query->whereNull('cycle_days'))
+            ->when($request->query('status') === 'active', fn ($query) => $query->where('is_active', true))
+            ->when($request->query('status') === 'inactive', fn ($query) => $query->where('is_active', false))
             ->orderBy('name')
             ->paginate(min(100, max(1, $request->integer('per_page', 25))));
 
         return ProductResource::collection($products);
+    }
+
+    /**
+     * Distinct categories and brands of the catalog, for the list filters.
+     */
+    public function facets(): JsonResponse
+    {
+        Gate::authorize(Permissions::ACCOUNTS_VIEW);
+        $distinct = fn (string $column): array => Product::query()->whereNotNull($column)->where($column, '<>', '')
+            ->distinct()->orderBy($column)->pluck($column)->all();
+
+        return response()->json(['data' => ['categories' => $distinct('category'), 'brands' => $distinct('brand')]]);
     }
 
     public function store(Request $request): ProductResource
