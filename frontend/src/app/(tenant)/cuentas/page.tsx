@@ -2,10 +2,11 @@
 
 import { Check, ContactRound, GitMerge, Pencil, Plus, Search, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, Fragment, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { AccountRepurchasePanel } from "@/components/AccountRepurchasePanel";
 import { AccountCyclesPanel } from "@/components/insights/AccountCyclesPanel";
+import { RecordFields, readRecordFields } from "@/components/objects/RecordFields";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, SkeletonRows } from "@/components/ui/feedback";
@@ -14,7 +15,8 @@ import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { type Tab as TabItem, Tabs } from "@/components/ui/Tabs";
 import { errorMessage, requestApi } from "@/lib/api/client";
-import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+import { type CustomField, displayLabel, formatFieldValue } from "@/lib/customFields";
+import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 import { useModalParam } from "@/lib/useModalParam";
 
@@ -59,7 +61,9 @@ type OrderSummary = {
   currency: string;
   items: { id: number; product_name: string; quantity: string; total: string }[];
 };
-type LinkedObject = { object: string; key: string; records: { id: number; data: Record<string, unknown> }[] };
+type LinkedRecord = { id: number; data: Record<string, unknown> };
+type LinkedObject = { object: string; plural_label: string; key: string; fields: CustomField[]; records: LinkedRecord[] };
+type RecordEditor = { object: LinkedObject; record: LinkedRecord | null } | null;
 type AccountOverview = { data: Account; activities: AccountActivity[]; orders: OrderSummary[]; linked_objects: LinkedObject[] };
 type FieldDefinition = {
   id: number;
@@ -104,6 +108,8 @@ function AccountsScreen() {
   const [recentOrders, setRecentOrders] = useState<OrderSummary[]>([]);
   const [linkedObjects, setLinkedObjects] = useState<LinkedObject[]>([]);
   const [accountTab, setAccountTab] = useState("resumen");
+  const [recordEditor, setRecordEditor] = useState<RecordEditor>(null);
+  const recordAction = useAction();
   const detailRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -164,12 +170,42 @@ function AccountsScreen() {
       setActivities(result.activities);
       setRecentOrders(result.orders);
       setLinkedObjects(result.linked_objects);
-      setAccountTab((current) =>
-        current === "accion" || current === "compras" || current === "actividad" || current === "resumen" ? current : "resumen",
-      );
+      // Keep the open tab when it exists for this account too (e.g. Mascotas from one client to the next).
+      const tabs = [
+        "resumen",
+        "accion",
+        "compras",
+        "actividad",
+        ...result.linked_objects.map((object) => `objeto-${object.key}`),
+      ];
+      setAccountTab((current) => (tabs.includes(current) ? current : "resumen"));
       requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (caught) {
       setLoadError(errorMessage(caught, "No se pudo abrir la cuenta."));
+    }
+  }
+
+  async function saveRecord(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || !recordEditor) return;
+    const { object, record } = recordEditor;
+    const data = readRecordFields(object.fields, new FormData(event.currentTarget));
+    const saved = await recordAction.run(
+      async () => {
+        await requestApi(`/custom-objects/${object.key}/records${record ? `/${record.id}` : ""}`, {
+          method: record ? "PATCH" : "POST",
+          body: JSON.stringify({ account_id: selected.id, data }),
+        });
+      },
+      {
+        success: `Se guardó ${object.object.toLowerCase()}.`,
+        fallback: `No se pudo guardar ${object.object.toLowerCase()}.`,
+      },
+    );
+    if (saved) {
+      setRecordEditor(null);
+      const result = await requestApi<AccountOverview>(`/accounts/${selected.id}/overview`);
+      setLinkedObjects(result.linked_objects);
     }
   }
 
@@ -360,7 +396,11 @@ function AccountsScreen() {
     { value: "resumen", label: "Resumen", count: selected?.contacts?.length ?? null },
     ...(b2c ? [{ value: "accion", label: "Siguiente acción" }] : []),
     { value: "compras", label: "Compras", count: recentOrders.length },
-    ...linkedObjects.map((object) => ({ value: `objeto-${object.key}`, label: object.object, count: object.records.length })),
+    ...linkedObjects.map((object) => ({
+      value: `objeto-${object.key}`,
+      label: object.plural_label || object.object,
+      count: object.records.length,
+    })),
     { value: "actividad", label: "Actividad", count: activities.length },
   ];
 
@@ -546,7 +586,7 @@ function AccountsScreen() {
                     <p key={field.id} className="text-sm">
                       <span className="text-muted">{field.label}</span>
                       <br />
-                      {String(selected.custom_fields[field.key])}
+                      {formatFieldValue(field, selected.custom_fields[field.key], tenant)}
                     </p>
                   ))}
               </div>
@@ -645,7 +685,11 @@ function AccountsScreen() {
                     <tr key={order.id}>
                       <td>{formatDate(order.occurred_at, tenant)}</td>
                       <td>{order.channel || "—"}</td>
-                      <td>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(", ")}</td>
+                      <td>
+                        {order.items
+                          .map((item) => `${item.product_name} × ${formatNumber(Number(item.quantity), tenant)}`)
+                          .join(", ")}
+                      </td>
                       <td>{formatMoney(Number(order.total), { ...tenant, currency: order.currency })}</td>
                     </tr>
                   ))}
@@ -658,22 +702,61 @@ function AccountsScreen() {
 
       {linkedObjects
         .filter((object) => accountTab === `objeto-${object.key}`)
-        .map((object) => (
-          <Panel key={object.key} title={object.object} description="Registros vinculados a esta cuenta.">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {object.records.map((record) => (
-                <article key={record.id} className="rounded-xl border border-line p-4">
-                  {Object.entries(record.data).map(([key, value]) => (
-                    <p key={key} className="text-sm">
-                      <span className="text-muted">{key.replaceAll("_", " ")}: </span>
-                      {String(value ?? "—")}
-                    </p>
+        .map((object) => {
+          const titleField = object.fields.find((field) => field.type === "text") ?? object.fields[0];
+          return (
+            <Panel
+              key={object.key}
+              title={object.plural_label || object.object}
+              description={`${object.records.length} vinculad${object.records.length === 1 ? "o" : "os"} a esta cuenta.`}
+              actions={
+                canManage && (
+                  <button type="button" className="btn-secondary" onClick={() => setRecordEditor({ object, record: null })}>
+                    <Plus className="size-4" aria-hidden="true" /> Agregar {object.object.toLowerCase()}
+                  </button>
+                )
+              }
+            >
+              {object.records.length === 0 ? (
+                <p className="py-4 text-center text-sm text-muted">
+                  Esta cuenta todavía no tiene registros en {object.plural_label || object.object}.
+                </p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {object.records.map((record) => (
+                    <article key={record.id} className="rounded-xl border border-line p-4">
+                      <header className="mb-2 flex items-start justify-between gap-2">
+                        <h3 className="font-semibold text-ink">
+                          {titleField ? formatFieldValue(titleField, record.data[titleField.key], tenant) : `#${record.id}`}
+                        </h3>
+                        {canManage && (
+                          <button
+                            type="button"
+                            className="btn-secondary px-2 py-1"
+                            onClick={() => setRecordEditor({ object, record })}
+                            aria-label={`Editar ${String(titleField ? (record.data[titleField.key] ?? "") : record.id)}`}
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </header>
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                        {object.fields
+                          .filter((field) => field.key !== titleField?.key)
+                          .map((field) => (
+                            <Fragment key={field.key}>
+                              <dt className="text-muted">{displayLabel(field)}</dt>
+                              <dd>{formatFieldValue(field, record.data[field.key], tenant)}</dd>
+                            </Fragment>
+                          ))}
+                      </dl>
+                    </article>
                   ))}
-                </article>
-              ))}
-            </div>
-          </Panel>
-        ))}
+                </div>
+              )}
+            </Panel>
+          );
+        })}
 
       {selected && accountTab === "actividad" && (
         <Panel
@@ -748,6 +831,47 @@ function AccountsScreen() {
           )}
         </Panel>
       )}
+
+      <Modal
+        open={recordEditor !== null}
+        onClose={() => setRecordEditor(null)}
+        busy={recordAction.pending}
+        title={recordEditor ? `${recordEditor.record ? "Editar" : "Agregar"} ${recordEditor.object.object.toLowerCase()}` : ""}
+        description={selected ? `Se vincula a ${selected.name}.` : undefined}
+      >
+        {recordEditor && (
+          <form
+            key={recordEditor.record?.id ?? "new-record"}
+            className="grid gap-4 sm:grid-cols-2"
+            onSubmit={(event) => void saveRecord(event)}
+          >
+            <RecordFields
+              fields={recordEditor.object.fields}
+              values={recordEditor.record?.data}
+              error={(field) => recordAction.error?.field(field)}
+            />
+            <div className="sm:col-span-2">
+              <ModalActions
+                error={
+                  recordAction.error && Object.keys(recordAction.error.errors).length === 0 ? recordAction.error.message : null
+                }
+              >
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={recordAction.pending}
+                  onClick={() => setRecordEditor(null)}
+                >
+                  Cancelar
+                </button>
+                <ActionButton type="submit" pending={recordAction.pending} pendingLabel="Guardando…">
+                  Guardar
+                </ActionButton>
+              </ModalActions>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       <Modal
         open={accountEditor !== null}

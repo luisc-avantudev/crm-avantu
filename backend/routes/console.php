@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Accounts\Actions\GenerateCommercialTasks;
+use App\Domain\Accounts\Actions\RecalculateCustomRecords;
 use App\Domain\Analytics\Jobs\RefreshAnalyticsJob;
 use App\Domain\Billing\Actions\RunBilling;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
@@ -34,6 +35,11 @@ Schedule::command('tenants:run activitylog:clean')->dailyAt('03:00')->onOneServe
 Schedule::command('activitylog:clean')->dailyAt('03:30')->onOneServer();
 
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
+
+Artisan::command('custom-objects:recalculate', function (RecalculateCustomRecords $recalculate): void {
+    $this->info($recalculate->handle().' registros actualizados.');
+})->purpose('Recalculate date-dependent calculated fields (e.g. pet age and life stage) of the current tenant');
+Schedule::command('tenants:run custom-objects:recalculate')->dailyAt('01:50')->onOneServer();
 
 Artisan::command('insights:recalculate', function (RecalculateAccountInsights $recalculate): void {
     // B2B uses the purchase cycles too (repurchase opportunities).

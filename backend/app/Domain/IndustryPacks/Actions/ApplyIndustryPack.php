@@ -2,6 +2,7 @@
 
 namespace App\Domain\IndustryPacks\Actions;
 
+use App\Domain\Accounts\Actions\ResolveCalculatedFields;
 use App\Domain\Accounts\Commercial\InboxSettings;
 use App\Domain\Accounts\Models\CustomObjectType;
 use App\Domain\Accounts\Models\FieldDefinition;
@@ -40,6 +41,7 @@ final readonly class ApplyIndustryPack
     public function __construct(
         private IndustryPacks $packs,
         private TenantContext $context,
+        private ResolveCalculatedFields $calculations,
     ) {}
 
     /**
@@ -123,9 +125,45 @@ final readonly class ApplyIndustryPack
                 'fields' => $object['fields'],
             ]);
             $created += (int) $model->wasRecentlyCreated;
+            if (! $model->wasRecentlyCreated) {
+                $this->upgradeObject($model, $object['fields']);
+            }
         }
 
         return $created;
+    }
+
+    /**
+     * Brings an object the pack created earlier up to the pack's current
+     * version without undoing the tenant's own changes: adds the fields it
+     * lacks and turns a field the pack now calculates (e.g. a pet's life
+     * stage) into that calculation. Then recalculates its records.
+     *
+     * @param  list<array<string, mixed>>  $packFields
+     */
+    private function upgradeObject(CustomObjectType $model, array $packFields): void
+    {
+        $fields = $model->fields ?? [];
+        $positions = array_flip(array_column($fields, 'key'));
+        $changed = false;
+        foreach ($packFields as $field) {
+            $position = $positions[$field['key']] ?? null;
+            if ($position === null) {
+                $fields[] = $field;
+                $changed = true;
+            } elseif (($field['type'] ?? null) === 'calculated' && ($fields[$position]['type'] ?? null) !== 'calculated') {
+                $fields[$position] = $field;
+                $changed = true;
+            }
+        }
+        if (! $changed) {
+            return;
+        }
+        FormulaGraph::validate($fields);
+        $model->update(['fields' => $fields]);
+        $model->records()->orderBy('id')->each(function ($record) use ($fields): void {
+            $record->update(['data' => $this->calculations->handle($fields, $record->data ?? [])]);
+        });
     }
 
     /** @param list<array<string, mixed>> $lists */

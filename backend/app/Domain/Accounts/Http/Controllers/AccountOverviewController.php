@@ -20,11 +20,17 @@ class AccountOverviewController extends Controller
         Gate::authorize(Permissions::ACCOUNTS_VIEW);
         $record = Account::query()->with('contacts.communicationPreferences')->withCount('orders')->findOrFail($account);
         $linked = [];
-        foreach (CustomObjectType::query()->orderBy('label')->get() as $type) {
-            $items = CustomRecord::query()->with('account')->where('object_type_id', $type->id)->where('account_id', $record->id)->orderByDesc('updated_at')->limit(100)->get();
-            if ($items->isNotEmpty()) {
-                $linked[] = ['object' => $type->label, 'key' => $type->key, 'records' => $items->map(fn ($item) => ['id' => $item->id, 'data' => $item->data])];
-            }
+        // Every object that links to accounts (not catalogs), even with no records yet, so the
+        // account screen can show its fields with their labels and offer to add the first one.
+        foreach (CustomObjectType::query()->where('is_catalog', false)->orderBy('label')->get() as $type) {
+            $items = CustomRecord::query()->where('object_type_id', $type->id)->where('account_id', $record->id)->orderBy('id')->limit(100)->get();
+            $linked[] = [
+                'object' => $type->label,
+                'plural_label' => $type->plural_label,
+                'key' => $type->key,
+                'fields' => $type->fields ?? [],
+                'records' => $items->map(fn ($item) => ['id' => $item->id, 'data' => $item->data]),
+            ];
         }
 
         return [

@@ -4608,7 +4608,11 @@ export interface operations {
                         }[];
                         linked_objects: {
                             object: string;
+                            plural_label: string;
                             key: string;
+                            fields: {
+                                [key: string]: unknown;
+                            }[];
                             records: {
                                 id: number;
                                 data: {
@@ -8523,7 +8527,7 @@ export interface operations {
                         options?: string[];
                         formula?: {
                             /** @enum {string} */
-                            op?: "sum" | "subtract" | "multiply" | "divide" | "days_between" | "days_since" | "add_days";
+                            op?: "sum" | "subtract" | "multiply" | "divide" | "days_between" | "days_since" | "add_days" | "age_stage";
                             fields?: string[];
                             left?: string;
                             right?: string;
@@ -8533,6 +8537,13 @@ export interface operations {
                             date?: string;
                             days_field?: string;
                             days?: number;
+                            by?: string;
+                            stages?: {
+                                [key: string]: {
+                                    label: string;
+                                    max_months?: number | null;
+                                }[];
+                            };
                         };
                     }[];
                 };
@@ -8632,7 +8643,7 @@ export interface operations {
                         options?: string[];
                         formula?: {
                             /** @enum {string} */
-                            op?: "sum" | "subtract" | "multiply" | "divide" | "days_between" | "days_since" | "add_days";
+                            op?: "sum" | "subtract" | "multiply" | "divide" | "days_between" | "days_since" | "add_days" | "age_stage";
                             fields?: string[];
                             left?: string;
                             right?: string;
@@ -8642,6 +8653,13 @@ export interface operations {
                             date?: string;
                             days_field?: string;
                             days?: number;
+                            by?: string;
+                            stages?: {
+                                [key: string]: {
+                                    label: string;
+                                    max_months?: number | null;
+                                }[];
+                            };
                         };
                     }[];
                 };

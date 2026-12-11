@@ -7,7 +7,7 @@
     "optional_modules": ["b2b", "analytics"],
     "recommended_plan": "growth",
     "highlights": [
-        "Objeto Mascota con especie, raza, tamaño, nacimiento, edad y etapa de vida",
+        "Objeto Mascota con especie, raza, tamaño, nacimiento, edad, etapa de vida calculada y necesidades",
         "Segmentos por frecuencia de compra, riesgo y especie",
         "Journeys de reposición de alimento por WhatsApp (en pausa hasta configurar el canal)",
         "Venta cruzada de alimento a snacks e higiene"
@@ -30,8 +30,12 @@
                 {"key": "tamano", "label": "Tamaño", "type": "select", "options": ["Mini", "Pequeño", "Mediano", "Grande", "Gigante"]},
                 {"key": "fecha_nacimiento", "label": "Fecha de nacimiento", "type": "date"},
                 {"key": "edad_dias", "label": "Edad (días)", "type": "calculated", "formula": {"op": "days_since", "field": "fecha_nacimiento"}},
-                {"key": "etapa_vida", "label": "Etapa de vida", "type": "select", "options": ["Cachorro", "Joven", "Adulto", "Senior"]},
-                {"key": "alimento_habitual", "label": "Alimento habitual", "type": "text"}
+                {"key": "etapa_vida", "label": "Etapa de vida", "type": "calculated", "formula": {"op": "age_stage", "field": "fecha_nacimiento", "by": "especie", "stages": {
+                    "Gato": [{"max_months": 12, "label": "Cachorro"}, {"max_months": 120, "label": "Adulto"}, {"label": "Senior"}],
+                    "*": [{"max_months": 12, "label": "Cachorro"}, {"max_months": 84, "label": "Adulto"}, {"label": "Senior"}]
+                }}},
+                {"key": "alimento_habitual", "label": "Alimento habitual", "type": "text"},
+                {"key": "necesidades", "label": "Necesidades relevantes", "type": "text"}
             ]
         }
     ],
