@@ -61,7 +61,7 @@ class DeliverWebhook implements ShouldQueue
                 'X-Webhook-Event' => $delivery->event,
                 'X-Webhook-Timestamp' => $timestamp,
                 'X-Webhook-Signature' => 'sha256='.hash_hmac('sha256', $timestamp.'.'.$body, $endpoint->secret),
-                'User-Agent' => 'CRM-Avantu-Webhooks/1.0',
+                'User-Agent' => 'RayoCRM-Webhooks/1.0',
             ])->withBody($body, 'application/json')->timeout(10)->withoutRedirecting()->post($endpoint->url);
         } catch (Throwable $error) {
             $this->failed($delivery, $endpoint, $attempt, null, $error->getMessage());

@@ -56,7 +56,7 @@ return [
         /*
          * Description rendered on the home page of the API documentation (`/docs/api`).
          */
-        'description' => 'API del CRM multi-tenant. Autenticación con token Bearer (Sanctum); las rutas de empresa requieren el encabezado X-Tenant.',
+        'description' => 'API de Rayo CRM (CRM multi-tenant). Autenticación con token Bearer (Sanctum); las rutas de empresa requieren el encabezado X-Tenant.',
     ],
 
     'ui' => [

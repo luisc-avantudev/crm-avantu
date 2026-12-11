@@ -1,4 +1,4 @@
-# Frontend (Next.js)
+# Rayo CRM: frontend (Next.js)
 
 App Router + TypeScript. The tenant is resolved from the subdomain (`demo.localhost:3000`) and sent to the API in the `X-Tenant` header.
 
@@ -39,3 +39,5 @@ Show dates, times and amounts with the tenant's settings, never with `toLocaleSt
 While a list loads, show `SkeletonRows` (tables) or a `Spinner` with a short text, then an `EmptyState` when it is empty. Buttons that run a request use `ActionButton` so they can't be pressed twice. Hide create, edit and run buttons from users without the `*.manage` permission (`useCan`), instead of letting the API answer 403.
 
 See the main [README](../README.md).
+
+The product name shown in the browser tab, the login and the sidebar lives in `src/lib/product.ts` (`PRODUCT_NAME`).

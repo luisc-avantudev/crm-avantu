@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from "@/lib/product";
+
 /**
  * Product mark: a four-facet diamond with the product name. Drop the
  * official logo in public/ and swap the <svg> if the brand team provides one.
@@ -19,7 +21,7 @@ export function Brand({ caption, compact = false }: { caption: string; compact?:
       <BrandMark className="size-9 shrink-0" />
       {!compact && (
         <div className="min-w-0 leading-none">
-          <div className="text-lg font-semibold tracking-[0.18em] text-white">AVANTU</div>
+          <div className="text-lg font-semibold tracking-[0.18em] text-white uppercase">{PRODUCT_NAME}</div>
           <div className="mt-1 truncate text-[0.65rem] font-medium tracking-[0.3em] text-brand-200 uppercase">{caption}</div>
         </div>
       )}

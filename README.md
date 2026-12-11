@@ -1,6 +1,6 @@
-# CRM Multi-tenant (B2B + B2C)
+# Rayo CRM
 
-CRM multi-tenant que combina **venta consultiva B2B** (leads, pipelines, oportunidades, cotizaciones) con **retail B2C de recurrencia** (historial de compras, ciclos de recompra, segmentos, journeys). Un solo código, un solo despliegue y una sola base de datos para todas las empresas cliente. Cada empresa (tenant) se diferencia por **configuración**, nunca por código.
+**Rayo CRM** es un CRM multi-tenant (B2B + B2C) desarrollado por Avantu Tech que combina **venta consultiva B2B** (leads, pipelines, oportunidades, cotizaciones) con **retail B2C de recurrencia** (historial de compras, ciclos de recompra, segmentos, journeys). Un solo código, un solo despliegue y una sola base de datos para todas las empresas cliente. Cada empresa (tenant) se diferencia por **configuración**, nunca por código.
 
 > Lo específico de cada cliente vive en `docs/clientes/`. Primer cliente: [Holanda Pets](docs/clientes/holanda-pets.md).
 
@@ -745,6 +745,7 @@ Detalle en [docs/sales.md](docs/sales.md). El conector HTTP implementa `OrderSin
 - **Ramas:** `main` (producción), `develop` (staging) y ramas `feature/*`.
 - **Formularios en modales (frontend):** todo formulario de crear o editar se abre en un modal (`Modal` en `frontend/src/components/ui/Modal.tsx`), con estado de carga, errores por campo y toast, nunca al final de la página ni en una página aparte. Solo el login y las pantallas de configuración de un único formulario quedan en página. Detalle en [`frontend/README.md`](frontend/README.md).
 - **Selectores (frontend):** todo desplegable usa `Select` (`frontend/src/components/ui/Select.tsx`), con buscador, teclado y lista flotante que no se corta dentro de modales ni tablas; nunca un `<select>` nativo. Detalle en [`frontend/README.md`](frontend/README.md).
+- **Nombre del producto:** «Rayo CRM». En el frontend vive en `frontend/src/lib/product.ts`; en el backend es `APP_NAME` (correos y emisor del 2FA). Los prefijos de sesión, caché, Redis y Horizon están fijos en `crm` y no dependen de `APP_NAME`, para que un cambio de nombre no cierre sesiones ni deje trabajos en cola huérfanos.
 - **Nada específico de un cliente en el código.** Lo de cada cliente va en `docs/clientes/` y en su configuración o paquete.
 
 ---

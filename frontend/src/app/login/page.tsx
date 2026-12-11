@@ -7,6 +7,7 @@ import { type FormEvent, useState } from "react";
 import { BrandMark } from "@/components/ui/Brand";
 import { ActionButton } from "@/components/ui/feedback";
 import { api, ApiError, errorMessage, tokenStore, unwrap } from "@/lib/api/client";
+import { PRODUCT_NAME } from "@/lib/product";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
 
 type Step = { kind: "password" } | { kind: "two-factor"; challenge: string; useRecovery: boolean };
@@ -76,8 +77,7 @@ export default function LoginPage() {
         <div className="relative flex items-center gap-3">
           <BrandMark className="size-10" />
           <div className="leading-none">
-            <div className="text-xl font-semibold tracking-[0.18em]">AVANTU</div>
-            <div className="mt-1 text-[0.65rem] font-medium tracking-[0.3em] text-brand-200 uppercase">CRM</div>
+            <div className="text-xl font-semibold tracking-[0.18em] uppercase">{PRODUCT_NAME}</div>
           </div>
         </div>
 
@@ -94,7 +94,7 @@ export default function LoginPage() {
             <div className="rounded-xl bg-brand-900 p-2">
               <BrandMark className="size-7" />
             </div>
-            <span className="text-lg font-semibold tracking-[0.18em] text-brand-900">AVANTU</span>
+            <span className="text-lg font-semibold tracking-[0.18em] text-brand-900 uppercase">{PRODUCT_NAME}</span>
           </div>
 
           <h1 className="font-display text-4xl font-semibold tracking-tight text-ink">
