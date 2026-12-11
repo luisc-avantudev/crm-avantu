@@ -140,6 +140,10 @@ function InsightsScreen() {
       setBusy(null);
     }
   };
+  const weightSum =
+    rules.priority_weights.churn_risk +
+    rules.priority_weights.second_purchase_probability +
+    rules.priority_weights.promo_sensitivity;
   const saveRules = async () => {
     if (Math.abs(Object.values(rules.priority_weights).reduce((a, b) => a + Number(b), 0) - 1) > 0.001) {
       toast.error("Los pesos de prioridad deben sumar 1.");
@@ -325,9 +329,29 @@ function InsightsScreen() {
         <>
           <Panel
             title="Reglas de puntaje"
-            description={`Backtest: ${backtest?.evaluated_purchases ?? 0} compras evaluadas · error absoluto promedio ${backtest?.average_error_days == null ? "—" : `${backtest.average_error_days} días`}${backtest?.median_error_days == null ? "" : ` · mediana ${backtest.median_error_days} días`}`}
+            description="Cómo se calcula la prioridad de cada cuenta (0 a 100) en la pestaña Prioridad de cuentas."
           >
-            <div className="grid gap-3 md:grid-cols-5">
+            <div className="mb-5 grid gap-3 text-sm md:grid-cols-2">
+              <div className="rounded-xl border border-line bg-canvas/60 p-4">
+                <p className="font-semibold text-ink">Prioridad = riesgo × peso + segunda compra × peso + promociones × peso</p>
+                <p className="mt-1 text-muted">
+                  Cada puntaje va de 0 a 100 y los tres pesos deben sumar 1. Un peso más alto hace que esa señal mande más en el
+                  orden de la bandeja comercial.{" "}
+                  <span className={Math.abs(weightSum - 1) > 0.001 ? "font-semibold text-red-700" : "text-emerald-700"}>
+                    Suma actual: {weightSum.toFixed(2)}
+                  </span>
+                </p>
+              </div>
+              <div className="rounded-xl border border-line bg-canvas/60 p-4">
+                <p className="font-semibold text-ink">Precisión de las fechas estimadas</p>
+                <p className="mt-1 text-muted">
+                  {backtest?.evaluated_purchases
+                    ? `Se compararon ${backtest.evaluated_purchases} compras reales con la fecha que el sistema habría estimado: en promedio se equivoca por ${backtest.average_error_days ?? "—"} días${backtest.median_error_days == null ? "" : ` (la mitad de las veces, por ${backtest.median_error_days} días o menos)`}.`
+                    : "Aún no hay compras suficientes para medir cuánto se equivoca la estimación."}
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-x-3 gap-y-4 md:grid-cols-5">
               <label className="text-sm">
                 Peso riesgo
                 <input
@@ -345,6 +369,9 @@ function InsightsScreen() {
                     })
                   }
                 />
+                <span className="mt-1 block text-xs font-normal text-muted">
+                  Cuánto pesa el riesgo de abandono: qué tan atrasada va la cuenta frente a su ciclo de compra.
+                </span>
               </label>
               <label className="text-sm">
                 Peso segunda compra
@@ -366,6 +393,9 @@ function InsightsScreen() {
                     })
                   }
                 />
+                <span className="mt-1 block text-xs font-normal text-muted">
+                  Cuánto pesa la probabilidad de que una cuenta con una sola compra vuelva a comprar.
+                </span>
               </label>
               <label className="text-sm">
                 Peso promociones
@@ -384,6 +414,9 @@ function InsightsScreen() {
                     })
                   }
                 />
+                <span className="mt-1 block text-xs font-normal text-muted">
+                  Cuánto pesa la sensibilidad a promociones: qué parte de lo que compra fue con descuento.
+                </span>
               </label>
               <label className="text-sm">
                 Ciclos para abandono
@@ -397,6 +430,10 @@ function InsightsScreen() {
                   value={rules.churn_risk_cycles}
                   onChange={(e) => setRules({ ...rules, churn_risk_cycles: Number(e.target.value) })}
                 />
+                <span className="mt-1 block text-xs font-normal text-muted">
+                  Ciclos de atraso para llegar a 100 % de riesgo. Con 1, una cuenta que lleva el doble de su ciclo sin comprar
+                  queda en 100 %.
+                </span>
               </label>
               <label className="text-sm">
                 Prior segunda compra
@@ -409,6 +446,10 @@ function InsightsScreen() {
                   value={rules.second_purchase_prior}
                   onChange={(e) => setRules({ ...rules, second_purchase_prior: Number(e.target.value) })}
                 />
+                <span className="mt-1 block text-xs font-normal text-muted">
+                  Probabilidad de segunda compra (0 a 100) que se usa mientras la tienda no tiene historial para calcular su tasa
+                  de recompra.
+                </span>
               </label>
             </div>
             {canManage && (
