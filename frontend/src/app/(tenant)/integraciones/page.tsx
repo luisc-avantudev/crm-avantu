@@ -333,7 +333,7 @@ function Integrations() {
         {runs.length === 0 ? (
           <p className="p-6 text-sm text-muted">Aún no hay sincronizaciones.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll-capped">
             <table className="table">
               <thead>
                 <tr>

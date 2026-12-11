@@ -124,7 +124,7 @@ function UsersScreen() {
   const columns = canManage ? 5 : 4;
 
   return (
-    <div className="space-y-6">
+    <div className="screen-fit space-y-6">
       <PageHeader
         title="Usuarios"
         description="Personas con acceso al CRM de tu empresa y su rol."
@@ -138,10 +138,10 @@ function UsersScreen() {
         }
       />
 
-      <Panel
+      <Panel className="screen-fill"
         title="Personas con acceso"
         description={users === null ? "Cargando…" : `${users.length} ${users.length === 1 ? "persona" : "personas"}`}
-        bodyClassName="overflow-x-auto"
+        bodyClassName="table-scroll"
         actions={
           loadFailed && (
             <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>

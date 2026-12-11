@@ -113,7 +113,7 @@ function FieldsScreen() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="screen-fit space-y-6">
       <PageHeader
         title="Campos personalizados"
         description="Define datos adicionales que aparecerán en las fichas de cuentas."
@@ -124,9 +124,10 @@ function FieldsScreen() {
         }
       />
       <Panel
+        className="screen-fill"
         title="Campos de cuenta"
         description={fields === null ? "Cargando…" : `${fields.length} campos`}
-        bodyClassName="overflow-x-auto"
+        bodyClassName="table-scroll"
         actions={
           loadError && (
             <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>

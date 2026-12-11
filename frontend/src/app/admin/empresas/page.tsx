@@ -125,7 +125,7 @@ function TenantsAdmin() {
   const packName = (key: string | null) => packs.find((pack) => pack.key === key)?.name ?? key;
 
   return (
-    <div className="space-y-6">
+    <div className="screen-fit space-y-6">
       <PageHeader
         title="Empresas"
         description="Empresas cliente de la plataforma, su plan y su estado."
@@ -139,9 +139,9 @@ function TenantsAdmin() {
         }
       />
 
-      <Panel
+      <Panel className="screen-fill"
         title="Todas las empresas"
-        bodyClassName="overflow-x-auto"
+        bodyClassName="table-scroll"
         actions={
           loadFailed && (
             <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>

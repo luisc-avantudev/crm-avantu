@@ -79,7 +79,7 @@ function Leads() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="screen-fit space-y-5">
       <PageHeader
         title="Leads"
         description="Prospectos del formulario web, la API, archivos o registrados a mano. Califícalos y conviértelos en cuenta, contacto y oportunidad."
@@ -109,7 +109,7 @@ function Leads() {
         <input className="input w-64" type="search" placeholder="Buscar nombre, empresa o email…" value={search} onChange={(event) => filter(setSearch)(event.target.value)} />
       </div>
 
-      <Panel bodyClassName="p-0">
+      <Panel className="screen-fill" bodyClassName="screen-fill-body">
         {leads !== null && leads.length === 0 ? (
           <div className="p-6">
             <EmptyState icon={<UserPlus className="size-6" />} title="No hay leads con estos filtros">
@@ -117,7 +117,7 @@ function Leads() {
             </EmptyState>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll">
             <table className="table">
               <thead>
                 <tr>

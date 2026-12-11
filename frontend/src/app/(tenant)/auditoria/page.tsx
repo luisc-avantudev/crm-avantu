@@ -34,9 +34,9 @@ function AuditScreen() {
   }, [load]);
 
   return (
-    <>
+    <div className="screen-fit space-y-6">
       <PageHeader title="Auditoría" description="Cambios hechos en tu empresa: quién, qué y cuándo." />
-      <Panel bodyClassName="overflow-x-auto">
+      <Panel className="screen-fill" bodyClassName="table-scroll">
         {loadFailed ? (
           <div className="flex items-center justify-between gap-4 p-6 text-sm text-muted">
             No se pudo cargar la auditoría.
@@ -77,7 +77,7 @@ function AuditScreen() {
           </table>
         )}
       </Panel>
-    </>
+    </div>
   );
 }
 

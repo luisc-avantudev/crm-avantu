@@ -293,7 +293,7 @@ function CatalogScreen() {
             </button>
           )}
         </div>
-        <div className="overflow-x-auto">
+        <div className="table-scroll-capped">
           <table className="table">
             <thead>
               <tr>
@@ -379,7 +379,7 @@ function CatalogScreen() {
         description={priceLists === null ? "Cargando…" : `${priceLists.length} listas`}
         bodyClassName="p-0"
       >
-        <div className="overflow-x-auto">
+        <div className="table-scroll-capped">
           <table className="table">
             <thead>
               <tr>

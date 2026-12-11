@@ -63,15 +63,15 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="screen-fit space-y-6">
       <PageHeader
         title="Usuarios"
         description="Todas las personas con acceso a la plataforma y las empresas a las que pertenecen. Los roles se gestionan dentro de cada empresa."
       />
 
-      <Panel
+      <Panel className="screen-fill"
         title={meta ? `${meta.total} ${meta.total === 1 ? "usuario" : "usuarios"}` : "Usuarios"}
-        bodyClassName="overflow-x-auto"
+        bodyClassName="table-scroll"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {loadFailed && (

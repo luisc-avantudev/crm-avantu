@@ -48,7 +48,7 @@ export default function AdminBillingPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="screen-fit space-y-6">
       <PageHeader
         title="Suscripciones y facturación"
         description="Estado de pago de cada empresa, sus facturas y los pagos registrados."
@@ -73,9 +73,9 @@ export default function AdminBillingPage() {
         <StatCard label="En mora o suspendidas" value={summary.inArrears} caption="con pagos vencidos" loading={loading} />
       </div>
 
-      <Panel
+      <Panel className="screen-fill"
         title="Suscripciones"
-        bodyClassName="overflow-x-auto"
+        bodyClassName="table-scroll"
         actions={
           <div className="flex items-center gap-2">
             {loadFailed && (
