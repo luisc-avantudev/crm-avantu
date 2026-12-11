@@ -2,7 +2,7 @@
 
 import { Check, ContactRound, GitMerge, Pencil, Plus, Search, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, Suspense, useCallback, useEffect, useState } from "react";
+import { type FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { AccountRepurchasePanel } from "@/components/AccountRepurchasePanel";
 import { AccountCyclesPanel } from "@/components/insights/AccountCyclesPanel";
@@ -12,6 +12,7 @@ import { ActionButton, FieldError, SkeletonRows } from "@/components/ui/feedback
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
+import { type Tab as TabItem, Tabs } from "@/components/ui/Tabs";
 import { errorMessage, requestApi } from "@/lib/api/client";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
@@ -102,6 +103,8 @@ function AccountsScreen() {
   const [activities, setActivities] = useState<AccountActivity[]>([]);
   const [recentOrders, setRecentOrders] = useState<OrderSummary[]>([]);
   const [linkedObjects, setLinkedObjects] = useState<LinkedObject[]>([]);
+  const [accountTab, setAccountTab] = useState("resumen");
+  const detailRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -161,6 +164,10 @@ function AccountsScreen() {
       setActivities(result.activities);
       setRecentOrders(result.orders);
       setLinkedObjects(result.linked_objects);
+      setAccountTab((current) =>
+        current === "accion" || current === "compras" || current === "actividad" || current === "resumen" ? current : "resumen",
+      );
+      requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (caught) {
       setLoadError(errorMessage(caught, "No se pudo abrir la cuenta."));
     }
@@ -349,6 +356,14 @@ function AccountsScreen() {
     activityAction.clearError();
   }
 
+  const accountTabs: TabItem[] = [
+    { value: "resumen", label: "Resumen", count: selected?.contacts?.length ?? null },
+    ...(b2c ? [{ value: "accion", label: "Siguiente acción" }] : []),
+    { value: "compras", label: "Compras", count: recentOrders.length },
+    ...linkedObjects.map((object) => ({ value: `objeto-${object.key}`, label: object.object, count: object.records.length })),
+    { value: "actividad", label: "Actividad", count: activities.length },
+  ];
+
   const editingAccount = accountEditor && accountEditor !== "new" ? accountEditor : null;
   const editingContact = contactEditor && contactEditor !== "new" ? contactEditor : null;
 
@@ -472,6 +487,8 @@ function AccountsScreen() {
         </div>
       </Panel>
 
+      <div ref={detailRef} className="scroll-mt-4" aria-hidden="true" />
+
       {selected && (
         <Panel
           title={selected.name}
@@ -490,115 +507,125 @@ function AccountsScreen() {
             )
           }
         >
-          <div className="grid gap-4 border-b border-line bg-canvas/50 p-5 sm:grid-cols-2">
-            <p className="text-sm">
-              <span className="text-muted">Correo</span>
-              <br />
-              {selected.email || "Sin correo"}
-            </p>
-            <p className="text-sm">
-              <span className="text-muted">Teléfono</span>
-              <br />
-              {selected.phone || "Sin teléfono"}
-            </p>
-            <p className="text-sm">
-              <span className="text-muted">Documento</span>
-              <br />
-              {[selected.document_type?.toUpperCase(), selected.document_number].filter(Boolean).join(" · ") || "Sin documento"}
-            </p>
-            <p className="text-sm">
-              <span className="text-muted">Zona</span>
-              <br />
-              {selected.zone || "Sin zona"}
-            </p>
-            {fieldDefinitions
-              .filter(
-                (field) =>
-                  field.is_active &&
-                  selected.custom_fields?.[field.key] !== null &&
-                  selected.custom_fields?.[field.key] !== undefined &&
-                  selected.custom_fields?.[field.key] !== "",
-              )
-              .map((field) => (
-                <p key={field.id} className="text-sm">
-                  <span className="text-muted">{field.label}</span>
+          <div className="px-5 pt-1">
+            <Tabs label="Secciones de la cuenta" tabs={accountTabs} value={accountTab} onChange={setAccountTab} />
+          </div>
+          {accountTab === "resumen" && (
+            <>
+              <div className="grid gap-4 border-b border-line bg-canvas/50 p-5 sm:grid-cols-2">
+                <p className="text-sm">
+                  <span className="text-muted">Correo</span>
                   <br />
-                  {String(selected.custom_fields[field.key])}
+                  {selected.email || "Sin correo"}
                 </p>
-              ))}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Contacto</th>
-                  <th>Cargo</th>
-                  <th>Correo</th>
-                  <th>Teléfono</th>
-                  <th>Principal</th>
-                  {canManage && <th />}
-                </tr>
-              </thead>
-              <tbody>
-                {(selected.contacts ?? []).map((contact) => (
-                  <tr key={contact.id}>
-                    <td className="font-medium">
-                      {contact.first_name} {contact.last_name}
-                    </td>
-                    <td>{contact.job_title || "—"}</td>
-                    <td className="text-muted">{contact.email || "—"}</td>
-                    <td className="text-muted">{contact.phone || "—"}</td>
-                    <td>
-                      {contact.is_primary ? (
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                          Principal
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    {canManage && (
-                      <td className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            className="btn-secondary px-2.5 py-1.5"
-                            onClick={() => setContactEditor(contact)}
-                            aria-label={`Editar ${contact.first_name}`}
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-secondary px-2 py-1.5"
-                            onClick={() => setConsentEditor(contact)}
-                            aria-label={`Preferencias de ${contact.first_name}`}
-                          >
-                            Consentimiento
-                          </button>
-                        </div>
-                      </td>
+                <p className="text-sm">
+                  <span className="text-muted">Teléfono</span>
+                  <br />
+                  {selected.phone || "Sin teléfono"}
+                </p>
+                <p className="text-sm">
+                  <span className="text-muted">Documento</span>
+                  <br />
+                  {[selected.document_type?.toUpperCase(), selected.document_number].filter(Boolean).join(" · ") ||
+                    "Sin documento"}
+                </p>
+                <p className="text-sm">
+                  <span className="text-muted">Zona</span>
+                  <br />
+                  {selected.zone || "Sin zona"}
+                </p>
+                {fieldDefinitions
+                  .filter(
+                    (field) =>
+                      field.is_active &&
+                      selected.custom_fields?.[field.key] !== null &&
+                      selected.custom_fields?.[field.key] !== undefined &&
+                      selected.custom_fields?.[field.key] !== "",
+                  )
+                  .map((field) => (
+                    <p key={field.id} className="text-sm">
+                      <span className="text-muted">{field.label}</span>
+                      <br />
+                      {String(selected.custom_fields[field.key])}
+                    </p>
+                  ))}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Contacto</th>
+                      <th>Cargo</th>
+                      <th>Correo</th>
+                      <th>Teléfono</th>
+                      <th>Principal</th>
+                      {canManage && <th />}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(selected.contacts ?? []).map((contact) => (
+                      <tr key={contact.id}>
+                        <td className="font-medium">
+                          {contact.first_name} {contact.last_name}
+                        </td>
+                        <td>{contact.job_title || "—"}</td>
+                        <td className="text-muted">{contact.email || "—"}</td>
+                        <td className="text-muted">{contact.phone || "—"}</td>
+                        <td>
+                          {contact.is_primary ? (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                              Principal
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        {canManage && (
+                          <td className="text-right">
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                className="btn-secondary px-2.5 py-1.5"
+                                onClick={() => setContactEditor(contact)}
+                                aria-label={`Editar ${contact.first_name}`}
+                              >
+                                <Pencil className="size-4" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-secondary px-2 py-1.5"
+                                onClick={() => setConsentEditor(contact)}
+                                aria-label={`Preferencias de ${contact.first_name}`}
+                              >
+                                Consentimiento
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                    {(selected.contacts ?? []).length === 0 && (
+                      <tr>
+                        <td colSpan={canManage ? 6 : 5} className="py-7 text-center text-sm text-muted">
+                          Esta cuenta todavía no tiene contactos asociados.
+                        </td>
+                      </tr>
                     )}
-                  </tr>
-                ))}
-                {(selected.contacts ?? []).length === 0 && (
-                  <tr>
-                    <td colSpan={canManage ? 6 : 5} className="py-7 text-center text-sm text-muted">
-                      Esta cuenta todavía no tiene contactos asociados.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </Panel>
       )}
 
-      {selected && b2c && <AccountRepurchasePanel key={selected.id} accountId={selected.id} />}
+      {selected && b2c && accountTab === "accion" && <AccountRepurchasePanel key={selected.id} accountId={selected.id} />}
 
-      {selected && b2c && <AccountCyclesPanel key={`cycles-${selected.id}`} accountId={selected.id} />}
+      {selected && b2c && accountTab === "compras" && (
+        <AccountCyclesPanel key={`cycles-${selected.id}`} accountId={selected.id} />
+      )}
 
-      {selected && (
+      {selected && accountTab === "compras" && (
         <Panel title="Historial de compras" description={`${recentOrders.length} órdenes recientes`} bodyClassName="p-0">
           {recentOrders.length === 0 ? (
             <p className="px-6 py-6 text-center text-sm text-muted">Esta cuenta todavía no tiene compras asociadas.</p>
@@ -629,24 +656,26 @@ function AccountsScreen() {
         </Panel>
       )}
 
-      {linkedObjects.map((object) => (
-        <Panel key={object.key} title={object.object} description="Registros vinculados a esta cuenta.">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {object.records.map((record) => (
-              <article key={record.id} className="rounded-xl border border-line p-4">
-                {Object.entries(record.data).map(([key, value]) => (
-                  <p key={key} className="text-sm">
-                    <span className="text-muted">{key.replaceAll("_", " ")}: </span>
-                    {String(value ?? "—")}
-                  </p>
-                ))}
-              </article>
-            ))}
-          </div>
-        </Panel>
-      ))}
+      {linkedObjects
+        .filter((object) => accountTab === `objeto-${object.key}`)
+        .map((object) => (
+          <Panel key={object.key} title={object.object} description="Registros vinculados a esta cuenta.">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {object.records.map((record) => (
+                <article key={record.id} className="rounded-xl border border-line p-4">
+                  {Object.entries(record.data).map(([key, value]) => (
+                    <p key={key} className="text-sm">
+                      <span className="text-muted">{key.replaceAll("_", " ")}: </span>
+                      {String(value ?? "—")}
+                    </p>
+                  ))}
+                </article>
+              ))}
+            </div>
+          </Panel>
+        ))}
 
-      {selected && (
+      {selected && accountTab === "actividad" && (
         <Panel
           title="Línea de tiempo"
           description="Notas, tareas y contactos registrados para esta cuenta."
