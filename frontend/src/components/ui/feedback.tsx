@@ -63,3 +63,15 @@ export function Toaster() {
     />
   );
 }
+
+/** Veil with a spinner over a list that is reloading (parent needs `relative`). */
+export function LoadingOverlay({ show, label = "Consultando…" }: { show: boolean; label?: string }) {
+  if (!show) return null;
+  return (
+    <div className="absolute inset-0 z-[2] flex items-start justify-center bg-white/60 pt-16" role="status" aria-live="polite">
+      <span className="flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-medium text-brand-700 shadow-sm">
+        <Spinner className="size-4" /> {label}
+      </span>
+    </div>
+  );
+}
