@@ -45,6 +45,8 @@ Con **Consultar el stock** activo (`tenants.settings.repurchase`), cada recordat
 
 `integrations:check-stock` corre cada hora (y con "Revisar stock ahora"). Para los productos que los clientes deberían recomprar en el horizonte configurado (fecha estimada entre N días atrás y N días adelante) consulta el stock y abre una alerta con los clientes y las unidades habituales. Se resuelve cuando vuelve el stock o desaparece la demanda.
 
+**Aviso por correo.** En Ajustes de recompra, "Enviar las alertas de agotados a" guarda hasta 10 correos del equipo de la tienda (compras o inventario) en `tenants.settings.repurchase.alert_emails`. Cada revisión que abre alertas nuevas manda un solo correo (`StockAlertsMail`) con esas alertas: producto, stock, clientes que lo necesitan y unidades estimadas. Una alerta que sigue abierta no se vuelve a enviar. Sin correos configurados, las alertas solo se ven en pantalla y en el webhook. Si el envío falla, la alerta queda abierta igual y el error se reporta. En local los correos llegan a Mailpit (http://localhost:8025).
+
 ## Enlaces de recompra
 
 `cart_url` con `{items}`, cada producto escrito con `item_format` (`{key}`, `{quantity}`) y unido con `item_separator`. Ejemplo: `https://tienda.example.com/cart/add?items={items}` → `…?items=CROQ-A:2,SNACK-1:3`.

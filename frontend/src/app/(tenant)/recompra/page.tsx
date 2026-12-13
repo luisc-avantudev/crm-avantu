@@ -31,6 +31,7 @@ type Settings = {
   price_list_key: string | null;
   delivery_conditions: string | null;
   delivery_by_zone: Record<string, string>;
+  alert_emails: string[];
   connector: string;
   reservations_supported: boolean;
 };
@@ -252,6 +253,10 @@ function Repurchase() {
       price_list_key: String(form.get("price_list_key") ?? "") || null,
       delivery_conditions: String(form.get("delivery_conditions") ?? "") || null,
       delivery_by_zone: zones,
+      alert_emails: String(form.get("alert_emails") ?? "")
+        .split(/[\s,;]+/)
+        .map((email) => email.trim())
+        .filter(Boolean),
     };
     const ok = await settingsAction.run(
       async () =>
@@ -813,6 +818,25 @@ function Repurchase() {
                   max={90}
                   required
                   defaultValue={settings.demand_horizon_days}
+                />
+              </label>
+              <label className="field sm:col-span-2">
+                Enviar las alertas de agotados a
+                <textarea
+                  className="input min-h-20"
+                  name="alert_emails"
+                  placeholder={"compras@tutienda.com\ninventario@tutienda.com"}
+                  defaultValue={settings.alert_emails.join("\n")}
+                />
+                <span className="text-xs text-muted">
+                  Uno por línea, hasta 10. Cuando un producto se agota y hay clientes por recomprarlo, les llega un correo con el
+                  producto, los clientes y las unidades. Cada alerta se envía una sola vez. Vacío: las alertas solo se ven aquí.
+                </span>
+                <FieldError
+                  message={
+                    settingsAction.error?.field("alert_emails") ??
+                    Object.entries(settingsAction.error?.errors ?? {}).find(([key]) => key.startsWith("alert_emails."))?.[1][0]
+                  }
                 />
               </label>
             </fieldset>
