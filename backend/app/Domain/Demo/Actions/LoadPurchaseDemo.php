@@ -21,9 +21,12 @@ use App\Domain\Communications\Models\CommunicationJourney;
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Demo\PurchaseDemoData;
 use App\Domain\Insights\Actions\RecalculateAccountInsights;
+use App\Domain\Integrations\Actions\CheckStockAlerts;
 use App\Domain\Integrations\Actions\SyncFromEsuite;
+use App\Domain\Integrations\Actions\SyncInventory;
 use App\Domain\Integrations\Esuite\EsuiteConfig;
 use App\Domain\Integrations\Models\Integration;
+use App\Domain\Repurchase\Support\RepurchaseSettings;
 use App\Domain\Tenancy\Actions\CreateTenant;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
@@ -87,6 +90,8 @@ final class LoadPurchaseDemo
 
             $this->report($this->sync->handle($integration, ['products', 'customers']), $progress);
             $this->configureProducts();
+            $this->loadStock($data, $tenant);
+            $progress('Stock: '.count(PurchaseDemoData::OUT_OF_STOCK).' productos agotados, revisión de stock activa');
             $accounts = Account::query()->whereIn('document_number', array_column($data->customers(), 'document'))->pluck('id', 'document_number')->all();
             $this->enrichAccounts($data->customers(), $accounts, $tenant);
             $progress('Clientes: '.count($accounts).' con contacto, consentimiento y mascotas');
@@ -108,6 +113,8 @@ final class LoadPurchaseDemo
             app(RecalculateAccountInsights::class)->handle();
             $tasks = app(GenerateCommercialTasks::class)->handle();
             $progress("Bandeja comercial: {$tasks} tareas nuevas");
+            $alerts = app(CheckStockAlerts::class)->handle();
+            $progress("Alertas de agotados: {$alerts['open']}");
             $progress('Recalculando analítica…');
             app(RefreshAnalytics::class)->handle();
 
@@ -171,6 +178,18 @@ final class LoadPurchaseDemo
         ])->save();
 
         return $integration;
+    }
+
+    /**
+     * The stock eSuite would report, stored like a pushed inventory snapshot
+     * (the demo integration is disabled, so the snapshot connector answers),
+     * and the stock check turned on so reminders look at it.
+     */
+    private function loadStock(PurchaseDemoData $data, Tenant $tenant): void
+    {
+        app(SyncInventory::class)->handle(EsuiteConfig::SOURCE, $data->stock());
+        $settings = RepurchaseSettings::fromArray([...(array) ($tenant->settings['repurchase'] ?? []), 'stock_check' => true]);
+        $tenant->forceFill(['settings' => [...($tenant->settings ?? []), 'repurchase' => $settings->toArray()]])->save();
     }
 
     /** What the store team configures in the CRM (the eSuite sync never touches these fields). */

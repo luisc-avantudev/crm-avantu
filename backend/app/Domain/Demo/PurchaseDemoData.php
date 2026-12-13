@@ -113,6 +113,27 @@ final class PurchaseDemoData
     }
 
     /**
+     * Products sold out in the demo, so the stock check has something to show:
+     * two with substitutes of the same group available (the reminder offers the
+     * substitute) and two without (the reminder is postponed).
+     */
+    public const OUT_OF_STOCK = ['DM-ALG-001', 'DM-ARE-001', 'DM-ALP-001', 'DM-ANT-001'];
+
+    /**
+     * Stock per product (what eSuite would report), the same for the same seed.
+     * It does not use the random sequence, so the history stays the same.
+     *
+     * @return list<array{external_id: string, quantity: int}>
+     */
+    public function stock(): array
+    {
+        return array_map(fn (array $item) => [
+            'external_id' => $item['code'],
+            'quantity' => in_array($item['code'], self::OUT_OF_STOCK, true) ? 0 : 6 + crc32($item['code'].$this->seed) % 75,
+        ], self::catalog());
+    }
+
+    /**
      * GET /api/v1/items rows.
      *
      * @return list<array<string, mixed>>
