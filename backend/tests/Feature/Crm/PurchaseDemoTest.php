@@ -11,6 +11,9 @@ use App\Domain\Demo\Actions\LoadPurchaseDemo;
 use App\Domain\Demo\PurchaseDemoData;
 use App\Domain\Insights\Models\AccountProductCycle;
 use App\Domain\Integrations\Models\Integration;
+use App\Domain\Integrations\Models\InventoryLevel;
+use App\Domain\Integrations\Models\StockAlert;
+use App\Domain\Repurchase\Support\RepurchaseSettings;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
 use App\Models\User;
@@ -71,6 +74,14 @@ it('loads a demo tenant through the eSuite sync, idempotently', function () {
             ->and(CustomRecord::query()->count())->toBeGreaterThan(0)
             ->and(Contact::query()->count())->toBe(Account::query()->count())
             ->and(AccountProductCycle::query()->count())->toBeGreaterThan(0);
+
+        // Fictitious stock with a few products sold out, and the stock check on.
+        $sold = Product::query()->whereIn('external_id', PurchaseDemoData::OUT_OF_STOCK)->pluck('id');
+        expect(InventoryLevel::query()->count())->toBe(count(PurchaseDemoData::catalog()))
+            ->and(InventoryLevel::query()->whereIn('product_id', $sold)->where('quantity', '>', 0)->exists())->toBeFalse()
+            ->and(InventoryLevel::query()->whereNotIn('product_id', $sold)->where('quantity', '<=', 0)->exists())->toBeFalse()
+            ->and(RepurchaseSettings::of(app(TenantContext::class)->getOrFail())->stockCheck)->toBeTrue()
+            ->and(StockAlert::query()->whereNull('resolved_at')->whereNotIn('product_id', $sold)->exists())->toBeFalse();
 
         $reasons = CommunicationMessage::query()->pluck('status')->countBy();
         expect($reasons['suppressed'] ?? 0)->toBeGreaterThan(0)

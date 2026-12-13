@@ -38,12 +38,13 @@ Borra la empresa `demo-mascotas` con todos sus datos (todas las tablas cuelgan d
 | Clientes | 240 por defecto, con contacto principal, consentimiento de WhatsApp (85 %), especie principal y 1 a 3 mascotas (raza, tamaño, nacimiento, etapa de vida). |
 | Facturas | ~12 meses, unas 2.000 con 240 clientes, más ventas a consumidor final y algunas anuladas. Subida de precios de 4 % hace cuatro meses. |
 | Recordatorios | Desde hace 6 meses, los recorridos "Reposición 3 días antes" y "Recordatorio el día estimado" con su grupo de control (10 %). |
+| Stock | Un stock ficticio por producto, como si lo reportara eSuite, con 4 agotados: `FELINOVA ADULTO X 1.5 KG` y `ARENA BIGOTES AGLOMERANTE` (tienen sustituto del mismo grupo, el recordatorio lo ofrece) y `NUTRICAN ADULTO RAZA PEQUEÑA X 3 KG` y `PIPETA ANTIPULGAS PERRO` (sin sustituto, el recordatorio se pospone). Activa la revisión de stock y abre las alertas de agotados. |
 
 Perfiles de cliente, para que cada pantalla tenga algo: fieles (compran cada ciclo), regulares (un poco tarde), en riesgo (ya van 3 a 8 semanas tarde), perdidos (dejaron de comprar hace 3 a 8 meses), nuevos (últimos 3 meses), de una sola compra, ocasionales (solo snacks y accesorios) y prospectos sin compras. Un 15 % de los fieles cambia a un sustituto del mismo grupo.
 
 Los clientes del grupo de tratamiento vuelven dentro de la ventana con más frecuencia que los de control, así que el informe incremental muestra una mejora positiva (es un supuesto de la demo, no un resultado).
 
-Después de cargar recalcula ciclos, puntajes y segmentos, llena la bandeja comercial y reconstruye la analítica, sin esperar a las tareas de la noche.
+Después de cargar recalcula ciclos, puntajes y segmentos, llena la bandeja comercial, revisa el stock y reconstruye la analítica, sin esperar a las tareas de la noche.
 
 ## Mismo camino que el historial real
 
