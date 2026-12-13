@@ -2,6 +2,7 @@
 
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Identity\Permissions;
+use App\Domain\Integrations\Mail\StockAlertsMail;
 use App\Domain\Integrations\Models\WebhookDelivery;
 use App\Domain\Integrations\Models\WebhookEndpoint;
 use App\Domain\Repurchase\Models\RepurchaseLink;
@@ -9,6 +10,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 
 /*
 | Phase 6: stock-aware reminders, repurchase links, prices in messages,
@@ -214,6 +216,38 @@ it('opens and resolves out-of-stock alerts with the expected demand', function (
         return $request->header('X-Webhook-Signature')[0] === $signature && $request['event'] === 'stock.alert_opened'
             && $request['data']['product']['sku'] === 'CROQ-A' && $request['tenant'] === 'pets';
     });
+});
+
+it('emails new out-of-stock alerts to the configured recipients, once', function () {
+    Mail::fake();
+    repurchaseSettings($this, ['alert_emails' => [' Compras@Example.com ', 'compras@example.com', 'bodega@example.com']]);
+    ($this->api)()->getJson('/api/repurchase/settings')->assertJsonPath('data.alert_emails', ['compras@example.com', 'bodega@example.com']);
+    stock($this, ['CROQ-A' => 0]);
+
+    ($this->api)()->postJson('/api/stock-alerts/refresh')->assertJsonPath('data.opened', 1);
+    ($this->api)()->postJson('/api/stock-alerts/refresh')->assertJsonPath('data.opened', 0);
+
+    Mail::assertSent(StockAlertsMail::class, 1);
+    Mail::assertSent(StockAlertsMail::class, function (StockAlertsMail $mail) {
+        $html = $mail->render();
+
+        return $mail->hasTo('compras@example.com') && $mail->hasTo('bodega@example.com')
+            && $mail->alerts[0]['name'] === 'Croquetas A 8 kg' && $mail->alerts[0]['accounts'] === 1 && $mail->alerts[0]['units'] === '2'
+            && str_contains($html, 'Croquetas A 8 kg') && str_contains($html, 'Grupo: adulto-8kg')
+            && $mail->envelope()->subject === '1 producto agotado con clientes por recomprar · '.$this->tenant->name;
+    });
+});
+
+it('keeps out-of-stock alerts on screen only without recipients and rejects bad emails', function () {
+    Mail::fake();
+    repurchaseSettings($this);
+    stock($this, ['CROQ-A' => 0]);
+    ($this->api)()->postJson('/api/stock-alerts/refresh')->assertJsonPath('data.opened', 1);
+    Mail::assertNothingSent();
+
+    ($this->api)()->putJson('/api/repurchase/settings', [
+        ...($this->api)()->getJson('/api/repurchase/settings')->json('data'), 'alert_emails' => ['no-es-correo'],
+    ])->assertUnprocessable()->assertJsonPath('errors', fn (array $errors) => str_contains(json_encode($errors, JSON_UNESCAPED_UNICODE), 'no-es-correo no es válido'));
 });
 
 it('retries failing webhooks, turns the endpoint off after too many failures and refuses internal URLs', function () {

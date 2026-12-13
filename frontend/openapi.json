@@ -14428,6 +14428,12 @@
                                                 "delivery_by_zone": {
                                                     "type": "string"
                                                 },
+                                                "alert_emails": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
                                                 "connector": {
                                                     "type": "string"
                                                 },
@@ -14450,6 +14456,7 @@
                                                 "price_list_key",
                                                 "delivery_conditions",
                                                 "delivery_by_zone",
+                                                "alert_emails",
                                                 "connector",
                                                 "reservations_supported"
                                             ]
@@ -14578,6 +14585,12 @@
                                                 "delivery_by_zone": {
                                                     "type": "string"
                                                 },
+                                                "alert_emails": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
                                                 "connector": {
                                                     "type": "string"
                                                 },
@@ -14600,6 +14613,7 @@
                                                 "price_list_key",
                                                 "delivery_conditions",
                                                 "delivery_by_zone",
+                                                "alert_emails",
                                                 "connector",
                                                 "reservations_supported"
                                             ]
@@ -29094,6 +29108,15 @@
                             "maxLength": 500
                         },
                         "maxItems": 200
+                    },
+                    "alert_emails": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "email",
+                            "maxLength": 254
+                        },
+                        "maxItems": 10
                     }
                 },
                 "required": [

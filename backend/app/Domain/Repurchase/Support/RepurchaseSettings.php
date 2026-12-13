@@ -17,12 +17,20 @@ use App\Domain\Tenancy\Models\Tenant;
  * Cart link: cart_url with an {items} placeholder, each item written with
  * item_format ({key} and {quantity}) and joined with item_separator. For
  * example https://tienda.example.com/cart/add?items={items} with {key}:{quantity}.
+ *
+ * Alert emails: who gets an email when out-of-stock alerts open (the store's
+ * purchasing or inventory staff). Empty means alerts stay on screen only.
  */
 final readonly class RepurchaseSettings
 {
     public const OUT_OF_STOCK_ACTIONS = ['substitute', 'postpone'];
 
-    /** @param array<string, string> $deliveryByZone */
+    public const MAX_ALERT_EMAILS = 10;
+
+    /**
+     * @param  array<string, string>  $deliveryByZone
+     * @param  list<string>  $alertEmails
+     */
     public function __construct(
         public bool $stockCheck = false,
         public string $outOfStockAction = 'substitute',
@@ -38,6 +46,7 @@ final readonly class RepurchaseSettings
         public ?string $priceListKey = null,
         public ?string $deliveryConditions = null,
         public array $deliveryByZone = [],
+        public array $alertEmails = [],
     ) {}
 
     public static function of(Tenant $tenant): self
@@ -67,6 +76,7 @@ final readonly class RepurchaseSettings
             priceListKey: self::text($data['price_list_key'] ?? null),
             deliveryConditions: self::text($data['delivery_conditions'] ?? null),
             deliveryByZone: array_filter(array_map(fn ($value) => is_string($value) ? trim($value) : '', $zones), fn (string $value) => $value !== ''),
+            alertEmails: self::emails($data['alert_emails'] ?? []),
         );
     }
 
@@ -88,6 +98,7 @@ final readonly class RepurchaseSettings
             'price_list_key' => $this->priceListKey,
             'delivery_conditions' => $this->deliveryConditions,
             'delivery_by_zone' => (object) $this->deliveryByZone,
+            'alert_emails' => $this->alertEmails,
         ];
     }
 
@@ -107,5 +118,19 @@ final readonly class RepurchaseSettings
     private static function text(mixed $value): ?string
     {
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+
+    /** @return list<string> valid, lowercased, without repeats */
+    private static function emails(mixed $value): array
+    {
+        $emails = [];
+        foreach (is_array($value) ? $value : [] as $email) {
+            $email = is_string($email) ? mb_strtolower(trim($email)) : '';
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false && ! in_array($email, $emails, true)) {
+                $emails[] = $email;
+            }
+        }
+
+        return array_slice($emails, 0, self::MAX_ALERT_EMAILS);
     }
 }

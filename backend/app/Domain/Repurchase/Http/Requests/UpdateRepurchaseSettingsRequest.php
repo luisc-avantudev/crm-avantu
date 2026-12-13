@@ -48,6 +48,17 @@ class UpdateRepurchaseSettingsRequest extends FormRequest
             'delivery_conditions' => ['nullable', 'string', 'max:500'],
             'delivery_by_zone' => ['sometimes', 'array', 'max:200'],
             'delivery_by_zone.*' => ['nullable', 'string', 'max:500'],
+            'alert_emails' => ['sometimes', 'array', 'max:'.RepurchaseSettings::MAX_ALERT_EMAILS],
+            'alert_emails.*' => ['required', 'string', 'email', 'max:254'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'alert_emails.max' => 'Máximo '.RepurchaseSettings::MAX_ALERT_EMAILS.' correos para las alertas.',
+            'alert_emails.*.email' => 'El correo :input no es válido.',
         ];
     }
 

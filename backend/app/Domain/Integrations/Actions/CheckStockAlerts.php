@@ -4,6 +4,7 @@ namespace App\Domain\Integrations\Actions;
 
 use App\Domain\Accounts\Models\Product;
 use App\Domain\Integrations\Connectors\ConnectorManager;
+use App\Domain\Integrations\Mail\StockAlertsMail;
 use App\Domain\Integrations\Models\Integration;
 use App\Domain\Integrations\Models\IntegrationRun;
 use App\Domain\Integrations\Models\StockAlert;
@@ -12,6 +13,8 @@ use App\Domain\Integrations\Webhooks\WebhookPublisher;
 use App\Domain\Repurchase\Support\RepurchaseSettings;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /**
  * Out-of-stock alerts with estimated demand: for every product that customers
@@ -19,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * `horizon` days ago and `horizon` days ahead), asks the connector for stock.
  * A product at or below the low-stock threshold opens an alert with the number
  * of customers and the units they usually buy; it is resolved when stock comes
- * back or the demand goes away. Unknown availability opens nothing.
+ * back or the demand goes away. Unknown availability opens nothing. The
+ * alerts a check opens are emailed to the tenant's alert recipients, once.
  */
 final class CheckStockAlerts
 {
@@ -48,7 +52,7 @@ final class CheckStockAlerts
             return ['opened' => 0, 'resolved' => 0, 'open' => StockAlert::query()->whereNull('resolved_at')->count()];
         }
 
-        $opened = 0;
+        $opened = [];
         $outOfStock = [];
         foreach ($keys as $productId => $key) {
             $availability = $stock[$key] ?? null;
@@ -67,7 +71,7 @@ final class CheckStockAlerts
                 continue;
             }
             $alert = StockAlert::query()->create(['product_id' => $productId, 'store' => '', 'opened_at' => now(), ...$values]);
-            $opened++;
+            $opened[] = $alert;
             $this->webhooks->publish('stock.alert_opened', $this->payload($alert));
         }
 
@@ -77,9 +81,41 @@ final class CheckStockAlerts
             $resolved++;
             $this->webhooks->publish('stock.alert_resolved', $this->payload($alert));
         }
-        $run->update(['finished_at' => now(), 'read' => $keys->count(), 'created' => $opened, 'updated' => $resolved]);
+        $run->update(['finished_at' => now(), 'read' => $keys->count(), 'created' => count($opened), 'updated' => $resolved]);
+        $open = StockAlert::query()->whereNull('resolved_at')->count();
+        $this->email($opened, $settings, $tenant->name, $open);
 
-        return ['opened' => $opened, 'resolved' => $resolved, 'open' => StockAlert::query()->whereNull('resolved_at')->count()];
+        return ['opened' => count($opened), 'resolved' => $resolved, 'open' => $open];
+    }
+
+    /**
+     * One email with the alerts this check opened. A mail failure is reported
+     * but does not undo the check: the alerts stay on screen.
+     *
+     * @param  list<StockAlert>  $opened
+     */
+    private function email(array $opened, RepurchaseSettings $settings, string $tenantName, int $open): void
+    {
+        if ($opened === [] || $settings->alertEmails === []) {
+            return;
+        }
+        $number = fn (float $value) => rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',');
+        $alerts = array_map(function (StockAlert $alert) use ($number) {
+            $alert->load('product:id,name,sku,substitute_group');
+
+            return [
+                'name' => (string) $alert->product?->name, 'sku' => $alert->product?->sku, 'group' => $alert->product?->substitute_group,
+                'quantity' => $alert->quantity === null ? '—' : $number((float) $alert->quantity),
+                'accounts' => $alert->demand_accounts, 'units' => $number((float) $alert->demand_units),
+            ];
+        }, $opened);
+        usort($alerts, fn (array $a, array $b) => $b['accounts'] <=> $a['accounts']);
+
+        try {
+            Mail::to($settings->alertEmails)->send(new StockAlertsMail($tenantName, $alerts, $settings->demandHorizonDays, $open));
+        } catch (Throwable $error) {
+            report($error);
+        }
     }
 
     /** @return array<int, array{accounts: int, units: float}> by product id */

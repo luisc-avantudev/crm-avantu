@@ -3552,6 +3552,7 @@ export interface components {
             price_list_key?: string | null;
             delivery_conditions?: string | null;
             delivery_by_zone?: (string | null)[];
+            alert_emails?: string[];
         };
         /** UpdateTenantRequest */
         UpdateTenantRequest: {
@@ -9701,6 +9702,7 @@ export interface operations {
                             price_list_key: string | null;
                             delivery_conditions: string | null;
                             delivery_by_zone: string;
+                            alert_emails: string[];
                             connector: string;
                             reservations_supported: boolean;
                         };
@@ -9759,6 +9761,7 @@ export interface operations {
                             price_list_key: string | null;
                             delivery_conditions: string | null;
                             delivery_by_zone: string;
+                            alert_emails: string[];
                             connector: string;
                             reservations_supported: boolean;
                         };
