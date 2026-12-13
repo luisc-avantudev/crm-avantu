@@ -756,10 +756,16 @@ function Repurchase() {
           <form className="space-y-5" onSubmit={saveSettings}>
             <fieldset className="grid gap-3 rounded-lg border border-line p-4 sm:grid-cols-2">
               <legend className="px-1 text-sm font-medium text-ink">Stock</legend>
-              <label className="flex items-center gap-2 font-medium sm:col-span-2">
-                <input type="checkbox" name="stock_check" defaultChecked={settings.stock_check} /> Consultar el stock antes de
-                cada recordatorio
-              </label>
+              <div className="sm:col-span-2">
+                <label className="flex items-center gap-2 font-medium">
+                  <input type="checkbox" name="stock_check" defaultChecked={settings.stock_check} /> Consultar el stock antes de
+                  cada recordatorio
+                </label>
+                <p className="mt-1 text-xs text-muted">
+                  El CRM revisa el inventario al programar cada recordatorio y otra vez justo antes de enviarlo. Apagado, los
+                  recordatorios salen sin mirar el stock.
+                </p>
+              </div>
               <label className="field sm:col-span-2">
                 Si el producto está agotado
                 <Select
@@ -770,6 +776,10 @@ function Repurchase() {
                   ]}
                   defaultValue={settings.out_of_stock_action}
                 />
+                <span className="text-xs text-muted">
+                  Sustituto: se ofrece otro producto disponible del mismo grupo de sustitutos (primero la misma marca). Posponer:
+                  el recordatorio espera a que vuelva el stock.
+                </span>
               </label>
               <label className="field">
                 Posponer cada vez (días)
@@ -782,6 +792,9 @@ function Repurchase() {
                   required
                   defaultValue={settings.postpone_days}
                 />
+                <span className="text-xs text-muted">
+                  Cada cuántos días se vuelve a revisar un recordatorio pospuesto por falta de stock.
+                </span>
               </label>
               <label className="field">
                 Suprimir después de (días)
@@ -794,6 +807,9 @@ function Repurchase() {
                   required
                   defaultValue={settings.max_postpone_days}
                 />
+                <span className="text-xs text-muted">
+                  Si pasado este tiempo el producto sigue agotado, el recordatorio se cancela para no llegar tarde.
+                </span>
                 <FieldError message={settingsAction.error?.field("max_postpone_days")} />
               </label>
               <label className="field">
@@ -807,6 +823,9 @@ function Repurchase() {
                   required
                   defaultValue={settings.low_stock_threshold}
                 />
+                <span className="text-xs text-muted">
+                  Con este stock o menos el producto cuenta como agotado. 0: solo cuando no queda nada; súbelo para avisar antes.
+                </span>
               </label>
               <label className="field">
                 Demanda de los próximos (días)
@@ -819,6 +838,9 @@ function Repurchase() {
                   required
                   defaultValue={settings.demand_horizon_days}
                 />
+                <span className="text-xs text-muted">
+                  Para las alertas: clientes cuya fecha estimada de recompra cae entre estos días atrás y estos días adelante.
+                </span>
               </label>
               <label className="field sm:col-span-2">
                 Enviar las alertas de agotados a
@@ -877,6 +899,7 @@ function Repurchase() {
                   maxLength={5}
                   defaultValue={settings.item_separator}
                 />
+                <span className="text-xs text-muted">Qué va entre un producto y otro en el enlace, por ejemplo una coma.</span>
               </label>
               <label className="field">
                 Página de la tienda (enlaces vencidos)
@@ -887,6 +910,7 @@ function Repurchase() {
                   placeholder="https://"
                   defaultValue={settings.store_url ?? ""}
                 />
+                <span className="text-xs text-muted">A dónde lleva un enlace de recompra que ya venció.</span>
                 <FieldError message={settingsAction.error?.field("store_url")} />
               </label>
               <label className="field">
@@ -900,6 +924,9 @@ function Repurchase() {
                   required
                   defaultValue={settings.link_days}
                 />
+                <span className="text-xs text-muted">
+                  Cuántos días funciona el enlace que recibe el cliente; después lleva a la página de la tienda.
+                </span>
               </label>
             </fieldset>
             <fieldset className="grid gap-3 rounded-lg border border-line p-4 sm:grid-cols-2">
@@ -913,7 +940,10 @@ function Repurchase() {
                   placeholder="La más antigua activa"
                   defaultValue={settings.price_list_key ?? ""}
                 />
-                <span className="text-xs text-muted">Solo con el conector de inventario cargado al CRM.</span>
+                <span className="text-xs text-muted">
+                  De qué lista sale el precio normal de los mensajes; una lista activa con precio menor se muestra como promoción.
+                  Solo aplica cuando los precios están cargados en el CRM.
+                </span>
               </label>
               <label className="field">
                 Condiciones de domicilio
@@ -924,6 +954,9 @@ function Repurchase() {
                   placeholder="Domicilio gratis desde $100.000"
                   defaultValue={settings.delivery_conditions ?? ""}
                 />
+                <span className="text-xs text-muted">
+                  Texto general para la variable {"{{ delivery.conditions }}"} de las plantillas.
+                </span>
               </label>
               <label className="field sm:col-span-2">
                 Condiciones por zona (una por línea, Zona: texto)
@@ -934,6 +967,9 @@ function Repurchase() {
                     .map(([zone, text]) => `${zone}: ${text}`)
                     .join("\n")}
                 />
+                <span className="text-xs text-muted">
+                  Reemplaza el texto general según la zona de la cuenta, por ejemplo «Chía: domicilio gratis desde $150.000».
+                </span>
               </label>
             </fieldset>
             <ModalActions
