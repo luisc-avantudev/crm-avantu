@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
-import { ActionButton, FieldError } from "@/components/ui/feedback";
+import { ActionButton, FieldError, FullScreenLoader } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
@@ -216,6 +216,8 @@ function Analytics() {
       {tab === "mensual" && <MonthlyPanel months={months} tenant={tenant} actions={exportButton("monthly")} />}
       {tab === "cohortes" && <CohortPanel cohorts={cohorts} actions={exportButton("cohorts")} />}
       {tab === "segmentos" && <TransitionPanel matrix={matrix} actions={exportButton("transitions")} />}
+
+      <FullScreenLoader show={exportAction.pending} label="Generando el CSV…" />
 
       <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} busy={settingsAction.pending} title="Definiciones de las métricas" description="Cambian cómo se cuentan las métricas en el próximo cálculo.">
         {settings && (
