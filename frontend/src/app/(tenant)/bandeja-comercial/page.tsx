@@ -249,20 +249,23 @@ function CommercialInbox() {
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {QUEUES.map((item) => (
-          <button
-            key={item.value}
-            type="button"
-            onClick={() => setQueue(queue === item.value ? "" : item.value)}
-            disabled={loading}
-            aria-pressed={queue === item.value}
-            className={`card p-4 text-left transition ${queue === item.value ? "ring-2 ring-accent-400" : "hover:border-brand-300"}`}
-          >
-            <span className="block text-sm text-muted">{item.label}</span>
-            <span className="mt-1 block font-display text-3xl text-ink">{counts ? counts[item.value] : "—"}</span>
-            <span className="mt-1 block text-xs text-muted">{item.description}</span>
-          </button>
-        ))}
+        {QUEUES.map((item) => {
+          const selected = queue === item.value;
+          return (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => setQueue(selected ? "" : item.value)}
+              disabled={loading}
+              aria-pressed={selected}
+              className={`card p-4 text-left transition ${selected ? "border-brand-800 bg-brand-800 shadow-md" : "hover:border-brand-300 hover:bg-brand-50"}`}
+            >
+              <span className={`block text-sm ${selected ? "text-accent-300" : "text-muted"}`}>{item.label}</span>
+              <span className={`mt-1 block font-display text-3xl ${selected ? "text-white" : "text-ink"}`}>{counts ? counts[item.value] : "—"}</span>
+              <span className={`mt-1 block text-xs ${selected ? "text-brand-100" : "text-muted"}`}>{item.description}</span>
+            </button>
+          );
+        })}
       </div>
 
       <Panel title="Filtros" bodyClassName="p-4">
