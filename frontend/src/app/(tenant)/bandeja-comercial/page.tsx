@@ -1,12 +1,12 @@
 "use client";
 
 import { BriefcaseBusiness, CheckCircle2, RefreshCw, Settings2 } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
-import { ActionButton, FieldError } from "@/components/ui/feedback";
+import { ActionButton, FieldError, FullScreenLoader } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
@@ -93,6 +93,8 @@ function CommercialInbox() {
   const [settings, setSettings] = useState<InboxSettings | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const request = useRef(0);
   const outcomeAction = useAction();
   const settingsAction = useAction();
 
@@ -103,13 +105,19 @@ function CommercialInbox() {
     if (product) params.set("product_id", product);
     if (segment) params.set("segment_id", segment);
     if (advisor) params.set("assigned_to", advisor);
+    const current = ++request.current;
+    setLoading(true);
     try {
       const result = await requestApi<{ data: Task[]; meta: { queues: Record<Queue, number> } }>(`/commercial/inbox?${params}`);
+      if (current !== request.current) return;
       setTasks(result.data);
       setCounts(result.meta.queues);
     } catch (caught) {
+      if (current !== request.current) return;
       setTasks([]);
       toast.error(errorMessage(caught, "No se pudo cargar la bandeja."));
+    } finally {
+      if (current === request.current) setLoading(false);
     }
   }, [status, queue, channel, product, segment, advisor]);
 
@@ -206,6 +214,7 @@ function CommercialInbox() {
 
   return (
     <div className="space-y-6">
+      <FullScreenLoader show={loading} label="Cargando seguimientos…" />
       <PageHeader
         title="Bandeja comercial"
         description="Seguimientos sugeridos para tus asesores, ordenados por la prioridad de cada cuenta."
@@ -230,6 +239,7 @@ function CommercialInbox() {
             key={item.value}
             type="button"
             onClick={() => setQueue(queue === item.value ? "" : item.value)}
+            disabled={loading}
             aria-pressed={queue === item.value}
             className={`card p-4 text-left transition ${queue === item.value ? "ring-2 ring-accent-400" : "hover:border-brand-300"}`}
           >

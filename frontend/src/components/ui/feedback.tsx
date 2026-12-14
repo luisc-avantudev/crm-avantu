@@ -75,3 +75,19 @@ export function LoadingOverlay({ show, label = "Consultando…" }: { show: boole
     </div>
   );
 }
+
+/** Covers the whole screen while something the user asked for loads, so they wait instead of clicking again. */
+export function FullScreenLoader({ show, label = "Cargando…" }: { show: boolean; label?: string }) {
+  if (!show) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-white/60 backdrop-blur-[1px]"
+      role="status"
+      aria-live="polite"
+    >
+      <span className="flex items-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 text-sm font-medium text-brand-700 shadow-md">
+        <Spinner className="size-4" /> {label}
+      </span>
+    </div>
+  );
+}

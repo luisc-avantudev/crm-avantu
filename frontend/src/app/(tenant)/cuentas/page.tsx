@@ -10,7 +10,7 @@ import { AccountCyclesPanel } from "@/components/insights/AccountCyclesPanel";
 import { RecordFields, readRecordFields } from "@/components/objects/RecordFields";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
-import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
+import { ActionButton, FieldError, FullScreenLoader, SkeletonRows } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
@@ -538,17 +538,7 @@ function AccountsScreen() {
 
   return (
     <div className={`space-y-6 ${selected || openId ? "" : "screen-fit"}`}>
-      {opening && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-white/60 backdrop-blur-[1px]"
-          role="status"
-          aria-live="polite"
-        >
-          <span className="flex items-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 text-sm font-medium text-brand-700 shadow-md">
-            <Spinner className="size-4" /> Abriendo cuenta…
-          </span>
-        </div>
-      )}
+      <FullScreenLoader show={opening} label="Abriendo cuenta…" />
       <PageHeader
         title="Cuentas"
         description="Personas y empresas en una ficha común, con sus contactos asociados."
