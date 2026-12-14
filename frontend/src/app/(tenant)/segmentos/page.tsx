@@ -1,7 +1,8 @@
 "use client";
 
 import { Plus, RefreshCw, Trash2, Users } from "lucide-react";
-import { type FormEvent, Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { type FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { RequirePermission } from "@/components/RequirePermission";
@@ -9,6 +10,7 @@ import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
+import { Pager } from "@/components/ui/Pager";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
@@ -65,6 +67,11 @@ function SegmentsScreen() {
   const [loadError, setLoadError] = useState("");
   const [selected, setSelected] = useState<Segment | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
+  const [memberMeta, setMemberMeta] = useState<{ page: number; lastPage: number; total: number } | null>(null);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [membersLoading, setMembersLoading] = useState(false);
+  const memberRequest = useRef(0);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [name, setName] = useState("");
   const [ruleOp, setRuleOp] = useState<"and" | "or">("and");
   const [conditions, setConditions] = useState<Condition[]>([newCondition()]);
@@ -98,16 +105,42 @@ function SegmentsScreen() {
     void load();
   }, [load]);
 
+  const loadMembers = async (segment: Segment, page: number, search: string) => {
+    const request = ++memberRequest.current;
+    setMembersLoading(true);
+    try {
+      const query = new URLSearchParams({ page: String(page) });
+      if (search.trim()) query.set("search", search.trim());
+      const result = await requestApi<{ data: Member[]; current_page: number; last_page: number; total: number }>(
+        `/segments/${segment.id}/members?${query}`,
+      );
+      if (request !== memberRequest.current) return;
+      setMembers(result.data);
+      setMemberMeta({ page: result.current_page, lastPage: result.last_page, total: result.total });
+    } catch (caught) {
+      if (request !== memberRequest.current) return;
+      setMembers([]);
+      setMemberMeta(null);
+      toast.error(errorMessage(caught, "No se pudieron cargar las cuentas del segmento."));
+    } finally {
+      if (request === memberRequest.current) setMembersLoading(false);
+    }
+  };
+
   const choose = async (segment: Segment) => {
     setSelected(segment);
     setMembers(null);
-    try {
-      const result = await requestApi<{ data: Member[] }>(`/segments/${segment.id}/members`);
-      setMembers(result.data);
-    } catch (caught) {
-      setMembers([]);
-      toast.error(errorMessage(caught, "No se pudieron cargar las cuentas del segmento."));
-    }
+    setMemberMeta(null);
+    setMemberSearch("");
+    await loadMembers(segment, 1, "");
+  };
+
+  const searchMembers = (value: string) => {
+    setMemberSearch(value);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    if (!selected) return;
+    const segment = selected;
+    searchTimer.current = setTimeout(() => void loadMembers(segment, 1, value), 300);
   };
 
   const closeCreate = () => {
@@ -258,28 +291,62 @@ function SegmentsScreen() {
           <div>
             {selected ? (
               <>
-                <h3 className="mb-3 font-semibold">{selected.name} · cuentas actuales</h3>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="font-semibold">
+                    {selected.name} · cuentas actuales
+                    {memberMeta && <span className="ml-2 text-sm font-normal text-muted">({memberMeta.total})</span>}
+                  </h3>
+                  <input
+                    className="input w-72"
+                    type="search"
+                    aria-label="Buscar cuenta en el segmento"
+                    placeholder="Buscar nombre, correo o documento…"
+                    value={memberSearch}
+                    onChange={(event) => searchMembers(event.target.value)}
+                  />
+                </div>
                 {members === null && (
                   <p className="flex items-center gap-2 text-sm text-muted">
                     <Spinner /> Cargando cuentas…
                   </p>
                 )}
-                {members?.map((member) => (
-                  <div key={member.id} className="flex items-center gap-3 border-b border-line py-2">
-                    <Users className="size-4 text-muted" aria-hidden="true" />
-                    <span>{member.account?.name ?? "Cuenta eliminada"}</span>
-                    <span className="ml-auto text-xs text-muted">
-                      {member.account?.email || member.account?.phone || member.account?.type}
-                    </span>
-                  </div>
-                ))}
+                <div
+                  className={`table-scroll-capped transition-opacity ${membersLoading && members !== null ? "opacity-60" : ""}`}
+                >
+                  {members?.map((member) => (
+                    <div key={member.id} className="flex items-center gap-3 border-b border-line py-2">
+                      <Users className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                      {member.account ? (
+                        <Link href={`/cuentas?cuenta=${member.account.id}`} className="hover:text-brand-700 hover:underline">
+                          {member.account.name}
+                        </Link>
+                      ) : (
+                        <span>Cuenta eliminada</span>
+                      )}
+                      <span className="ml-auto truncate text-xs text-muted">
+                        {member.account?.email || member.account?.phone || member.account?.type}
+                      </span>
+                    </div>
+                  ))}
+                </div>
                 {members?.length === 0 && (
                   <p className="text-sm text-muted">
-                    {selected.evaluated_at ? "El segmento no tiene cuentas actuales." : "El segmento aún no se ha evaluado."}
+                    {memberSearch.trim()
+                      ? "Ninguna cuenta del segmento coincide con la búsqueda."
+                      : selected.evaluated_at
+                        ? "El segmento no tiene cuentas actuales."
+                        : "El segmento aún no se ha evaluado."}
                   </p>
                 )}
-                {members !== null && members.length >= 50 && (
-                  <p className="mt-2 text-xs text-muted">Se muestran las 50 cuentas que entraron más recientemente.</p>
+                {memberMeta && (
+                  <Pager
+                    page={memberMeta.page}
+                    lastPage={memberMeta.lastPage}
+                    total={memberMeta.total}
+                    noun="cuentas"
+                    loading={membersLoading}
+                    onPage={(page) => void loadMembers(selected, page, memberSearch)}
+                  />
                 )}
               </>
             ) : (
