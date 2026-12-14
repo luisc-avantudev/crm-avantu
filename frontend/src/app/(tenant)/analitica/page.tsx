@@ -1,7 +1,8 @@
 "use client";
 
 import { ChartColumn, Download, FlaskConical, Grid3x3, Lock, RefreshCw, Settings2, Users } from "lucide-react";
-import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { type FormEvent, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { RequirePermission } from "@/components/RequirePermission";
@@ -10,6 +11,7 @@ import { ActionButton, FieldError } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
+import { Tabs } from "@/components/ui/Tabs";
 import { decodePeriod, monthLabel, percentChange, periodOptions, share } from "@/lib/analytics";
 import { downloadApi, errorMessage, requestApi } from "@/lib/api/client";
 import { formatDateTime, formatMoney, formatNumber, type RegionalSettings } from "@/lib/format";
@@ -70,12 +72,23 @@ export default function AnalyticsPage() {
 
   return (
     <RequirePermission permission="accounts.view">
-      <Analytics />
+      <Suspense>
+        <Analytics />
+      </Suspense>
     </RequirePermission>
   );
 }
 
+const TABS = ["incremental", "recompra", "mensual", "cohortes", "segmentos"] as const;
+type TabKey = (typeof TABS)[number];
+
 function Analytics() {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const requestedTab = params.get("tab");
+  const tab: TabKey = TABS.includes(requestedTab as TabKey) ? (requestedTab as TabKey) : "incremental";
+  const showTab = (next: string) => router.replace(next === "incremental" ? pathname : `${pathname}?tab=${next}`, { scroll: false });
   const { tenant } = useTenantSession();
   const canManage = useCan("accounts.manage");
   const periods = useMemo(() => periodOptions(new Date(), tenant.timezone), [tenant.timezone]);
@@ -185,11 +198,24 @@ function Analytics() {
           : "La analítica aún no se ha calculado. Se calcula cada noche, o usa «Actualizar ahora»."}
       </Notice>
 
-      <IncrementalPanel report={report} tenant={tenant} actions={exportButton("report")} />
-      <SummaryPanel months={months} settings={settings} tenant={tenant} />
-      <MonthlyPanel months={months} tenant={tenant} actions={exportButton("monthly")} />
-      <CohortPanel cohorts={cohorts} actions={exportButton("cohorts")} />
-      <TransitionPanel matrix={matrix} actions={exportButton("transitions")} />
+      <Tabs
+        label="Secciones de analítica"
+        value={tab}
+        onChange={showTab}
+        tabs={[
+          { value: "incremental", label: "Resultado incremental" },
+          { value: "recompra", label: "Recompra y embudo" },
+          { value: "mensual", label: "Comparativo mensual" },
+          { value: "cohortes", label: "Cohortes" },
+          { value: "segmentos", label: "Migración entre segmentos" },
+        ]}
+      />
+
+      {tab === "incremental" && <IncrementalPanel report={report} tenant={tenant} actions={exportButton("report")} />}
+      {tab === "recompra" && <SummaryPanel months={months} settings={settings} tenant={tenant} />}
+      {tab === "mensual" && <MonthlyPanel months={months} tenant={tenant} actions={exportButton("monthly")} />}
+      {tab === "cohortes" && <CohortPanel cohorts={cohorts} actions={exportButton("cohorts")} />}
+      {tab === "segmentos" && <TransitionPanel matrix={matrix} actions={exportButton("transitions")} />}
 
       <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} busy={settingsAction.pending} title="Definiciones de las métricas" description="Cambian cómo se cuentan las métricas en el próximo cálculo.">
         {settings && (
