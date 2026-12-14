@@ -11007,7 +11007,10 @@ export interface operations {
     };
     "segment.members": {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number;
+            };
             header: {
                 /** @description Tenant slug (the subdomain the front is served from). */
                 "X-Tenant": string;

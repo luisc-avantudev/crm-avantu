@@ -81,6 +81,8 @@ it('estimates product cycles, scores and segments from purchase history', functi
     ]]])->assertCreated()->json('data.id');
     ($this->api)()->postJson("/api/segments/{$segment}/evaluate")->assertOk()->assertJsonPath('data.members_count', 1);
     ($this->api)()->getJson("/api/segments/{$segment}/members")->assertOk()->assertJsonPath('data.0.account.name', 'Ana Pérez');
+    ($this->api)()->getJson("/api/segments/{$segment}/members?search=ana")->assertOk()->assertJsonPath('total', 1);
+    ($this->api)()->getJson("/api/segments/{$segment}/members?search=bruno")->assertOk()->assertJsonPath('total', 0);
     ($this->api)()->postJson('/api/segments', ['key' => 'at-risk', 'name' => 'Duplicado'])->assertUnprocessable();
 
     ($this->api)()->getJson('/api/insights/backtest')->assertOk()->assertJsonPath('data.evaluated_purchases', 3);

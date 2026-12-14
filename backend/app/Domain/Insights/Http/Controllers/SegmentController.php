@@ -10,6 +10,7 @@ use App\Domain\Insights\Segments\SegmentFields;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -64,15 +65,31 @@ class SegmentController extends Controller
         return response()->noContent();
     }
 
-    /** @return LengthAwarePaginator<int, SegmentMembership> */
-    public function members(Segment $segment): LengthAwarePaginator
+    /**
+     * Current accounts of the segment, newest first, 50 per page. `search`
+     * filters by account name, email, phone or document.
+     *
+     * @return LengthAwarePaginator<int, SegmentMembership>
+     */
+    public function members(Request $request, Segment $segment): LengthAwarePaginator
     {
         $this->guard();
+        $request->validate(['search' => ['nullable', 'string', 'max:120']]);
+        $search = $request->string('search')->trim()->toString();
 
         return $segment->memberships()->whereNull('exited_at')
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $like = '%'.addcslashes($search, '%_\\').'%';
+                $query->whereHas('account', fn (Builder $account) => $account->where(fn (Builder $match) => $match
+                    ->where('name', 'ILIKE', $like)
+                    ->orWhere('email', 'ILIKE', $like)
+                    ->orWhere('phone', 'ILIKE', $like)
+                    ->orWhere('document_number', 'ILIKE', $like)));
+            })
             ->with('account:id,name,type,email,phone')
             ->orderByDesc('entered_at')
-            ->paginate(50);
+            ->paginate(50)
+            ->withQueryString();
     }
 
     public function evaluate(Segment $segment, EvaluateSegment $evaluate): JsonResponse
