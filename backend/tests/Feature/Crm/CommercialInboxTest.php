@@ -87,6 +87,30 @@ it('records the contact outcome and schedules a follow-up', function () {
     actingInTenant($member, $this->tenant)->putJson('/api/commercial/inbox-settings', [])->assertForbidden();
 });
 
+it('records a customer who bought elsewhere or asked to be contacted later', function () {
+    asTenant($this->tenant, fn () => app(GenerateCommercialTasks::class)->handle());
+    $tasks = collect(($this->api)()->getJson('/api/commercial/inbox')->json('data'))->keyBy('account_name');
+
+    // Bruno bought it from a competitor: the task closes as a lost sale.
+    ($this->api)()->postJson("/api/commercial/activities/{$tasks['Bruno']['id']}/outcome", ['outcome' => 'bought_elsewhere', 'outcome_note' => 'Lo compró en el supermercado'])
+        ->assertOk()->assertJsonPath('data.outcome', 'bought_elsewhere');
+
+    // Ana asks to be called after payday: a date is required and a new task opens that day.
+    ($this->api)()->postJson("/api/commercial/activities/{$tasks['Ana']['id']}/outcome", ['outcome' => 'postponed'])->assertUnprocessable();
+    ($this->api)()->postJson("/api/commercial/activities/{$tasks['Ana']['id']}/outcome", ['outcome' => 'postponed', 'follow_up_at' => '2026-12-15 09:00:00'])
+        ->assertOk()->assertJsonPath('data.outcome', 'postponed');
+
+    $open = collect(($this->api)()->getJson('/api/commercial/inbox')->json('data'));
+    expect($open->pluck('account_name')->sort()->values()->all())->toBe(['Ana', 'Carla'])
+        ->and($open->firstWhere('account_name', 'Ana')['title'])->toStartWith('Aplazado por el cliente:')
+        ->and($open->firstWhere('account_name', 'Ana')['due_at'])->toStartWith('2026-12-15');
+    expect(collect(($this->api)()->getJson('/api/commercial/inbox?status=completed')->json('data'))->pluck('outcome', 'account_name')->all())
+        ->toMatchArray(['Bruno' => 'bought_elsewhere', 'Ana' => 'postponed']);
+
+    // Nothing new is generated for the same cycle the next morning.
+    expect(asTenant($this->tenant, fn () => app(GenerateCommercialTasks::class)->handle()))->toBe(0);
+});
+
 it('never shows another tenant tasks', function () {
     asTenant($this->tenant, fn () => app(GenerateCommercialTasks::class)->handle());
     $task = asTenant($this->tenant, fn () => AccountActivity::query()->firstOrFail());

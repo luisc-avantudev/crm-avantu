@@ -26,6 +26,14 @@ use Laravel\Pennant\Feature;
  */
 class CommercialInboxController extends Controller
 {
+    /**
+     * What an advisor records after a contact. bought_elsewhere: the customer
+     * already bought it from someone else (closes the product's other reminders,
+     * and counts as a lost sale). postponed: the customer asked to be contacted
+     * later; like follow_up, it needs a date and opens a new task for it.
+     */
+    public const OUTCOMES = ['contacted', 'no_answer', 'purchase', 'bought_elsewhere', 'postponed', 'follow_up', 'not_interested'];
+
     private const RELATIONS = ['account:id,name', 'actor:id,name', 'assignee:id,name', 'product:id,name', 'segment:id,name'];
 
     public function index(Request $request): AnonymousResourceCollection
@@ -69,9 +77,9 @@ class CommercialInboxController extends Controller
     {
         $this->guard(manage: true);
         $data = $request->validate([
-            'outcome' => ['required', Rule::in(['contacted', 'no_answer', 'purchase', 'follow_up', 'not_interested'])],
+            'outcome' => ['required', Rule::in(self::OUTCOMES)],
             'outcome_note' => ['sometimes', 'nullable', 'string', 'max:5000'],
-            'follow_up_at' => ['required_if:outcome,follow_up', 'nullable', 'date', 'after:now'],
+            'follow_up_at' => ['required_if:outcome,follow_up,postponed', 'nullable', 'date', 'after:now'],
             'assigned_to' => ['sometimes', 'nullable', 'integer', $this->memberRule()],
             'channel' => ['sometimes', 'nullable', Rule::in(InboxSettings::CHANNELS)],
         ]);
@@ -88,20 +96,23 @@ class CommercialInboxController extends Controller
                 'outcome' => $data['outcome'], 'outcome_note' => $data['outcome_note'] ?? null, 'completed_at' => now(),
                 'assigned_to' => $assignee, 'channel' => $channel,
             ]);
-            if ($data['outcome'] === 'follow_up') {
+            if (in_array($data['outcome'], ['follow_up', 'postponed'], true)) {
+                // A follow-up the advisor schedules, or the date the customer asked to be contacted again.
                 AccountActivity::query()->create([
                     'account_id' => $record->account_id, 'actor_id' => $user->id, 'assigned_to' => $assignee,
                     'product_id' => $record->product_id, 'segment_id' => $record->segment_id, 'channel' => $channel, 'queue' => $record->queue,
-                    'type' => 'task', 'title' => 'Seguimiento: '.$record->title, 'description' => $data['outcome_note'] ?? $record->description,
+                    'type' => 'task', 'title' => ($data['outcome'] === 'postponed' ? 'Aplazado por el cliente: ' : 'Seguimiento: ').$record->title, 'description' => $data['outcome_note'] ?? $record->description,
                     'occurred_at' => now(), 'due_at' => $data['follow_up_at'],
                 ]);
             }
-            if ($data['outcome'] === 'purchase') {
-                // Other reminders for the same product are no longer needed.
+            if (in_array($data['outcome'], ['purchase', 'bought_elsewhere'], true)) {
+                // Other reminders for the same product are no longer needed: the customer already has it.
                 AccountActivity::query()->where('account_id', $record->account_id)->where('type', 'task')->whereNull('completed_at')
                     ->where('source_key', 'like', 'replenishment-cycle:%')
                     ->when($record->product_id !== null, fn ($q) => $q->where('product_id', $record->product_id))
-                    ->update(['completed_at' => now(), 'outcome' => 'purchase', 'outcome_note' => 'Compra registrada durante el contacto.']);
+                    ->update(['completed_at' => now(), 'outcome' => $data['outcome'], 'outcome_note' => $data['outcome'] === 'purchase'
+                        ? 'Compra registrada durante el contacto.'
+                        : 'El cliente compró en otro lugar.']);
             }
 
             return $record;

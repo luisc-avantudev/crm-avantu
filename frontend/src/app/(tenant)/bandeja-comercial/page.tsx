@@ -65,12 +65,27 @@ const CHANNELS = [
   { value: "sms", label: "SMS" },
 ];
 const OUTCOMES = [
-  { value: "contacted", label: "Contactado" },
-  { value: "no_answer", label: "Sin respuesta" },
-  { value: "purchase", label: "Ya compró" },
-  { value: "follow_up", label: "Programar seguimiento" },
-  { value: "not_interested", label: "No interesado" },
+  { value: "contacted", label: "Contactado", description: "Se habló con el cliente; la tarea se cierra." },
+  { value: "no_answer", label: "Sin respuesta", description: "No contestó; la tarea se cierra." },
+  {
+    value: "purchase",
+    label: "Ya compró",
+    description: "Compró con nosotros; se cierran también los otros recordatorios de este producto.",
+  },
+  {
+    value: "bought_elsewhere",
+    label: "Compró en otro lugar",
+    description: "Ya lo compró en otro lado (venta perdida); se cierran los otros recordatorios de este producto.",
+  },
+  {
+    value: "postponed",
+    label: "Aplaza",
+    description: "El cliente pide que lo contacten más adelante; se abre una tarea nueva en la fecha que indique.",
+  },
+  { value: "follow_up", label: "Programar seguimiento", description: "El asesor decide volver a contactarlo; se abre una tarea nueva." },
+  { value: "not_interested", label: "No interesado", description: "No quiere el producto; la tarea se cierra." },
 ];
+const needsDate = (value: string) => value === "follow_up" || value === "postponed";
 const label = (list: { value: string; label: string }[], value: string | null) => list.find((item) => item.value === value)?.label ?? value;
 
 function CommercialInbox() {
@@ -173,7 +188,7 @@ function CommercialInbox() {
       outcome_note: String(form.get("outcome_note") ?? "") || null,
       channel: String(form.get("channel") ?? "") || undefined,
       assigned_to: assignee ? Number(assignee) : undefined,
-      follow_up_at: outcome === "follow_up" ? String(form.get("follow_up_at") ?? "") : undefined,
+      follow_up_at: needsDate(outcome) ? String(form.get("follow_up_at") ?? "") : undefined,
     };
     const ok = await outcomeAction.run(() => requestApi(`/commercial/activities/${current.id}/outcome`, { method: "POST", body: JSON.stringify(body) }), {
       success: "Resultado registrado.",
@@ -321,6 +336,7 @@ function CommercialInbox() {
             <label className="field sm:col-span-2">
               Resultado
               <Select aria-label="Resultado" options={OUTCOMES} value={outcome} onChange={setOutcome} />
+              <span className="text-xs text-muted">{OUTCOMES.find((item) => item.value === outcome)?.description}</span>
               <FieldError message={outcomeAction.error?.field("outcome")} />
             </label>
             <label className="field">
@@ -332,9 +348,9 @@ function CommercialInbox() {
               <Select name="assigned_to" options={[{ value: "", label: "Sin asignar" }, ...advisorOptions]} defaultValue={current.assigned_to ? String(current.assigned_to) : ""} />
               <FieldError message={outcomeAction.error?.field("assigned_to")} />
             </label>
-            {outcome === "follow_up" && (
+            {needsDate(outcome) && (
               <label className="field sm:col-span-2">
-                Fecha del seguimiento
+                {outcome === "postponed" ? "Contactar de nuevo el" : "Fecha del seguimiento"}
                 <input className="input" type="datetime-local" name="follow_up_at" required />
                 <FieldError message={outcomeAction.error?.field("follow_up_at")} />
               </label>

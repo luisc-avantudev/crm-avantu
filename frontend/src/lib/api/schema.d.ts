@@ -5648,7 +5648,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    outcome: "contacted" | "no_answer" | "purchase" | "follow_up" | "not_interested";
+                    outcome: "contacted" | "no_answer" | "purchase" | "bought_elsewhere" | "postponed" | "follow_up" | "not_interested";
                     outcome_note?: string | null;
                     /** Format: date-time */
                     follow_up_at?: string | null;

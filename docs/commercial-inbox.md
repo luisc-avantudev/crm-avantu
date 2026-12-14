@@ -17,7 +17,7 @@ Los ajustes viven en `tenants.settings.commercial_inbox` (valores por defecto en
 
 - `GET /api/commercial/inbox`: filtros `queue`, `status` (`open`, `overdue`, `completed`, `all`), `assigned_to`, `channel`, `product_id` y `segment_id`. `meta.queues` trae el número de tareas abiertas por bandeja.
 - `POST /api/commercial/inbox/generate`: genera las tareas de hoy (requiere `accounts.manage`).
-- `POST /api/commercial/activities/{activity}/outcome`: registra `contacted`, `no_answer`, `purchase`, `follow_up` o `not_interested`, nota, canal y asesor. `follow_up` exige `follow_up_at` y crea una tarea nueva vinculada a la misma cuenta, producto y segmento.
+- `POST /api/commercial/activities/{activity}/outcome`: registra `contacted`, `no_answer`, `purchase`, `bought_elsewhere` (compró en otro lugar), `postponed` (el cliente aplaza), `follow_up` o `not_interested`, nota, canal y asesor. `follow_up` y `postponed` exigen `follow_up_at` y crean una tarea nueva vinculada a la misma cuenta, producto y segmento (la de `postponed` se titula "Aplazado por el cliente: …"). `purchase` y `bought_elsewhere` cierran además los demás recordatorios abiertos del mismo producto; `bought_elsewhere` queda como venta perdida.
 - `GET` y `PUT /api/commercial/inbox-settings`: reglas de las bandejas, canal (`phone`, `email`, `sms`, `whatsapp`) y asesor por defecto. El asesor debe pertenecer al tenant.
 
 Todos los endpoints requieren el módulo `b2c` y permisos de cuentas. Pruebas: `backend/tests/Feature/Crm/CommercialInboxTest.php`.
