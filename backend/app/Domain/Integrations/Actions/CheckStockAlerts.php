@@ -121,10 +121,12 @@ final class CheckStockAlerts
     /** @return array<int, array{accounts: int, units: float}> by product id */
     private function demand(int $tenantId, int $horizon): array
     {
+        // App clock, not the database's, so the window follows Carbon (and frozen test time).
+        $now = now()->toIso8601String();
         $rows = DB::select(<<<'SQL'
             WITH due AS (
                 SELECT account_id, product_id FROM account_product_cycles
-                 WHERE tenant_id = ? AND next_estimated_at BETWEEN now() - make_interval(days => ?) AND now() + make_interval(days => ?)
+                 WHERE tenant_id = ? AND next_estimated_at BETWEEN ?::timestamptz - make_interval(days => ?) AND ?::timestamptz + make_interval(days => ?)
             ), last_quantity AS (
                 SELECT DISTINCT ON (o.account_id, i.product_id) o.account_id, i.product_id, i.quantity
                   FROM orders o JOIN order_items i ON i.tenant_id = o.tenant_id AND i.order_id = o.id
@@ -134,7 +136,7 @@ final class CheckStockAlerts
             SELECT due.product_id, COUNT(*) AS accounts, SUM(COALESCE(last_quantity.quantity, 1)) AS units
               FROM due LEFT JOIN last_quantity USING (account_id, product_id)
              GROUP BY due.product_id
-        SQL, [$tenantId, $horizon, $horizon, $tenantId]);
+        SQL, [$tenantId, $now, $horizon, $now, $horizon, $tenantId]);
 
         $demand = [];
         foreach ($rows as $row) {
