@@ -182,6 +182,7 @@ En la ficha del cliente (pestaña Actividad) cada campaña deja una actividad de
 
 - Entrega: destinatarios por estado, entregados (`delivered`, `read`, `opened`, `clicked`, `replied`), fallidos (`failed`, `undelivered`, `bounced`, `rejected`) y costo cobrado.
 - Conversión: cuentas que hicieron un pedido completado entre el envío y `days` días después (1 a 90), para quienes recibieron la campaña y para el grupo de control. Diferencia en puntos de conversión y venta incremental estimada = (venta por cuenta de quienes la recibieron − venta por cuenta del control) × cuentas que la recibieron. Mientras la ventana sigue abierta, `complete` es `false`.
+- En pantalla, las cifras de compras solo se muestran si la campaña tiene grupo de control: sin él no hay contra qué comparar y se muestra un aviso. Con grupo de control se destacan el efecto (puntos de diferencia) y la venta adicional estimada; el detalle por grupo queda plegado, y se avisa si alguno de los grupos tiene menos de 30 cuentas.
 
 ### Endpoints del CRM
 
