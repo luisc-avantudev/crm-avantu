@@ -68,7 +68,7 @@ export const EMPTY_AUDIENCE: AudienceFilters = {
   last_purchase_from: null,
   last_purchase_to: null,
   rules: { operator: "and", conditions: [] },
-  holdout_percent: 10,
+  holdout_percent: 0,
 };
 
 const CHANNELS = [
@@ -456,8 +456,7 @@ export function AudienceBuilder({
               onChange={(event) => update({ holdout_percent: Math.max(0, Math.min(50, Number(event.target.value) || 0)) })}
             />
             <span className="text-xs text-muted">
-              Una parte de la población no recibe la campaña, para medir cuánto compra de más quien sí la recibe. Viene en 10 %;
-              con 0 % no se pueden medir las ventas de la campaña.
+              Una parte de la población no recibe la campaña, para medir cuánto compra de más quien sí la recibe.
             </span>
           </label>
 
