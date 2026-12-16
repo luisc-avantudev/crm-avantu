@@ -69,6 +69,31 @@ final class BridgeClient
     }
 
     /**
+     * @param  array<string, scalar|null>  $query
+     * @return array<mixed>
+     */
+    public function delete(string $path, array $query = []): array
+    {
+        return $this->request('DELETE', $path, ['query' => array_filter($query, fn ($value) => $value !== null && $value !== '')]);
+    }
+
+    /**
+     * Multipart upload of one file plus plain fields.
+     *
+     * @param  array<string, string>  $fields
+     * @return array<mixed>
+     */
+    public function upload(string $path, array $fields, string $contents, string $filename): array
+    {
+        $multipart = [['name' => 'file', 'contents' => $contents, 'filename' => $filename]];
+        foreach ($fields as $name => $value) {
+            $multipart[] = ['name' => $name, 'contents' => $value];
+        }
+
+        return $this->request('POST', $path, ['multipart' => $multipart]);
+    }
+
+    /**
      * Lines (WhatsApp numbers) this key may use, normalized because the API
      * does not document their shape.
      *
