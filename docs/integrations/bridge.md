@@ -96,7 +96,7 @@ La población se arma con los datos del CRM y se convierte en el archivo de dest
 `BuildAudience` toma cada cuenta que cumple los filtros y elige un contacto con consentimiento documentado para el canal (las mismas condiciones de `SendingRules`), primero el principal, con un dato válido: el del contacto o, si no tiene, el de la cuenta. Quedan fuera, y se cuentan por motivo: sin contactos, sin consentimiento, sin dato, dato inválido, tope semanal alcanzado (el de Ajustes de envío) y dato repetido en otra cuenta.
 
 - Celulares en formato internacional: sin indicativo se antepone `BRIDGE_DEFAULT_COUNTRY_CODE` (57). En Colombia solo valen móviles (+57 3xx…), así que los fijos se excluyen como dato inválido. Correos en minúscula y validados.
-- **Grupo de control**: de 0 a 50 %. Se decide por cuenta con un hash estable (semilla + id de cuenta), así la vista previa y el envío coinciden. El grupo de control no va en el archivo.
+- **Grupo de control**: de 0 a 50 %, 10 % por defecto en pantalla (con 0 % no se pueden medir las ventas de la campaña). Se decide por cuenta con un hash estable (semilla + id de cuenta), así la vista previa y el envío coinciden. El grupo de control no va en el archivo.
 
 ### CSV
 
