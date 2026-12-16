@@ -702,7 +702,7 @@ function CampaignWizard({
   return (
     <Modal
       open
-      size="xl"
+      size="full"
       busy={saving.pending}
       onClose={onClose}
       title={campaign ? "Editar campaña" : "Nueva campaña"}
