@@ -6783,6 +6783,8 @@
             },
             "put": {
                 "operationId": "contactPreference.update",
+                "description": "Consent is still stored one row per channel, so suppression, weekly caps and\naudience exclusions keep working per channel. With `channels` the same status,\nsource and legal basis are applied to every listed channel in one transaction\nand the response is the list of updated preferences.",
+                "summary": "Records consent for one channel (`channel`) or for several at once (`channels`)",
                 "tags": [
                     "ContactPreference"
                 ],
@@ -6829,6 +6831,20 @@
                                             "phone"
                                         ]
                                     },
+                                    "channels": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "enum": [
+                                                "email",
+                                                "sms",
+                                                "whatsapp",
+                                                "phone"
+                                            ]
+                                        },
+                                        "minItems": 1,
+                                        "uniqueItems": true
+                                    },
                                     "consent_status": {
                                         "type": "string",
                                         "enum": [
@@ -6866,7 +6882,6 @@
                                     }
                                 },
                                 "required": [
-                                    "channel",
                                     "consent_status"
                                 ]
                             }
@@ -6875,18 +6890,36 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "`ContactPreferenceResource`",
+                        "description": "Array of `ContactPreferenceResource`\n\n`ContactPreferenceResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/components/schemas/ContactPreferenceResource"
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ContactPreferenceResource"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ContactPreferenceResource"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
                                         }
-                                    },
-                                    "required": [
-                                        "data"
                                     ]
                                 }
                             }
