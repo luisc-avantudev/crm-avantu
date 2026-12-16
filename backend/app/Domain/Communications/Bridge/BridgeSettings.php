@@ -12,9 +12,15 @@ use App\Domain\Tenancy\Models\Tenant;
  */
 final readonly class BridgeSettings
 {
+    /**
+     * The webhook fields belong to the campaign-events subscription registered
+     * in Bridge for this key; a new key starts without one.
+     */
     public function __construct(
         public ?string $apiKey,
         public ?string $connectedAt,
+        public ?string $webhookSecret = null,
+        public ?string $webhookSubscriptionId = null,
     ) {}
 
     public static function of(Tenant $tenant): self
@@ -26,6 +32,8 @@ final readonly class BridgeSettings
         return new self(
             apiKey: is_string($key) && $key !== '' ? $key : null,
             connectedAt: is_string($settings['connected_at'] ?? null) ? $settings['connected_at'] : null,
+            webhookSecret: is_string($settings['webhook_secret'] ?? null) && $settings['webhook_secret'] !== '' ? $settings['webhook_secret'] : null,
+            webhookSubscriptionId: is_string($settings['webhook_subscription_id'] ?? null) ? $settings['webhook_subscription_id'] : null,
         );
     }
 
@@ -48,13 +56,19 @@ final readonly class BridgeSettings
             'key_hint' => $this->keyHint(),
             'connected_at' => $this->connectedAt,
             'base_url' => (string) config('services.bridge.base_url'),
+            'webhook_configured' => $this->webhookSecret !== null,
         ];
     }
 
     /** @return array<string, mixed>|null */
     public function toStorage(): ?array
     {
-        return $this->apiKey === null ? null : ['api_key' => $this->apiKey, 'connected_at' => $this->connectedAt];
+        return $this->apiKey === null ? null : array_filter([
+            'api_key' => $this->apiKey,
+            'connected_at' => $this->connectedAt,
+            'webhook_secret' => $this->webhookSecret,
+            'webhook_subscription_id' => $this->webhookSubscriptionId,
+        ], fn (?string $value): bool => $value !== null);
     }
 
     public static function save(Tenant $tenant, ?self $settings): void

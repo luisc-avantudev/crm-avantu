@@ -3,7 +3,10 @@
 namespace App\Domain\Communications\Http\Controllers;
 
 use App\Domain\Communications\Bridge\BridgeError;
+use App\Domain\Communications\Campaigns\CampaignResults;
+use App\Domain\Communications\Campaigns\RecipientStatus;
 use App\Domain\Communications\Campaigns\SaveCampaign;
+use App\Domain\Communications\Campaigns\SyncCampaigns;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Http\Requests\CampaignRequest;
 use App\Domain\Communications\Http\Resources\CampaignResource;
@@ -58,9 +61,16 @@ class CampaignController extends Controller
     {
         $this->guard();
         $stale = false;
-        if ($campaign->bridge_campaign_id !== null && in_array($campaign->status, Campaign::ACTIVE, true)) {
+        $moving = in_array($campaign->status, Campaign::ACTIVE, true);
+        $recent = $campaign->sent_at !== null && $campaign->sent_at->gte(now()->subDays(SyncCampaigns::RECENT_DAYS));
+        if ($campaign->bridge_campaign_id !== null && ($moving || $recent)) {
             try {
-                $save->bridge()->refresh($campaign);
+                $bridge = $save->bridge();
+                $bridge->refresh($campaign);
+                // Recipients' results are read at most every two minutes when the campaign is opened.
+                if ($campaign->sent_at !== null && ($campaign->recipients_synced_at === null || $campaign->recipients_synced_at->lt(now()->subMinutes(2)))) {
+                    $bridge->syncRecipients($campaign);
+                }
             } catch (BridgeError) {
                 $stale = true;
             }
@@ -145,7 +155,19 @@ class CampaignController extends Controller
         return response()->json(['data' => new CampaignResource($campaign->refresh())]);
     }
 
-    /** Who is in the audience snapshot (recipients and control group). */
+    /**
+     * How the messages went and whether recipients bought more than the control
+     * group in the `days` after sending (default 14).
+     */
+    public function results(Request $request, Campaign $campaign, CampaignResults $results): JsonResponse
+    {
+        $this->guard();
+        $data = $request->validate(['days' => ['sometimes', 'integer', 'min:1', 'max:90']]);
+
+        return response()->json(['data' => $results->handle($campaign, (int) ($data['days'] ?? CampaignResults::DEFAULT_DAYS))]);
+    }
+
+    /** Who is in the audience snapshot (recipients and control group), with each result from Bridge. */
     public function recipients(Request $request, Campaign $campaign): JsonResponse
     {
         $this->guard();
@@ -164,6 +186,10 @@ class CampaignController extends Controller
                 'account_name' => $row->getAttribute('account_name'),
                 'address' => $row->address,
                 'status' => $row->status,
+                'status_label' => RecipientStatus::label($row->status),
+                'provider_status' => $row->provider_status,
+                'status_at' => $row->status_at?->toIso8601String(),
+                'charged_cost' => $row->charged_cost,
                 'error' => $row->error,
                 'values' => $row->values,
             ]),

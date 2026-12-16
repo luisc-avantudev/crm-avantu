@@ -80,7 +80,7 @@ type AccountActivity = {
   id: number;
   account_id: number;
   actor: string | null;
-  type: "note" | "task" | "call" | "email" | "meeting";
+  type: "note" | "task" | "call" | "email" | "meeting" | "campaign";
   title: string;
   description: string | null;
   occurred_at: string;
@@ -985,6 +985,7 @@ function AccountsScreen() {
                                 call: "Llamada",
                                 email: "Correo",
                                 meeting: "Reunión",
+                                campaign: "Campaña",
                               }[activity.type]
                             }
                           </span>

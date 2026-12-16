@@ -5,6 +5,7 @@ namespace App\Domain\Communications\Models;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Who was in a campaign's audience when it was built: a recipient (in the CSV, row
@@ -24,16 +25,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $error
  * @property string|null $charged_cost
  * @property array<string, string> $values
+ * @property Carbon|null $status_at
  */
 class CampaignRecipient extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['campaign_id', 'account_id', 'contact_id', 'address', 'is_holdout', 'row_number', 'bridge_recipient_id', 'status', 'provider_status', 'error', 'charged_cost', 'values'];
+    protected $fillable = ['campaign_id', 'account_id', 'contact_id', 'address', 'is_holdout', 'row_number', 'bridge_recipient_id', 'status', 'provider_status', 'error', 'charged_cost', 'values', 'status_at'];
 
     protected function casts(): array
     {
-        return ['is_holdout' => 'boolean', 'row_number' => 'integer', 'values' => 'array'];
+        return ['is_holdout' => 'boolean', 'row_number' => 'integer', 'values' => 'array', 'status_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Campaign, $this> */

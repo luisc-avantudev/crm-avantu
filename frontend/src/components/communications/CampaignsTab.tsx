@@ -55,8 +55,32 @@ type Recipient = {
   account_name: string | null;
   address: string;
   status: string;
+  status_label: string;
+  provider_status: string | null;
+  status_at: string | null;
+  charged_cost: string | null;
   error: string | null;
   values: Record<string, string>;
+};
+type Group = { accounts: number; buyers: number; orders: number; revenue: number; rate: number };
+type Results = {
+  delivery: {
+    recipients: number;
+    delivered: number;
+    failed: number;
+    charged_cost: number;
+    by_status: { status: string; label: string; total: number }[];
+  };
+  conversion: {
+    days: number;
+    until: string;
+    complete: boolean;
+    recipients: Group;
+    holdout: Group;
+    lift_points: number | null;
+    incremental_revenue: number | null;
+  } | null;
+  recipients_synced_at: string | null;
 };
 type Line = { id: string; phone: string | null; name: string | null };
 type Template = { id: string; name: string; status: string; body: string; variables: string[] };
@@ -109,6 +133,140 @@ const emptyDraft = (): Draft => ({
   audience: { ...EMPTY_AUDIENCE },
 });
 const STEPS = ["Canal y nombre", "Contenido", "Población"];
+
+/** Colour of each recipient status reported by Bridge. */
+function recipientTone(status: string) {
+  if (["delivered", "read", "opened", "clicked", "replied"].includes(status)) return "bg-emerald-50 text-emerald-700";
+  if (["failed", "undelivered", "bounced", "rejected"].includes(status)) return "bg-red-50 text-red-700";
+  if (["sent", "accepted", "sending"].includes(status)) return "bg-brand-50 text-brand-800";
+  return "bg-canvas text-muted";
+}
+
+const percent = (rate: number) => `${(rate * 100).toLocaleString("es-CO", { maximumFractionDigits: 1 })} %`;
+
+/**
+ * What the campaign achieved: delivery from the statuses Bridge reported, and
+ * purchases of recipients against the control group in the days after sending.
+ */
+function CampaignResults({ id, currency, synced }: { id: number; currency: string | null; synced: number }) {
+  const { tenant } = useTenantSession();
+  const [days, setDays] = useState("14");
+  const [results, setResults] = useState<Results | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    requestApi<{ data: Results }>(`/communications/campaigns/${id}/results?days=${days}`)
+      .then((value) => {
+        if (!cancelled) {
+          setResults(value.data);
+          setError("");
+        }
+      })
+      .catch((caught) => !cancelled && setError(errorMessage(caught, "No se pudieron calcular los resultados.")));
+    return () => {
+      cancelled = true;
+    };
+  }, [id, days, synced]);
+
+  const money2 = (value: number | null) => (value === null ? "—" : money(String(value), tenant.currency));
+  if (error) return <Notice tone="error">{error}</Notice>;
+  if (!results) return <p className="text-sm text-muted">Calculando resultados…</p>;
+  const { delivery, conversion } = results;
+
+  return (
+    <div className="space-y-4 rounded-xl border border-line p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-serif text-lg text-ink">Resultados</h3>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted">Compras en los</span>
+          <div className="w-32">
+            <Select
+              value={days}
+              onChange={setDays}
+              options={[
+                { value: "7", label: "7 días" },
+                { value: "14", label: "14 días" },
+                { value: "30", label: "30 días" },
+              ]}
+            />
+          </div>
+          <span className="text-muted">después del envío</span>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 text-xs">
+        {delivery.by_status.map((item) => (
+          <span key={item.status} className={`badge ${recipientTone(item.status)}`}>
+            {item.label}: {item.total.toLocaleString("es-CO")}
+          </span>
+        ))}
+        <span className="text-muted">
+          · Entregados {delivery.delivered.toLocaleString("es-CO")} · Fallidos {delivery.failed.toLocaleString("es-CO")} · Costo
+          cobrado {money(String(delivery.charged_cost), currency)}
+        </span>
+      </div>
+
+      {conversion && (
+        <>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Grupo</th>
+                <th className="text-right">Cuentas</th>
+                <th className="text-right">Compraron</th>
+                <th className="text-right">Conversión</th>
+                <th className="text-right">Pedidos</th>
+                <th className="text-right">Ventas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ["Recibieron la campaña", conversion.recipients],
+                  ["Grupo de control", conversion.holdout],
+                ] as const
+              ).map(([label, group]) => (
+                <tr key={label}>
+                  <td>{label}</td>
+                  <td className="text-right">{group.accounts.toLocaleString("es-CO")}</td>
+                  <td className="text-right">{group.buyers.toLocaleString("es-CO")}</td>
+                  <td className="text-right">{group.accounts > 0 ? percent(group.rate) : "—"}</td>
+                  <td className="text-right">{group.orders.toLocaleString("es-CO")}</td>
+                  <td className="text-right">{money2(group.revenue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-canvas/60 p-3">
+              <dt className="text-xs text-muted">Diferencia de conversión</dt>
+              <dd className="font-serif text-xl text-ink">
+                {conversion.lift_points === null
+                  ? "Sin grupo de control"
+                  : `${conversion.lift_points > 0 ? "+" : ""}${conversion.lift_points.toLocaleString("es-CO")} puntos`}
+              </dd>
+            </div>
+            <div className="rounded-xl bg-canvas/60 p-3">
+              <dt className="text-xs text-muted">Venta incremental estimada</dt>
+              <dd className="font-serif text-xl text-ink">{money2(conversion.incremental_revenue)}</dd>
+            </div>
+          </dl>
+          <p className="text-xs text-muted">
+            Cuentan los pedidos completados desde el envío hasta el {formatDateTime(conversion.until, tenant)}
+            {conversion.complete ? "" : " (la ventana sigue abierta: las cifras pueden subir)"}. La diferencia de conversión
+            compara el porcentaje de cuentas que compraron entre quienes recibieron la campaña y el grupo de control, que no
+            recibió nada. La venta incremental es la venta por cuenta de más frente al grupo de control, multiplicada por las
+            cuentas que la recibieron.
+            {results.recipients_synced_at
+              ? ` Estados por destinatario leídos de Bridge: ${formatDateTime(results.recipients_synced_at, tenant)}`
+              : ""}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
 
 function StatusBadge({ status }: { status: string }) {
   const item = STATUS[status] ?? { label: status, tone: "bg-canvas text-muted" };
@@ -624,6 +782,7 @@ function CampaignDetail({
   const [recipients, setRecipients] = useState<Recipient[] | null>(null);
   const [recipientMeta, setRecipientMeta] = useState<{ page: number; last_page: number; total: number } | null>(null);
   const [holdout, setHoldout] = useState(false);
+  const [synced, setSynced] = useState(0);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState<"send" | "resume" | null>(null);
   const [typed, setTyped] = useState("");
@@ -635,6 +794,7 @@ function CampaignDetail({
       const result = await requestApi<{ data: Campaign; meta: { stale: boolean } }>(`/communications/campaigns/${id}`);
       setCampaign(result.data);
       setStale(result.meta.stale);
+      setSynced((value) => value + 1);
       setError("");
       if (result.data.editable) {
         requestApi<{ data: Preview }>(`/communications/campaigns/${id}/preview`)
@@ -661,10 +821,12 @@ function CampaignDetail({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+  // Recipients are read after the campaign, which brings their results from Bridge first.
   useEffect(() => {
+    if (synced === 0) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadRecipients(1).catch(() => setRecipients([]));
-  }, [loadRecipients]);
+  }, [loadRecipients, synced]);
 
   const post = (path: string, body: Record<string, unknown>, success: string) =>
     action.run(
@@ -741,6 +903,8 @@ function CampaignDetail({
             </div>
           )}
 
+          {campaign.sent_at && <CampaignResults id={campaign.id} currency={campaign.currency} synced={synced} />}
+
           <div className="rounded-xl border border-line">
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-sm">
               <span className="font-medium text-ink">{holdout ? "Grupo de control" : "Destinatarios"}</span>
@@ -756,6 +920,7 @@ function CampaignDetail({
                     <th>{campaign.channel === "email" ? "Correo" : "Celular"}</th>
                     <th>Nombre</th>
                     <th>Mascota</th>
+                    {campaign.sent_at && !holdout && <th>Estado</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -765,6 +930,15 @@ function CampaignDetail({
                       <td className="whitespace-nowrap">{row.address}</td>
                       <td>{row.values.nombre || "—"}</td>
                       <td>{row.values.mascota || "—"}</td>
+                      {campaign.sent_at && !holdout && (
+                        <td>
+                          <span className={`badge ${recipientTone(row.status)}`} title={row.provider_status ?? undefined}>
+                            {row.status_label}
+                          </span>
+                          {row.error && <p className="mt-1 text-xs text-red-700">{row.error}</p>}
+                          {row.status_at && <p className="text-xs text-muted">{formatDateTime(row.status_at, tenant)}</p>}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

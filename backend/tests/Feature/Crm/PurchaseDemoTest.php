@@ -5,6 +5,8 @@ use App\Domain\Accounts\Models\Contact;
 use App\Domain\Accounts\Models\CustomRecord;
 use App\Domain\Accounts\Models\Order;
 use App\Domain\Accounts\Models\Product;
+use App\Domain\Analytics\Support\Holdout;
+use App\Domain\Communications\Models\CommunicationJourney;
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Demo\Actions\DeletePurchaseDemo;
 use App\Domain\Demo\Actions\LoadPurchaseDemo;
@@ -84,11 +86,19 @@ it('loads a demo tenant through the eSuite sync, idempotently', function () {
             ->and(StockAlert::query()->whereNull('resolved_at')->whereNotIn('product_id', $sold)->exists())->toBeFalse();
 
         $reasons = CommunicationMessage::query()->pluck('status')->countBy();
-        expect($reasons['suppressed'] ?? 0)->toBeGreaterThan(0)
-            ->and(($reasons['delivered'] ?? 0) + ($reasons['replied'] ?? 0) + ($reasons['sent'] ?? 0))->toBeGreaterThan(0);
+        expect(($reasons['delivered'] ?? 0) + ($reasons['replied'] ?? 0) + ($reasons['sent'] ?? 0))->toBeGreaterThan(0);
+        // Exactly the reminders of customers in a journey's control group are held back. How many
+        // there are depends on database ids (and so on the tests that ran before), not on the demo.
+        $journeys = CommunicationJourney::query()->get()->keyBy('id');
+        CommunicationMessage::query()->whereNotNull('journey_id')->get()->each(function (CommunicationMessage $message) use ($journeys) {
+            $journey = $journeys[$message->journey_id];
+            expect($message->status === 'suppressed')->toBe(Holdout::inControl($journey, $message->account_id));
+        });
 
         $groups = DB::table('analytics_journey_results')->pluck('group')->unique()->sort()->values()->all();
-        expect($groups)->toBe(['control', 'treatment'])
+        // The analytics see a control group exactly when some reminder was held back.
+        $held = CommunicationMessage::query()->where('status', 'suppressed')->exists();
+        expect($groups)->toBe($held ? ['control', 'treatment'] : ['treatment'])
             ->and(DB::table('analytics_monthly_metrics')->where('orders', '>', 0)->count())->toBeGreaterThanOrEqual(12);
 
         return [Account::query()->count(), Order::query()->count(), CommunicationMessage::query()->count(), CustomRecord::query()->count()];

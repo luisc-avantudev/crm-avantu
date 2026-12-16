@@ -3,7 +3,7 @@
     "info": {
         "title": "CRM",
         "version": "0.0.1",
-        "description": "API del CRM multi-tenant. Autenticaci\u00f3n con token Bearer (Sanctum); las rutas de empresa requieren el encabezado X-Tenant."
+        "description": "API del CRM multi-tenant. Autenticación con token Bearer (Sanctum); las rutas de empresa requieren el encabezado X-Tenant."
     },
     "servers": [
         {
@@ -20,7 +20,7 @@
             "get": {
                 "operationId": "apiKey.index",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "ApiKey"
                 ],
                 "parameters": [
@@ -86,7 +86,7 @@
             "post": {
                 "operationId": "apiKey.store",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "ApiKey"
                 ],
                 "parameters": [
@@ -219,7 +219,7 @@
             "delete": {
                 "operationId": "apiKey.destroy",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "ApiKey"
                 ],
                 "parameters": [
@@ -277,7 +277,7 @@
             "get": {
                 "operationId": "webhookEndpoint.index",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "WebhookEndpoint"
                 ],
                 "parameters": [
@@ -362,7 +362,7 @@
             "post": {
                 "operationId": "webhookEndpoint.store",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "WebhookEndpoint"
                 ],
                 "parameters": [
@@ -492,7 +492,7 @@
             "patch": {
                 "operationId": "webhookEndpoint.update",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "WebhookEndpoint"
                 ],
                 "parameters": [
@@ -579,7 +579,7 @@
             "delete": {
                 "operationId": "webhookEndpoint.destroy",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "WebhookEndpoint"
                 ],
                 "parameters": [
@@ -640,7 +640,7 @@
             "post": {
                 "operationId": "webhookEndpoint.rotateSecret",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "WebhookEndpoint"
                 ],
                 "parameters": [
@@ -725,7 +725,7 @@
                 "operationId": "webhookEndpoint.test",
                 "summary": "Sends a \"ping\" event to this endpoint only",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "WebhookEndpoint"
                 ],
                 "parameters": [
@@ -861,7 +861,7 @@
             "get": {
                 "operationId": "webhookEndpoint.deliveries",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "WebhookEndpoint"
                 ],
                 "parameters": [
@@ -940,7 +940,7 @@
             "post": {
                 "operationId": "webhookEndpoint.retry",
                 "tags": [
-                    "API p\u00fablica",
+                    "API pública",
                     "WebhookEndpoint"
                 ],
                 "parameters": [
@@ -1013,7 +1013,7 @@
             "get": {
                 "operationId": "publicAccount.index",
                 "tags": [
-                    "API p\u00fablica v1",
+                    "API pública v1",
                     "PublicAccount"
                 ],
                 "parameters": [
@@ -1217,7 +1217,7 @@
             "get": {
                 "operationId": "publicAccount.show",
                 "tags": [
-                    "API p\u00fablica v1",
+                    "API pública v1",
                     "PublicAccount"
                 ],
                 "parameters": [
@@ -1266,7 +1266,7 @@
             "get": {
                 "operationId": "publicRepurchase.nextBestActions",
                 "tags": [
-                    "API p\u00fablica v1",
+                    "API pública v1",
                     "PublicRepurchase"
                 ],
                 "parameters": [
@@ -1309,7 +1309,7 @@
             "get": {
                 "operationId": "publicRepurchase.stockAlerts",
                 "tags": [
-                    "API p\u00fablica v1",
+                    "API pública v1",
                     "PublicRepurchase"
                 ],
                 "responses": {
@@ -1354,7 +1354,7 @@
             "post": {
                 "operationId": "publicSync.products",
                 "tags": [
-                    "API p\u00fablica v1",
+                    "API pública v1",
                     "PublicSync"
                 ],
                 "requestBody": {
@@ -1413,7 +1413,7 @@
             "post": {
                 "operationId": "publicSync.orders",
                 "tags": [
-                    "API p\u00fablica v1",
+                    "API pública v1",
                     "PublicSync"
                 ],
                 "requestBody": {
@@ -1477,7 +1477,7 @@
             "post": {
                 "operationId": "publicSync.inventory",
                 "tags": [
-                    "API p\u00fablica v1",
+                    "API pública v1",
                     "PublicSync"
                 ],
                 "requestBody": {
@@ -1545,7 +1545,7 @@
             "post": {
                 "operationId": "publicRepurchase.repurchaseLink",
                 "tags": [
-                    "API p\u00fablica v1",
+                    "API pública v1",
                     "PublicRepurchase"
                 ],
                 "parameters": [
@@ -1646,7 +1646,7 @@
             "post": {
                 "operationId": "publicLead.store",
                 "tags": [
-                    "API p\u00fablica v1",
+                    "API pública v1",
                     "PublicLead"
                 ],
                 "requestBody": {
@@ -2696,7 +2696,7 @@
                 "operationId": "analytics.monthly",
                 "summary": "Monthly metrics and reminder funnel, each month with the previous month and the same month a year earlier",
                 "tags": [
-                    "Anal\u00edtica",
+                    "Analítica",
                     "Analytics"
                 ],
                 "parameters": [
@@ -2810,7 +2810,7 @@
                 "operationId": "analytics.cohorts",
                 "summary": "Retention by month of first purchase",
                 "tags": [
-                    "Anal\u00edtica",
+                    "Analítica",
                     "Analytics"
                 ],
                 "parameters": [
@@ -2901,7 +2901,7 @@
                 "operationId": "analytics.transitions",
                 "summary": "Segment transition matrix over the period",
                 "tags": [
-                    "Anal\u00edtica",
+                    "Analítica",
                     "Analytics"
                 ],
                 "parameters": [
@@ -3005,7 +3005,7 @@
                 "operationId": "analytics.report",
                 "summary": "Incremental result of each journey's reminders against its control group",
                 "tags": [
-                    "Anal\u00edtica",
+                    "Analítica",
                     "Analytics"
                 ],
                 "parameters": [
@@ -3398,7 +3398,7 @@
                 "operationId": "analytics.export",
                 "summary": "CSV of a dataset for the period (UTF-8 with BOM, semicolon separated, opens in Excel)",
                 "tags": [
-                    "Anal\u00edtica",
+                    "Analítica",
                     "Analytics"
                 ],
                 "parameters": [
@@ -3496,7 +3496,7 @@
                 "operationId": "analytics.refresh",
                 "summary": "Rebuilds the analytics now (it also runs every night at 02:30)",
                 "tags": [
-                    "Anal\u00edtica",
+                    "Analítica",
                     "Analytics"
                 ],
                 "parameters": [
@@ -3520,7 +3520,7 @@
                                     "properties": {
                                         "message": {
                                             "type": "string",
-                                            "const": "Anal\u00edtica actualizada."
+                                            "const": "Analítica actualizada."
                                         },
                                         "refreshed_at": {
                                             "type": [
@@ -3566,7 +3566,7 @@
             "get": {
                 "operationId": "analytics.settings",
                 "tags": [
-                    "Anal\u00edtica",
+                    "Analítica",
                     "Analytics"
                 ],
                 "parameters": [
@@ -3646,7 +3646,7 @@
             "put": {
                 "operationId": "analytics.updateSettings",
                 "tags": [
-                    "Anal\u00edtica",
+                    "Analítica",
                     "Analytics"
                 ],
                 "parameters": [
@@ -3745,7 +3745,7 @@
                 "operationId": "auditLog.index",
                 "summary": "The tenant's audit log, newest first",
                 "tags": [
-                    "Auditor\u00eda",
+                    "Auditoría",
                     "AuditLog"
                 ],
                 "parameters": [
@@ -3941,7 +3941,7 @@
                 "description": "Returns a token, or a `challenge` when the user has 2FA on: send it to\n`/auth/two-factor-challenge` with the code to get the token.",
                 "summary": "Sign in",
                 "tags": [
-                    "Autenticaci\u00f3n",
+                    "Autenticación",
                     "Auth"
                 ],
                 "requestBody": {
@@ -4013,7 +4013,7 @@
                 "operationId": "auth.twoFactorChallenge",
                 "summary": "Complete a sign-in with a 2FA code or a recovery code",
                 "tags": [
-                    "Autenticaci\u00f3n",
+                    "Autenticación",
                     "Auth"
                 ],
                 "requestBody": {
@@ -4084,7 +4084,7 @@
                 "operationId": "auth.logout",
                 "summary": "Sign out (revokes the current token)",
                 "tags": [
-                    "Autenticaci\u00f3n",
+                    "Autenticación",
                     "Auth"
                 ],
                 "responses": {
@@ -8217,7 +8217,7 @@
             "post": {
                 "operationId": "tenantExport.store",
                 "tags": [
-                    "Exportaci\u00f3n",
+                    "Exportación",
                     "TenantExport"
                 ],
                 "parameters": [
@@ -8282,7 +8282,7 @@
             "get": {
                 "operationId": "tenantExport.show",
                 "tags": [
-                    "Exportaci\u00f3n",
+                    "Exportación",
                     "TenantExport"
                 ],
                 "parameters": [
@@ -8358,7 +8358,7 @@
             "get": {
                 "operationId": "tenant-exports.download",
                 "tags": [
-                    "Exportaci\u00f3n",
+                    "Exportación",
                     "TenantExport"
                 ],
                 "parameters": [
@@ -8460,7 +8460,7 @@
             "get": {
                 "operationId": "dataImport.index",
                 "tags": [
-                    "Importaci\u00f3n",
+                    "Importación",
                     "DataImport"
                 ],
                 "parameters": [
@@ -8646,7 +8646,7 @@
             "post": {
                 "operationId": "dataImport.preview",
                 "tags": [
-                    "Importaci\u00f3n",
+                    "Importación",
                     "DataImport"
                 ],
                 "parameters": [
@@ -8735,7 +8735,7 @@
             "post": {
                 "operationId": "dataImport.process",
                 "tags": [
-                    "Importaci\u00f3n",
+                    "Importación",
                     "DataImport"
                 ],
                 "parameters": [
@@ -8874,7 +8874,7 @@
                                             "type": "string",
                                             "description": "Error overview.",
                                             "examples": [
-                                                "Este archivo ya fue enviado a importaci\u00f3n."
+                                                "Este archivo ya fue enviado a importación."
                                             ]
                                         }
                                     },
@@ -8923,7 +8923,7 @@
             "get": {
                 "operationId": "dataImport.show",
                 "tags": [
-                    "Importaci\u00f3n",
+                    "Importación",
                     "DataImport"
                 ],
                 "parameters": [
@@ -8997,7 +8997,7 @@
             "delete": {
                 "operationId": "dataImport.destroy",
                 "tags": [
-                    "Importaci\u00f3n",
+                    "Importación",
                     "DataImport"
                 ],
                 "parameters": [
@@ -10315,7 +10315,7 @@
                                     "properties": {
                                         "message": {
                                             "type": "string",
-                                            "const": "Rec\u00e1lculo completado."
+                                            "const": "Recálculo completado."
                                         }
                                     },
                                     "required": [
@@ -10843,7 +10843,7 @@
                                             "type": "string",
                                             "description": "Error overview.",
                                             "examples": [
-                                                "La verificaci\u00f3n en dos pasos no est\u00e1 activa."
+                                                "La verificación en dos pasos no está activa."
                                             ]
                                         }
                                     },
@@ -15441,7 +15441,7 @@
                                                                 },
                                                                 "label": {
                                                                     "type": "string",
-                                                                    "const": "Recordar la reposici\u00f3n"
+                                                                    "const": "Recordar la reposición"
                                                                 },
                                                                 "signal": {
                                                                     "type": "string",
@@ -15573,7 +15573,7 @@
                                                                 },
                                                                 "label": {
                                                                     "type": "string",
-                                                                    "const": "Ofrecer una promoci\u00f3n"
+                                                                    "const": "Ofrecer una promoción"
                                                                 },
                                                                 "signal": {
                                                                     "type": "string",
@@ -15745,7 +15745,7 @@
                                                         },
                                                         "label": {
                                                             "type": "string",
-                                                            "const": "Recordar la reposici\u00f3n"
+                                                            "const": "Recordar la reposición"
                                                         },
                                                         "signal": {
                                                             "type": "string",
@@ -15877,7 +15877,7 @@
                                                         },
                                                         "label": {
                                                             "type": "string",
-                                                            "const": "Ofrecer una promoci\u00f3n"
+                                                            "const": "Ofrecer una promoción"
                                                         },
                                                         "signal": {
                                                             "type": "string",
@@ -19454,7 +19454,7 @@
             "post": {
                 "operationId": "billing.billingWebhook",
                 "tags": [
-                    "Suscripci\u00f3n",
+                    "Suscripción",
                     "BillingWebhook"
                 ],
                 "requestBody": {
@@ -19552,7 +19552,7 @@
                                             "type": "string",
                                             "description": "Error overview.",
                                             "examples": [
-                                                "Firma inv\u00e1lida."
+                                                "Firma inválida."
                                             ]
                                         }
                                     },
@@ -19596,7 +19596,7 @@
                 "operationId": "billing.show",
                 "summary": "Subscription, latest invoices and how to pay",
                 "tags": [
-                    "Suscripci\u00f3n",
+                    "Suscripción",
                     "Billing"
                 ],
                 "parameters": [
@@ -19679,7 +19679,7 @@
                 "operationId": "billing.update",
                 "summary": "Who the invoices are made out to",
                 "tags": [
-                    "Suscripci\u00f3n",
+                    "Suscripción",
                     "Billing"
                 ],
                 "parameters": [
@@ -21459,7 +21459,7 @@
                                                                     {
                                                                         "type": "string",
                                                                         "enum": [
-                                                                            "El archivo necesita una columna \u00abnombre\u00bb o \u00abempresa\u00bb."
+                                                                            "El archivo necesita una columna «nombre» o «empresa»."
                                                                         ]
                                                                     }
                                                                 ]
@@ -21499,7 +21499,7 @@
                                                             "type": "array",
                                                             "items": {
                                                                 "type": "string",
-                                                                "const": "El archivo necesita una columna \u00abnombre\u00bb o \u00abempresa\u00bb."
+                                                                "const": "El archivo necesita una columna «nombre» o «empresa»."
                                                             }
                                                         },
                                                         "columns": {
@@ -23835,7 +23835,7 @@
                                                                 "null"
                                                             ],
                                                             "enum": [
-                                                                "El ERP no tiene condiciones de cr\u00e9dito para esta cuenta.",
+                                                                "El ERP no tiene condiciones de crédito para esta cuenta.",
                                                                 null
                                                             ]
                                                         },
@@ -23953,7 +23953,7 @@
                                                         },
                                                         "message": {
                                                             "type": "string",
-                                                            "const": "La cuenta no tiene n\u00famero de documento para consultarla en el ERP."
+                                                            "const": "La cuenta no tiene número de documento para consultarla en el ERP."
                                                         },
                                                         "credit": {
                                                             "type": "null"
@@ -23985,7 +23985,7 @@
                                                         },
                                                         "message": {
                                                             "type": "string",
-                                                            "const": "El conector no informa condiciones de cr\u00e9dito."
+                                                            "const": "El conector no informa condiciones de crédito."
                                                         },
                                                         "credit": {
                                                             "type": "null"
@@ -24082,13 +24082,21 @@
                                                 },
                                                 "base_url": {
                                                     "type": "string"
+                                                },
+                                                "webhook_configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "webhook_url": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
                                                 "configured",
                                                 "key_hint",
                                                 "connected_at",
-                                                "base_url"
+                                                "base_url",
+                                                "webhook_configured",
+                                                "webhook_url"
                                             ]
                                         }
                                     },
@@ -24729,7 +24737,7 @@
         "/communications/bridge/templates": {
             "get": {
                 "operationId": "bridgeTemplate.index",
-                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Domain\\Communications\\Http\\Controllers\\BridgeTemplateController::LINE (at /home/user/crm-avantu/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)",
+                "description": "⚠️ Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Domain\\Communications\\Http\\Controllers\\BridgeTemplateController::LINE (at /home/user/crm-avantu/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)",
                 "tags": [
                     "Comunicaciones",
                     "BridgeTemplate"
@@ -24948,7 +24956,7 @@
         "/communications/bridge/templates/sample": {
             "post": {
                 "operationId": "bridgeTemplate.sample",
-                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Domain\\Communications\\Http\\Controllers\\BridgeTemplateController::LINE (at /home/user/crm-avantu/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)",
+                "description": "⚠️ Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Domain\\Communications\\Http\\Controllers\\BridgeTemplateController::LINE (at /home/user/crm-avantu/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)",
                 "summary": "Uploads a sample file for a media header and returns Meta's handle",
                 "tags": [
                     "Comunicaciones",
@@ -25023,7 +25031,7 @@
         "/communications/bridge/templates/{template}": {
             "get": {
                 "operationId": "bridgeTemplate.show",
-                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Domain\\Communications\\Http\\Controllers\\BridgeTemplateController::LINE (at /home/user/crm-avantu/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)",
+                "description": "⚠️ Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Domain\\Communications\\Http\\Controllers\\BridgeTemplateController::LINE (at /home/user/crm-avantu/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)",
                 "tags": [
                     "Comunicaciones",
                     "BridgeTemplate"
@@ -25293,7 +25301,7 @@
             },
             "delete": {
                 "operationId": "bridgeTemplate.destroy",
-                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Domain\\Communications\\Http\\Controllers\\BridgeTemplateController::LINE (at /home/user/crm-avantu/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)",
+                "description": "⚠️ Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Domain\\Communications\\Http\\Controllers\\BridgeTemplateController::LINE (at /home/user/crm-avantu/backend/vendor/dedoc/scramble/src/Support/OperationExtensions/RulesEvaluator/ConstFetchEvaluator.php:42)",
                 "tags": [
                     "Comunicaciones",
                     "BridgeTemplate"
@@ -25563,11 +25571,11 @@
                                                         },
                                                         "invalid_address": {
                                                             "type": "string",
-                                                            "const": "Celular o correo inv\u00e1lido"
+                                                            "const": "Celular o correo inválido"
                                                         },
                                                         "weekly_cap": {
                                                             "type": "string",
-                                                            "const": "Lleg\u00f3 al tope semanal de mensajes"
+                                                            "const": "Llegó al tope semanal de mensajes"
                                                         },
                                                         "duplicate": {
                                                             "type": "string",
@@ -26568,7 +26576,7 @@
         "/communications/campaigns/{campaign}/recipients": {
             "get": {
                 "operationId": "campaign.recipients",
-                "summary": "Who is in the audience snapshot (recipients and control group)",
+                "summary": "Who is in the audience snapshot (recipients and control group), with each result from Bridge",
                 "tags": [
                     "Comunicaciones",
                     "Campaign"
@@ -26630,6 +26638,27 @@
                                                     "status": {
                                                         "type": "string"
                                                     },
+                                                    "status_label": {
+                                                        "type": "string"
+                                                    },
+                                                    "provider_status": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "status_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "charged_cost": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "error": {
                                                         "type": [
                                                             "string",
@@ -26649,6 +26678,10 @@
                                                     "account_name",
                                                     "address",
                                                     "status",
+                                                    "status_label",
+                                                    "provider_status",
+                                                    "status_at",
+                                                    "charged_cost",
                                                     "error",
                                                     "values"
                                                 ]
@@ -27050,6 +27083,488 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/components/schemas/CampaignResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/webhooks/bridge/{tenantSlug}": {
+            "post": {
+                "operationId": "communications.bridgeWebhook",
+                "tags": [
+                    "Comunicaciones",
+                    "BridgeWebhook"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenantSlug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/communications/bridge/webhook": {
+            "post": {
+                "operationId": "bridgeConnection.registerWebhook",
+                "summary": "Asks Bridge to notify the CRM as soon as a campaign or recipient changes.\nWithout it, results arrive with the sync every 5 minutes",
+                "tags": [
+                    "Comunicaciones",
+                    "BridgeConnection"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "key_hint": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "connected_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "base_url": {
+                                                    "type": "string"
+                                                },
+                                                "webhook_configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "webhook_url": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "configured",
+                                                "key_hint",
+                                                "connected_at",
+                                                "base_url",
+                                                "webhook_configured",
+                                                "webhook_url"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "bridgeConnection.removeWebhook",
+                "summary": "Stops Bridge's notifications; results keep arriving with the periodic sync",
+                "tags": [
+                    "Comunicaciones",
+                    "BridgeConnection"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "key_hint": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "connected_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "base_url": {
+                                                    "type": "string"
+                                                },
+                                                "webhook_configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "webhook_url": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "configured",
+                                                "key_hint",
+                                                "connected_at",
+                                                "base_url",
+                                                "webhook_configured",
+                                                "webhook_url"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/communications/campaigns/{campaign}/results": {
+            "get": {
+                "operationId": "campaign.results",
+                "summary": "How the messages went and whether recipients bought more than the control\ngroup in the `days` after sending (default 14)",
+                "tags": [
+                    "Comunicaciones",
+                    "Campaign"
+                ],
+                "parameters": [
+                    {
+                        "name": "campaign",
+                        "in": "path",
+                        "required": true,
+                        "description": "The campaign ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "days",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90
+                        }
+                    },
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "delivery": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "recipients": {
+                                                            "type": "integer"
+                                                        },
+                                                        "delivered": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "failed": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "charged_cost": {
+                                                            "type": "number"
+                                                        },
+                                                        "by_status": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "status": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "total": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "status",
+                                                                    "label",
+                                                                    "total"
+                                                                ]
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "recipients",
+                                                        "delivered",
+                                                        "failed",
+                                                        "charged_cost",
+                                                        "by_status"
+                                                    ]
+                                                },
+                                                "conversion": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "days": {
+                                                            "type": "integer"
+                                                        },
+                                                        "from": {
+                                                            "type": "string"
+                                                        },
+                                                        "until": {
+                                                            "type": "string"
+                                                        },
+                                                        "complete": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "recipients": {
+                                                            "type": "string"
+                                                        },
+                                                        "holdout": {
+                                                            "type": "string"
+                                                        },
+                                                        "lift_points": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "incremental_revenue": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "days",
+                                                        "from",
+                                                        "until",
+                                                        "complete",
+                                                        "recipients",
+                                                        "holdout",
+                                                        "lift_points",
+                                                        "incremental_revenue"
+                                                    ]
+                                                },
+                                                "recipients_synced_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "delivery",
+                                                "conversion",
+                                                "recipients_synced_at"
+                                            ]
                                         }
                                     },
                                     "required": [

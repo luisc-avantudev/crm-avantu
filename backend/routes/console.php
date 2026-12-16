@@ -5,6 +5,7 @@ use App\Domain\Accounts\Actions\RecalculateCustomRecords;
 use App\Domain\Analytics\Jobs\RefreshAnalyticsJob;
 use App\Domain\Billing\Actions\RunBilling;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
+use App\Domain\Communications\Campaigns\SyncCampaigns;
 use App\Domain\Demo\Actions\DeletePurchaseDemo;
 use App\Domain\Demo\Actions\LoadPurchaseDemo;
 use App\Domain\Demo\PurchaseDemoData;
@@ -60,6 +61,15 @@ Artisan::command('communications:dispatch-due', function (MaterializeDueJourneys
     $this->info('Queued '.$materialize->handle().' communication(s).');
 })->purpose('Schedule and queue the journey messages that are due');
 Schedule::command('tenants:run communications:dispatch-due')->dailyAt('06:30')->onOneServer();
+
+Artisan::command('campaigns:sync', function (SyncCampaigns $sync): void {
+    if (Feature::active('b2c')) {
+        $result = $sync->handle();
+        $this->info("Campaigns: {$result['synced']} synced, {$result['failed']} failed, {$result['recipients']} recipient(s) changed.");
+    }
+})->purpose('Refresh the local copy of campaigns sent through Bridge (status and per-recipient results)');
+// Bridge owns campaign results; the webhook brings them sooner, this reconciles everything.
+Schedule::command('tenants:run campaigns:sync')->everyFiveMinutes()->withoutOverlapping(30)->onOneServer();
 
 Artisan::command('integrations:check-stock', function (CheckStockAlerts $check): void {
     if (Feature::active('b2c')) {

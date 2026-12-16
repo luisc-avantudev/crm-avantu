@@ -4,6 +4,7 @@ namespace App\Domain\Communications\Http\Controllers;
 
 use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeSettings;
+use App\Domain\Communications\Bridge\BridgeWebhook;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
@@ -24,7 +25,30 @@ class BridgeConnectionController extends Controller
     {
         $this->guard();
 
-        return response()->json(['data' => BridgeSettings::of($context->getOrFail())->toPublicArray()]);
+        $tenant = $context->getOrFail();
+
+        return response()->json(['data' => [...BridgeSettings::of($tenant)->toPublicArray(), 'webhook_url' => BridgeWebhook::url($tenant)]]);
+    }
+
+    /**
+     * Asks Bridge to notify the CRM as soon as a campaign or recipient changes.
+     * Without it, results arrive with the sync every 5 minutes.
+     */
+    public function registerWebhook(TenantContext $context, BridgeWebhook $webhook): JsonResponse
+    {
+        $this->guard(manage: true);
+        $tenant = $context->getOrFail();
+
+        return response()->json(['data' => [...$webhook->register($tenant)->toPublicArray(), 'webhook_url' => BridgeWebhook::url($tenant)]]);
+    }
+
+    /** Stops Bridge's notifications; results keep arriving with the periodic sync. */
+    public function removeWebhook(TenantContext $context, BridgeWebhook $webhook): JsonResponse
+    {
+        $this->guard(manage: true);
+        $tenant = $context->getOrFail();
+
+        return response()->json(['data' => [...$webhook->unregister($tenant)->toPublicArray(), 'webhook_url' => BridgeWebhook::url($tenant)]]);
     }
 
     /** WhatsApp lines the saved key may use. */

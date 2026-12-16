@@ -2722,7 +2722,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Who is in the audience snapshot (recipients and control group) */
+        /** Who is in the audience snapshot (recipients and control group), with each result from Bridge */
         get: operations["campaign.recipients"];
         put?: never;
         post?: never;
@@ -2793,6 +2793,63 @@ export interface paths {
         put?: never;
         /** Resumes a paused SMS campaign, with a new budget */
         post: operations["campaign.resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/bridge/{tenantSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["communications.bridgeWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/bridge/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks Bridge to notify the CRM as soon as a campaign or recipient changes.
+         *     Without it, results arrive with the sync every 5 minutes
+         */
+        post: operations["bridgeConnection.registerWebhook"];
+        /** Stops Bridge's notifications; results keep arriving with the periodic sync */
+        delete: operations["bridgeConnection.removeWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/campaigns/{campaign}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the messages went and whether recipients bought more than the control
+         *     group in the `days` after sending (default 14)
+         */
+        get: operations["campaign.results"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14258,6 +14315,8 @@ export interface operations {
                             key_hint: string | null;
                             connected_at: string | null;
                             base_url: string;
+                            webhook_configured: boolean;
+                            webhook_url: string;
                         };
                     };
                 };
@@ -15378,6 +15437,10 @@ export interface operations {
                             account_name: unknown;
                             address: string;
                             status: string;
+                            status_label: string;
+                            provider_status: string | null;
+                            status_at: string | null;
+                            charged_cost: string | null;
                             error: string | null;
                             values: {
                                 [key: string]: string;
@@ -15570,6 +15633,226 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["CampaignResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "communications.bridgeWebhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description An error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example
+                         */
+                        message: string;
+                    };
+                };
+            };
+            /** @description An error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example
+                         */
+                        message: string;
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "bridgeConnection.registerWebhook": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            configured: boolean;
+                            key_hint: string | null;
+                            connected_at: string | null;
+                            base_url: string;
+                            webhook_configured: boolean;
+                            webhook_url: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "bridgeConnection.removeWebhook": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            configured: boolean;
+                            key_hint: string | null;
+                            connected_at: string | null;
+                            base_url: string;
+                            webhook_configured: boolean;
+                            webhook_url: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.results": {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            delivery: {
+                                recipients: number;
+                                /** @constant */
+                                delivered: 0;
+                                /** @constant */
+                                failed: 0;
+                                charged_cost: number;
+                                by_status: {
+                                    status: string;
+                                    label: string;
+                                    total: number;
+                                }[];
+                            };
+                            conversion: {
+                                days: number;
+                                from: string;
+                                until: string;
+                                complete: boolean;
+                                recipients: string;
+                                holdout: string;
+                                lift_points: number | null;
+                                incremental_revenue: number | null;
+                            } | null;
+                            recipients_synced_at: string | null;
+                        };
                     };
                 };
             };
