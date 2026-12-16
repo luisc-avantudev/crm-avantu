@@ -2665,6 +2665,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/communications/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["campaign.index"];
+        put?: never;
+        post: operations["campaign.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/campaigns/{campaign}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The campaign, refreshed from Bridge when it is still moving */
+        get: operations["campaign.show"];
+        put: operations["campaign.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/campaigns/{campaign}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bridge's preview: recipients, segments (SMS) and estimated cost */
+        get: operations["campaign.preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/campaigns/{campaign}/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who is in the audience snapshot (recipients and control group) */
+        get: operations["campaign.recipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/campaigns/{campaign}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The recipients file that was sent to Bridge */
+        get: operations["campaign.csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/campaigns/{campaign}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends the campaign. Needs the explicit confirmation, live sending and, for SMS, the budget */
+        post: operations["campaign.send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/campaigns/{campaign}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["campaign.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/campaigns/{campaign}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resumes a paused SMS campaign, with a new budget */
+        post: operations["campaign.resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3938,6 +4072,80 @@ export interface components {
             };
             holdout_percent?: number;
             page?: number;
+        };
+        /** CampaignResource */
+        CampaignResource: {
+            id: number;
+            bridge_campaign_id: string | null;
+            channel: string;
+            name: string;
+            status: string;
+            editable: boolean;
+            phone_number_id: string | null;
+            template_id: string | null;
+            template_name: string | null;
+            smtp_profile_id: string | null;
+            subject: string | null;
+            text: string | null;
+            audience: {
+                [key: string]: unknown;
+            };
+            holdout_percent: number;
+            recipient_count: number;
+            holdout_count: number;
+            excluded_count: number;
+            sent_count: number;
+            failed_count: number;
+            estimated_cost: string | null;
+            charged_cost: string | null;
+            currency: string | null;
+            sms_budget: string | null;
+            pause_reason: string | null;
+            sent_at: string | null;
+            completed_at: string | null;
+            last_synced_at: string | null;
+            created_at: string | null;
+        };
+        /**
+         * CampaignRequest
+         * @description A campaign draft: name, channel content and audience. Email goes as plain text
+         *     for now; SMS is capped at 160 characters (one segment).
+         */
+        CampaignRequest: {
+            name: string;
+            /** @enum {string} */
+            channel: "whatsapp" | "email" | "sms";
+            phone_number_id?: string | null;
+            template_id?: string | null;
+            template_name?: string | null;
+            /** Format: uuid */
+            smtp_profile_id?: string | null;
+            subject?: string | null;
+            text: string | null;
+            audience: {
+                quick?: ("dog_owners" | "cat_owners" | "puppies" | "seniors" | "top_probability" | "repurchase_soon" | "repurchase_overdue" | "churn_risk" | "inactive_60" | "one_purchase")[];
+                species?: string[];
+                life_stages?: string[];
+                categories?: string[];
+                brands?: string[];
+                segment_ids?: number[];
+                repurchase_within_days?: number | null;
+                /** Format: date */
+                last_purchase_from?: string | null;
+                /** Format: date */
+                last_purchase_to?: string | null;
+                rules?: {
+                    /** @enum {string} */
+                    operator?: "and" | "or";
+                    conditions?: {
+                        field: string;
+                        /** @enum {string} */
+                        operator: "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains" | "is_set" | "is_not_set";
+                        value?: string | null;
+                    }[];
+                };
+                holdout_percent?: number;
+            };
         };
     };
     responses: {
@@ -14857,6 +15065,516 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.index": {
+        parameters: {
+            query?: {
+                channel?: "whatsapp" | "email" | "sms" | null;
+                status?: "draft" | "ready" | "dispatching" | "sending" | "completed" | "failed" | "cancelled" | "paused" | null;
+                from?: string | null;
+                to?: string | null;
+                search?: string | null;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `CampaignResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CampaignResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CampaignResource"];
+                        preview: {
+                            recipients: number;
+                            segments: number | null;
+                            estimated: string | null;
+                            currency: string | null;
+                            send_enabled: boolean;
+                            sample: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CampaignResource"];
+                        meta: {
+                            stale: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CampaignResource"];
+                        preview: {
+                            recipients: number;
+                            segments: number | null;
+                            estimated: string | null;
+                            currency: string | null;
+                            send_enabled: boolean;
+                            sample: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.preview": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            recipients: number;
+                            segments: number | null;
+                            estimated: string | null;
+                            currency: string | null;
+                            send_enabled: boolean;
+                            sample: unknown;
+                        };
+                        campaign: components["schemas"]["CampaignResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.recipients": {
+        parameters: {
+            query?: {
+                holdout?: boolean;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            account_id: number | null;
+                            account_name: unknown;
+                            address: string;
+                            status: string;
+                            error: string | null;
+                            values: {
+                                [key: string]: string;
+                            };
+                        }[];
+                        meta: {
+                            page: number;
+                            last_page: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.csv": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Transfer-Encoding": "chunked";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=UTF-8": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.send": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {unknown} */
+                    confirm: "yes" | "on" | "1" | 1 | "true" | true;
+                    /** @enum {string} */
+                    name: "";
+                    budget?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CampaignResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.cancel": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CampaignResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.resume": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {unknown} */
+                    confirm: "yes" | "on" | "1" | 1 | "true" | true;
+                    budget?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CampaignResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {

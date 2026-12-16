@@ -24,10 +24,22 @@ class AudienceRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        $tenantId = app(TenantContext::class)->id();
-
         return [
             'channel' => ['required', Rule::in(CommunicationSettings::CHANNELS)],
+            ...self::filterRules(),
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ];
+    }
+
+    /**
+     * Rules for the audience filters, under `$prefix` when they are nested (campaigns).
+     *
+     * @return array<string, mixed>
+     */
+    public static function filterRules(string $prefix = ''): array
+    {
+        $tenantId = app(TenantContext::class)->id();
+        $rules = [
             'quick' => ['sometimes', 'array', 'max:'.count(QuickFilters::DEFINITIONS)],
             'quick.*' => ['string', Rule::in(array_keys(QuickFilters::DEFINITIONS))],
             'species' => ['sometimes', 'array', 'max:20'],
@@ -42,40 +54,49 @@ class AudienceRequest extends FormRequest
             'segment_ids.*' => ['integer', Rule::exists('segments', 'id')->where('tenant_id', $tenantId)],
             'repurchase_within_days' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:180'],
             'last_purchase_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
-            'last_purchase_to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:last_purchase_from'],
+            'last_purchase_to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.$prefix.'last_purchase_from'],
             'rules' => ['sometimes', 'array:operator,conditions'],
-            'rules.operator' => ['required_with:rules', 'in:and,or'],
+            'rules.operator' => ['required_with:'.$prefix.'rules', 'in:and,or'],
             'rules.conditions' => ['sometimes', 'array', 'max:'.SegmentRules::MAX_CONDITIONS],
             'rules.conditions.*.field' => ['required', 'string', 'max:120'],
             'rules.conditions.*.operator' => ['required', Rule::in(SegmentFields::OPERATORS)],
             'rules.conditions.*.value' => ['nullable', 'string', 'max:255'],
             'holdout_percent' => ['sometimes', 'integer', 'min:0', 'max:50'],
-            'page' => ['sometimes', 'integer', 'min:1'],
         ];
+        $prefixed = [];
+        foreach ($rules as $key => $rule) {
+            $prefixed[$prefix.$key] = $rule;
+        }
+
+        return $prefixed;
     }
 
     /** @return array<int, callable> */
     public function after(): array
     {
-        return [function (Validator $validator): void {
-            $fields = new SegmentFields;
-            foreach ((array) $this->input('rules.conditions', []) as $i => $condition) {
-                if (! is_array($condition) || ! is_string($condition['field'] ?? null)) {
-                    continue;
-                }
-                $expression = $fields->expression($condition['field']);
-                if ($expression === null) {
-                    $validator->errors()->add("rules.conditions.{$i}.field", 'El campo no existe o no está activo.');
+        return [fn (Validator $validator) => self::checkConditions($validator, (array) $this->input('rules.conditions', []))];
+    }
 
-                    continue;
-                }
-                $operator = (string) ($condition['operator'] ?? '');
-                $needsValue = ! in_array($operator, ['is_set', 'is_not_set', 'contains'], true);
-                if ($needsValue && $expression['numeric'] && ! is_numeric($condition['value'] ?? null)) {
-                    $validator->errors()->add("rules.conditions.{$i}.value", 'Este campo solo admite números.');
-                }
+    /** @param array<mixed> $conditions */
+    public static function checkConditions(Validator $validator, array $conditions, string $prefix = ''): void
+    {
+        $fields = new SegmentFields;
+        foreach ($conditions as $i => $condition) {
+            if (! is_array($condition) || ! is_string($condition['field'] ?? null)) {
+                continue;
             }
-        }];
+            $expression = $fields->expression($condition['field']);
+            if ($expression === null) {
+                $validator->errors()->add("{$prefix}rules.conditions.{$i}.field", 'El campo no existe o no está activo.');
+
+                continue;
+            }
+            $operator = (string) ($condition['operator'] ?? '');
+            $needsValue = ! in_array($operator, ['is_set', 'is_not_set', 'contains'], true);
+            if ($needsValue && $expression['numeric'] && ! is_numeric($condition['value'] ?? null)) {
+                $validator->errors()->add("{$prefix}rules.conditions.{$i}.value", 'Este campo solo admite números.');
+            }
+        }
     }
 
     /** @return array<string, string> */

@@ -1,0 +1,232 @@
+<?php
+
+namespace App\Domain\Communications\Campaigns;
+
+use App\Domain\Communications\Audience\AudienceCsv;
+use App\Domain\Communications\Bridge\BridgeClient;
+use App\Domain\Communications\Bridge\BridgeError;
+use App\Domain\Communications\Models\Campaign;
+use Illuminate\Support\Carbon;
+
+/**
+ * The calls that keep a campaign in Bridge in step with the CRM: the draft, its
+ * recipients file (inspect, validate, replace), the preview with costs, sending,
+ * cancelling, resuming and reading its status back.
+ */
+final class BridgeCampaigns
+{
+    public function __construct(private readonly BridgeClient $client) {}
+
+    /** @return array<string, string> the draft as Bridge expects it, complete (PATCH replaces the whole draft) */
+    public function payload(Campaign $campaign): array
+    {
+        return array_filter([
+            'channel' => $campaign->channel,
+            'name' => $campaign->name,
+            'phone_number_id' => $campaign->channel === 'whatsapp' ? $campaign->phone_number_id : null,
+            'template_id' => $campaign->channel === 'whatsapp' ? $campaign->template_id : null,
+            'smtp_profile_id' => $campaign->channel === 'email' ? $campaign->smtp_profile_id : null,
+            'subject' => $campaign->channel === 'email' ? $campaign->subject : null,
+            'text' => $campaign->channel === 'whatsapp' ? null : $campaign->text,
+            'text_format' => $campaign->channel === 'email' ? ($campaign->text_format ?? 'plain') : null,
+        ], fn (?string $value): bool => $value !== null && $value !== '');
+    }
+
+    public function createDraft(Campaign $campaign): void
+    {
+        $item = $this->item($this->client->post('/campaigns', $this->payload($campaign)));
+        $id = $item['id'] ?? null;
+        if (! is_string($id) || $id === '') {
+            throw new BridgeError('Bridge no devolvió el id de la campaña.');
+        }
+        $campaign->forceFill(['bridge_campaign_id' => $id])->save();
+        $this->apply($campaign, $item);
+    }
+
+    /** Sends the whole draft again. Bridge requires an empty recipient list to change content or line. */
+    public function updateDraft(Campaign $campaign): void
+    {
+        $this->client->put($this->path($campaign, '/recipients'), ['items' => []]);
+        $this->apply($campaign, $this->item($this->client->patch($this->path($campaign), $this->payload($campaign))));
+    }
+
+    /**
+     * Uploads the recipients file: inspect to learn the campaign's columns, validate,
+     * then replace the whole list. Returns how many Bridge imported.
+     */
+    public function uploadRecipients(Campaign $campaign, string $csv, string $filename): int
+    {
+        $path = $this->path($campaign, '/recipients/import');
+        $inspection = $this->client->upload($path, ['mode' => 'inspect'], $csv, $filename);
+        $mapping = $this->mapping($campaign, $inspection);
+        $fields = ['mapping' => json_encode($mapping, JSON_THROW_ON_ERROR)];
+
+        $validation = $this->client->upload($path, $this->fields([...$fields, 'mode' => 'validate', 'revision' => $this->revision($inspection)]), $csv, $filename);
+        if ((int) ($validation['invalid'] ?? 0) > 0) {
+            throw new BridgeError('Bridge encontró destinatarios inválidos en el archivo.', 422, ['rows' => $this->rows($validation)]);
+        }
+        $replace = $this->client->upload($path, $this->fields([...$fields, 'mode' => 'replace', 'revision' => $this->revision($validation)]), $csv, $filename);
+        $campaign->forceFill(['bridge_revision' => $this->revision($replace) ?? $campaign->bridge_revision])->save();
+
+        return (int) ($replace['imported'] ?? $replace['valid'] ?? 0);
+    }
+
+    /** @return array<string, mixed> recipients, segments, costs and whether it can be sent */
+    public function preview(Campaign $campaign): array
+    {
+        $preview = $this->client->get($this->path($campaign, '/preview'));
+        $campaign->forceFill(array_filter([
+            'bridge_revision' => $this->revision($preview),
+            'estimated_cost' => $this->decimal($preview['estimated'] ?? null),
+            'charged_cost' => $this->decimal($preview['charged'] ?? null),
+            'currency' => is_string($preview['currency'] ?? null) ? mb_substr($preview['currency'], 0, 3) : null,
+        ], fn ($value) => $value !== null))->save();
+
+        return [
+            'recipients' => (int) ($preview['recipients'] ?? 0),
+            'segments' => isset($preview['segments']) ? (int) $preview['segments'] : null,
+            'estimated' => $this->decimal($preview['estimated'] ?? null),
+            'currency' => $campaign->currency,
+            'send_enabled' => (bool) ($preview['send_enabled'] ?? false),
+            'sample' => is_array($preview['sample'] ?? null) ? $preview['sample'] : null,
+        ];
+    }
+
+    public function send(Campaign $campaign, ?string $budget): void
+    {
+        $this->client->post($this->path($campaign, '/send'), array_filter([
+            'confirm' => true,
+            'revision' => $campaign->bridge_revision,
+            'budget' => $campaign->channel === 'sms' ? $budget : null,
+        ], fn ($value) => $value !== null));
+        $this->refresh($campaign);
+    }
+
+    public function cancel(Campaign $campaign): void
+    {
+        $this->apply($campaign, $this->item($this->client->post($this->path($campaign, '/cancel'))));
+    }
+
+    public function resume(Campaign $campaign, ?string $budget): void
+    {
+        $this->client->post($this->path($campaign, '/resume'), array_filter([
+            'confirm' => true, 'budget' => $budget, 'revision' => $campaign->bridge_revision,
+        ], fn ($value) => $value !== null));
+        $this->refresh($campaign);
+    }
+
+    /** Reads the campaign from Bridge and updates the local copy. */
+    public function refresh(Campaign $campaign): void
+    {
+        $this->apply($campaign, $this->item($this->client->get($this->path($campaign))));
+    }
+
+    /** @param array<mixed> $item */
+    public function apply(Campaign $campaign, array $item): void
+    {
+        $status = $item['status'] ?? null;
+        $campaign->forceFill(array_filter([
+            'status' => is_string($status) && in_array($status, Campaign::STATUSES, true) ? $status : null,
+            'sent_count' => isset($item['sent_count']) ? (int) $item['sent_count'] : null,
+            'failed_count' => isset($item['failed_count']) ? (int) $item['failed_count'] : null,
+            'sms_budget' => $this->decimal($item['sms_budget'] ?? null),
+            'completed_at' => is_string($item['completed_at'] ?? null) ? Carbon::parse($item['completed_at']) : null,
+        ], fn ($value) => $value !== null))->forceFill([
+            'pause_reason' => is_string($item['pause_reason'] ?? null) ? mb_substr($item['pause_reason'], 0, 255) : null,
+            'last_synced_at' => now(),
+        ])->save();
+    }
+
+    /**
+     * Which file column goes to each campaign field: the address column, and each
+     * `value:<name>` the message uses to the CRM column of the same name.
+     *
+     * @param  array<mixed>  $inspection
+     * @return array<string, int>
+     */
+    private function mapping(Campaign $campaign, array $inspection): array
+    {
+        $headers = array_map(fn (mixed $header): string => mb_strtolower(trim((string) $header)), (array) ($inspection['headers'] ?? []));
+        $index = array_flip($headers);
+        $address = AudienceCsv::addressColumn($campaign->channel);
+        $mapping = [];
+        $missing = [];
+        foreach ((array) ($inspection['fields'] ?? []) as $field) {
+            if (! is_array($field) || ! is_string($field['key'] ?? null)) {
+                continue;
+            }
+            $key = $field['key'];
+            $column = $key === $address ? $address : (str_starts_with($key, 'value:') ? mb_strtolower(substr($key, 6)) : $key);
+            if (isset($index[$column])) {
+                $mapping[$key] = $index[$column];
+            } elseif ((bool) ($field['required'] ?? false)) {
+                $missing[] = str_starts_with($key, 'value:') ? substr($key, 6) : $key;
+            }
+        }
+        if ($missing !== []) {
+            throw new BridgeError(
+                'El mensaje usa variables que el CRM no envía: '.implode(', ', $missing).'. Usa solo: '.implode(', ', array_slice($headers, 1)).'.',
+                422,
+            );
+        }
+        $mapping[$address] ??= 0;
+
+        return $mapping;
+    }
+
+    /**
+     * @param  array<mixed>  $validation
+     * @return list<string>
+     */
+    private function rows(array $validation): array
+    {
+        $rows = [];
+        foreach (array_slice((array) ($validation['errors'] ?? []), 0, 20) as $error) {
+            if (is_array($error)) {
+                $rows[] = 'Fila '.(is_scalar($error['row'] ?? null) ? $error['row'] : '?').': '.mb_substr((string) ($error['message'] ?? ''), 0, 200);
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, string|null>  $fields
+     * @return array<string, string>
+     */
+    private function fields(array $fields): array
+    {
+        return array_filter($fields, fn (?string $value): bool => $value !== null);
+    }
+
+    /** @param array<mixed> $json */
+    private function revision(array $json): ?string
+    {
+        $revision = $json['revision'] ?? null;
+
+        return is_scalar($revision) && preg_match('/^[0-9]{1,10}$/', (string) $revision) === 1 ? (string) $revision : null;
+    }
+
+    private function decimal(mixed $value): ?string
+    {
+        return is_numeric($value) ? (string) $value : null;
+    }
+
+    /**
+     * @param  array<mixed>  $json
+     * @return array<mixed>
+     */
+    private function item(array $json): array
+    {
+        return is_array($json['item'] ?? null) ? $json['item'] : $json;
+    }
+
+    private function path(Campaign $campaign, string $suffix = ''): string
+    {
+        if ($campaign->bridge_campaign_id === null) {
+            throw new BridgeError('La campaña todavía no existe en Bridge.', 409);
+        }
+
+        return '/campaigns/'.$campaign->bridge_campaign_id.$suffix;
+    }
+}

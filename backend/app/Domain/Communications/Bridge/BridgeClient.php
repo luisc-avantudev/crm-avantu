@@ -69,6 +69,15 @@ final class BridgeClient
     }
 
     /**
+     * @param  array<string, mixed>  $body
+     * @return array<mixed>
+     */
+    public function put(string $path, array $body): array
+    {
+        return $this->request('PUT', $path, ['json' => (object) $body]);
+    }
+
+    /**
      * @param  array<string, scalar|null>  $query
      * @return array<mixed>
      */
@@ -196,6 +205,14 @@ final class BridgeClient
         }
         $result = [];
         foreach ($errors as $field => $messages) {
+            // Recipient imports report rows: [{row, message}] (rows count the header).
+            if (is_int($field) && is_array($messages) && isset($messages['message'])) {
+                if (count($result['rows'] ?? []) < 20) {
+                    $result['rows'][] = 'Fila '.(is_scalar($messages['row'] ?? null) ? $messages['row'] : '?').': '.mb_substr((string) $messages['message'], 0, 200);
+                }
+
+                continue;
+            }
             if (is_string($field)) {
                 $result[$field] = array_values(array_map('strval', array_filter((array) $messages, 'is_scalar')));
             }

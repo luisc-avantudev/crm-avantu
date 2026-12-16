@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { AudienceBuilder } from "@/components/communications/AudienceBuilder";
 import { BridgeTab } from "@/components/communications/BridgeTab";
+import { CampaignsTab } from "@/components/communications/CampaignsTab";
 import { WhatsAppTemplatesTab } from "@/components/communications/WhatsAppTemplatesTab";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
@@ -128,7 +129,7 @@ export default function CommunicationsPage() {
   );
 }
 
-const TABS = ["plantillas", "whatsapp", "poblacion", "recorridos", "historial", "bridge"] as const;
+const TABS = ["plantillas", "whatsapp", "campanas", "poblacion", "recorridos", "historial", "bridge"] as const;
 type TabKey = (typeof TABS)[number];
 
 function Communications() {
@@ -399,6 +400,7 @@ function Communications() {
         tabs={[
           { value: "plantillas", label: "Plantillas", count: templates?.length ?? null },
           { value: "whatsapp", label: "Plantillas WhatsApp" },
+          { value: "campanas", label: "Campañas" },
           { value: "poblacion", label: "Población" },
           { value: "recorridos", label: "Recorridos", count: journeys?.length ?? null },
           { value: "historial", label: "Historial de mensajes" },
@@ -407,6 +409,7 @@ function Communications() {
       />
 
       {tab === "whatsapp" && <WhatsAppTemplatesTab canManage={canManage} />}
+      {tab === "campanas" && <CampaignsTab canManage={canManage} />}
       {tab === "poblacion" && <AudienceBuilder canManage={canManage} />}
       {tab === "bridge" && <BridgeTab canManage={canManage} />}
 

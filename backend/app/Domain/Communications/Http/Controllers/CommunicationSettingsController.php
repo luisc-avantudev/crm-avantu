@@ -2,6 +2,7 @@
 
 namespace App\Domain\Communications\Http\Controllers;
 
+use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Support\CommunicationSettings;
 use App\Domain\Tenancy\Models\Tenant;
@@ -52,8 +53,9 @@ class CommunicationSettingsController extends Controller
             }
         }
         $next = new CommunicationSettings($data['enabled'], $data['test_mode'], $data['weekly_frequency_cap'], $gateway);
-        if ($next->live() && ! $next->gatewayConfigured()) {
-            throw ValidationException::withMessages(['enabled' => 'Configura el endpoint y token del gateway antes de activar los envíos.']);
+        // Live sending needs a way out: the message gateway (journeys) or Bridge (campaigns).
+        if ($next->live() && ! $next->gatewayConfigured() && ! BridgeSettings::of($tenant)->configured()) {
+            throw ValidationException::withMessages(['enabled' => 'Configura el gateway de mensajes o conecta la empresa con Bridge antes de activar los envíos.']);
         }
         $this->save($tenant, $next);
 
