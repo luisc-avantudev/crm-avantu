@@ -56,13 +56,39 @@ Dentro de la empresa, bajo el módulo B2C. Leer requiere `accounts.view`; cambia
 
 Pruebas: `backend/tests/Feature/Crm/BridgeTest.php` (respuestas de Bridge simuladas con `Http::fake`).
 
-## Estado del servidor real (16 de diciembre de 2026)
+## Fase 2: plantillas de WhatsApp (construida)
 
-- `https://bridge.avantu.tech` responde 404 "Ruta no encontrada" en `/api/v1/smtp-profiles` y `/api/v1/campaigns`, incluso sin clave: esas rutas del OpenAPI 1.9.0 aún no están publicadas allí. `/numbers` y `/templates` sí existen.
+- Bridge es la fuente de verdad: el CRM no guarda plantillas de WhatsApp. Se listan por línea (`phone_number_id`), con filtros de nombre y estado. Por defecto se lee la caché de Bridge (`refresh=false`); el botón **Actualizar desde Meta** pide `refresh=true`.
+- El CRM trabaja con un formulario plano (encabezado, cuerpo, pie, botones) y arma los componentes de Meta (`HEADER`, `BODY`, `FOOTER`, `BUTTONS`) en `WhatsAppTemplate::components()`. Las variables son con nombre (`{{nombre}}`, `parameter_format: NAMED`) y cada una necesita un ejemplo, que Meta pide para revisar.
+- Validaciones previas (`BridgeTemplateRequest`): nombre en minúsculas con guion bajo, categoría MARKETING o UTILITY, encabezado de texto de máximo 60 caracteres y una variable, cuerpo de máximo 1024, pie de 60, hasta 10 botones de 25 caracteres, enlaces `https://`, teléfonos con indicativo y sin variables numeradas (`{{1}}`).
+- Crear, editar y eliminar son trabajos en Bridge: el CRM responde 202 con el trabajo y la pantalla lo sigue con `GET /api/communications/bridge/jobs/{id}` durante unos 30 segundos. Al editar se conservan nombre e idioma. Al eliminar se envía `confirm=true` y se advierte que la cuenta de WhatsApp puede ser compartida.
+- Encabezado con imagen, video o PDF: el archivo de muestra se sube con `POST /api/communications/bridge/templates/sample` (multipart, máximo 16 MB) y el `handle` que devuelve va en el componente.
+- Pantalla: Comunicaciones → pestaña **Plantillas WhatsApp** (`?tab=whatsapp`), con vista previa tipo WhatsApp y leyenda de estados (aprobada, en revisión, rechazada con motivo, pausada, desactivada).
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/communications/bridge/templates?phone_number_id=` | Lista (filtros `name`, `status`, `page`, `refresh`) |
+| `GET` | `/api/communications/bridge/templates/{id}?phone_number_id=` | Una plantilla |
+| `POST` | `/api/communications/bridge/templates` | Crea y envía a revisión |
+| `PATCH` | `/api/communications/bridge/templates/{id}` | Edita (categoría y contenido) |
+| `DELETE` | `/api/communications/bridge/templates/{id}?phone_number_id=` | Elimina en Meta |
+| `POST` | `/api/communications/bridge/templates/sample` | Sube el archivo de muestra |
+| `GET` | `/api/communications/bridge/jobs/{id}` | Estado de un trabajo |
+
+La forma exacta de la lista y de los trabajos de Bridge no está documentada en su OpenAPI: el CRM la normaliza (`items`, `data` o lista) y debe confirmarse con una clave activa.
+
+Pruebas: `backend/tests/Feature/Crm/BridgeTemplatesTest.php`.
+
+## Sandbox y producción
+
+- Hay dos servidores: producción `https://bridge.avantu.tech` y sandbox `https://sandbox.bridge.avantu.tech`. Las claves son de uno u otro: una clave del sandbox responde `401 API_CREDENTIAL_INVALID` en producción.
+- Las claves de prueba se generan en el panel del sandbox (`https://sandbox.bridge.avantu.tech/#apiCredentials`).
+- Para desarrollo local usa `BRIDGE_BASE_URL=https://sandbox.bridge.avantu.tech` en `backend/.env`. Por defecto el CRM apunta a producción.
+- Probado contra el sandbox el 16 de diciembre de 2026, solo con lecturas: `/numbers`, `/smtp-profiles`, `/campaigns`, `/campaign-events`, `/meta-management-jobs` y `/templates` responden como se espera a través del CRM. Formas reales: las listas vienen en `items` con `page`, `pages`, `per_page` y `total`; las líneas traen su nombre en `label`; las plantillas traen `rejected_reason: "NONE"` cuando no hay rechazo y `sync` con el trabajo de sincronización. Los errores vienen como `{"error": {"code", "message", "requestId"}}`.
+- Producción respondía 404 en `/smtp-profiles` y `/campaigns` ese mismo día: esas rutas aún no estaban publicadas allí.
 
 ## Pendiente
 
-- Fase 2: plantillas de WhatsApp.
 - Fase 3: población con filtros rápidos y CSV interno.
 - Fase 4: campañas (listar, crear, editar, enviar). Los correos van en texto plano mientras se define si Bridge acepta HTML.
 - Fase 5: resultados con copia local sincronizada (al consultar y cada pocos minutos; si Bridge no responde se muestra la copia con la hora de la última sincronización).

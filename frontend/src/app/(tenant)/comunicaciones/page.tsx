@@ -6,6 +6,7 @@ import { type FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useS
 import { toast } from "sonner";
 
 import { BridgeTab } from "@/components/communications/BridgeTab";
+import { WhatsAppTemplatesTab } from "@/components/communications/WhatsAppTemplatesTab";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError } from "@/components/ui/feedback";
@@ -126,7 +127,7 @@ export default function CommunicationsPage() {
   );
 }
 
-const TABS = ["plantillas", "recorridos", "historial", "bridge"] as const;
+const TABS = ["plantillas", "whatsapp", "recorridos", "historial", "bridge"] as const;
 type TabKey = (typeof TABS)[number];
 
 function Communications() {
@@ -396,12 +397,14 @@ function Communications() {
         onChange={showTab}
         tabs={[
           { value: "plantillas", label: "Plantillas", count: templates?.length ?? null },
+          { value: "whatsapp", label: "Plantillas WhatsApp" },
           { value: "recorridos", label: "Recorridos", count: journeys?.length ?? null },
           { value: "historial", label: "Historial de mensajes" },
           { value: "bridge", label: "Bridge y remitentes" },
         ]}
       />
 
+      {tab === "whatsapp" && <WhatsAppTemplatesTab canManage={canManage} />}
       {tab === "bridge" && <BridgeTab canManage={canManage} />}
 
       {tab === "plantillas" && (
