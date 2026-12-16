@@ -184,26 +184,30 @@ function CampaignResults({ id, currency, synced }: { id: number; currency: strin
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!results) return <p className="text-sm text-muted">Calculando resultados…</p>;
   const { delivery, conversion } = results;
+  // Purchases only say something about the campaign against a control group.
+  const measurable = conversion !== null && conversion.holdout.accounts > 0;
 
   return (
     <div className="space-y-4 rounded-xl border border-line p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-serif text-lg text-ink">Resultados</h3>
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-muted">Compras en los</span>
-          <div className="w-32">
-            <Select
-              value={days}
-              onChange={setDays}
-              options={[
-                { value: "7", label: "7 días" },
-                { value: "14", label: "14 días" },
-                { value: "30", label: "30 días" },
-              ]}
-            />
+        {measurable && (
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-muted">Compras en los</span>
+            <div className="w-32">
+              <Select
+                value={days}
+                onChange={setDays}
+                options={[
+                  { value: "7", label: "7 días" },
+                  { value: "14", label: "14 días" },
+                  { value: "30", label: "30 días" },
+                ]}
+              />
+            </div>
+            <span className="text-muted">después del envío</span>
           </div>
-          <span className="text-muted">después del envío</span>
-        </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2 text-xs">
@@ -218,62 +222,84 @@ function CampaignResults({ id, currency, synced }: { id: number; currency: strin
         </span>
       </div>
 
-      {conversion && (
+      {conversion && !measurable && (
+        <Notice>
+          Esta campaña no tiene grupo de control, así que no se puede medir cuánto vendió gracias a ella: cualquier compra
+          posterior podría haber ocurrido igual. Para medir el efecto, crea la campaña con un grupo de control (por ejemplo 10 %)
+          en el paso Población.
+        </Notice>
+      )}
+
+      {conversion && measurable && (
         <>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Grupo</th>
-                <th className="text-right">Cuentas</th>
-                <th className="text-right">Compraron</th>
-                <th className="text-right">Conversión</th>
-                <th className="text-right">Pedidos</th>
-                <th className="text-right">Ventas</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(
-                [
-                  ["Recibieron la campaña", conversion.recipients],
-                  ["Grupo de control", conversion.holdout],
-                ] as const
-              ).map(([label, group]) => (
-                <tr key={label}>
-                  <td>{label}</td>
-                  <td className="text-right">{group.accounts.toLocaleString("es-CO")}</td>
-                  <td className="text-right">{group.buyers.toLocaleString("es-CO")}</td>
-                  <td className="text-right">{group.accounts > 0 ? percent(group.rate) : "—"}</td>
-                  <td className="text-right">{group.orders.toLocaleString("es-CO")}</td>
-                  <td className="text-right">{money2(group.revenue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
           <dl className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl bg-canvas/60 p-3">
-              <dt className="text-xs text-muted">Diferencia de conversión</dt>
+              <dt className="text-xs text-muted">Efecto en la compra</dt>
               <dd className="font-serif text-xl text-ink">
-                {conversion.lift_points === null
-                  ? "Sin grupo de control"
-                  : `${conversion.lift_points > 0 ? "+" : ""}${conversion.lift_points.toLocaleString("es-CO")} puntos`}
+                {`${(conversion.lift_points ?? 0) > 0 ? "+" : ""}${(conversion.lift_points ?? 0).toLocaleString("es-CO")} puntos`}
+              </dd>
+              <dd className="text-xs text-muted">
+                Compró el {percent(conversion.recipients.rate)} de quienes la recibieron frente al{" "}
+                {percent(conversion.holdout.rate)} del grupo de control.
               </dd>
             </div>
             <div className="rounded-xl bg-canvas/60 p-3">
-              <dt className="text-xs text-muted">Venta incremental estimada</dt>
+              <dt className="text-xs text-muted">Venta adicional estimada</dt>
               <dd className="font-serif text-xl text-ink">{money2(conversion.incremental_revenue)}</dd>
+              <dd className="text-xs text-muted">Lo que se vendió de más frente a lo que habría pasado sin la campaña.</dd>
             </div>
           </dl>
+          {(conversion.holdout.accounts < 30 || conversion.recipients.accounts < 30) && (
+            <Notice>
+              Los grupos son pequeños ({conversion.recipients.accounts.toLocaleString("es-CO")} y{" "}
+              {conversion.holdout.accounts.toLocaleString("es-CO")} cuentas): la diferencia puede deberse al azar. Tómala como una
+              señal, no como una cifra exacta.
+            </Notice>
+          )}
+          <details className="text-sm">
+            <summary className="cursor-pointer text-brand-700">Ver el detalle por grupo</summary>
+            <table className="table mt-2">
+              <thead>
+                <tr>
+                  <th>Grupo</th>
+                  <th className="text-right">Cuentas</th>
+                  <th className="text-right">Compraron</th>
+                  <th className="text-right">Conversión</th>
+                  <th className="text-right">Pedidos</th>
+                  <th className="text-right">Ventas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    ["Recibieron la campaña", conversion.recipients],
+                    ["Grupo de control", conversion.holdout],
+                  ] as const
+                ).map(([label, group]) => (
+                  <tr key={label}>
+                    <td>{label}</td>
+                    <td className="text-right">{group.accounts.toLocaleString("es-CO")}</td>
+                    <td className="text-right">{group.buyers.toLocaleString("es-CO")}</td>
+                    <td className="text-right">{percent(group.rate)}</td>
+                    <td className="text-right">{group.orders.toLocaleString("es-CO")}</td>
+                    <td className="text-right">{money2(group.revenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
           <p className="text-xs text-muted">
-            Cuentan los pedidos completados desde el envío hasta el {formatDateTime(conversion.until, tenant)}
-            {conversion.complete ? "" : " (la ventana sigue abierta: las cifras pueden subir)"}. La diferencia de conversión
-            compara el porcentaje de cuentas que compraron entre quienes recibieron la campaña y el grupo de control, que no
-            recibió nada. La venta incremental es la venta por cuenta de más frente al grupo de control, multiplicada por las
-            cuentas que la recibieron.
-            {results.recipients_synced_at
-              ? ` Estados por destinatario leídos de Bridge: ${formatDateTime(results.recipients_synced_at, tenant)}`
-              : ""}
+            Cuentan los pedidos completados de cada grupo desde el envío hasta el {formatDateTime(conversion.until, tenant)}
+            {conversion.complete ? "" : " (la ventana sigue abierta: las cifras pueden cambiar)"}. Las compras no llevan marca de
+            campaña: el efecto sale de comparar con el grupo de control, que no recibió nada. Si una cuenta estuvo en otra campaña
+            en las mismas fechas, sus compras cuentan en ambas.
           </p>
         </>
+      )}
+      {results.recipients_synced_at && (
+        <p className="text-xs text-muted">
+          Estados por destinatario leídos de Bridge: {formatDateTime(results.recipients_synced_at, tenant)}
+        </p>
       )}
     </div>
   );
