@@ -24122,205 +24122,6 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
-            },
-            "put": {
-                "operationId": "bridgeConnection.update",
-                "summary": "Saves a new key after Bridge accepts it, and returns the lines it may use",
-                "tags": [
-                    "Comunicaciones",
-                    "BridgeConnection"
-                ],
-                "parameters": [
-                    {
-                        "name": "X-Tenant",
-                        "in": "header",
-                        "required": true,
-                        "description": "Tenant slug (the subdomain the front is served from).",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "api_key": {
-                                        "type": "string",
-                                        "pattern": "^\\S+$",
-                                        "minLength": 8,
-                                        "maxLength": 512
-                                    }
-                                },
-                                "required": [
-                                    "api_key"
-                                ]
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "object",
-                                            "properties": {
-                                                "configured": {
-                                                    "type": "boolean"
-                                                },
-                                                "key_hint": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "connected_at": {
-                                                    "type": "string"
-                                                },
-                                                "base_url": {
-                                                    "type": "string"
-                                                },
-                                                "numbers": {
-                                                    "type": "array",
-                                                    "items": {}
-                                                }
-                                            },
-                                            "required": [
-                                                "configured",
-                                                "key_hint",
-                                                "connected_at",
-                                                "base_url",
-                                                "numbers"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Too many requests",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "description": "Error overview."
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    }
-                }
-            },
-            "delete": {
-                "operationId": "bridgeConnection.destroy",
-                "tags": [
-                    "Comunicaciones",
-                    "BridgeConnection"
-                ],
-                "parameters": [
-                    {
-                        "name": "X-Tenant",
-                        "in": "header",
-                        "required": true,
-                        "description": "Tenant slug (the subdomain the front is served from).",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "object",
-                                            "properties": {
-                                                "configured": {
-                                                    "type": "boolean"
-                                                },
-                                                "key_hint": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "connected_at": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "base_url": {
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [
-                                                "configured",
-                                                "key_hint",
-                                                "connected_at",
-                                                "base_url"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Too many requests",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "description": "Error overview."
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    }
-                }
             }
         },
         "/communications/bridge/numbers": {
@@ -24679,6 +24480,245 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/tenants/{tenant}/bridge": {
+            "get": {
+                "operationId": "tenantBridge.show",
+                "tags": [
+                    "Superadmin",
+                    "TenantBridge"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "key_hint": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "connected_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "base_url": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "configured",
+                                                "key_hint",
+                                                "connected_at",
+                                                "base_url"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "tenantBridge.update",
+                "summary": "Saves a new key after Bridge accepts it, and returns the WhatsApp lines it may use",
+                "tags": [
+                    "Superadmin",
+                    "TenantBridge"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "api_key": {
+                                        "type": "string",
+                                        "pattern": "^\\S+$",
+                                        "minLength": 8,
+                                        "maxLength": 512
+                                    }
+                                },
+                                "required": [
+                                    "api_key"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "key_hint": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "connected_at": {
+                                                    "type": "string"
+                                                },
+                                                "base_url": {
+                                                    "type": "string"
+                                                },
+                                                "numbers": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "configured",
+                                                "key_hint",
+                                                "connected_at",
+                                                "base_url",
+                                                "numbers"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "tenantBridge.destroy",
+                "tags": [
+                    "Superadmin",
+                    "TenantBridge"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "configured": {
+                                                    "type": "boolean"
+                                                },
+                                                "key_hint": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "connected_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "base_url": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "configured",
+                                                "key_hint",
+                                                "connected_at",
+                                                "base_url"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"

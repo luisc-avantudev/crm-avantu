@@ -20,6 +20,7 @@ use App\Domain\Admin\Http\Controllers\IndustryPackController;
 use App\Domain\Admin\Http\Controllers\PlanController;
 use App\Domain\Admin\Http\Controllers\TenantAdminController;
 use App\Domain\Admin\Http\Controllers\TenantBillingController;
+use App\Domain\Admin\Http\Controllers\TenantBridgeController;
 use App\Domain\Admin\Http\Controllers\UserAdminController;
 use App\Domain\Admin\Http\Middleware\EnsureSuperadmin;
 use App\Domain\Analytics\Http\Controllers\AnalyticsController;
@@ -182,8 +183,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('communications/settings', [CommunicationSettingsController::class, 'update']);
         Route::post('communications/settings/rotate-webhook-secret', [CommunicationSettingsController::class, 'rotateWebhookSecret']);
         Route::get('communications/bridge', [BridgeConnectionController::class, 'show']);
-        Route::put('communications/bridge', [BridgeConnectionController::class, 'update']);
-        Route::delete('communications/bridge', [BridgeConnectionController::class, 'destroy']);
         Route::get('communications/bridge/numbers', [BridgeConnectionController::class, 'numbers']);
         Route::get('communications/bridge/smtp-profiles', [BridgeSmtpProfileController::class, 'index']);
         Route::post('communications/bridge/smtp-profiles', [BridgeSmtpProfileController::class, 'store']);
@@ -319,6 +318,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('tenants/{tenant}', [TenantAdminController::class, 'destroy']);
         Route::get('industry-packs', [IndustryPackController::class, 'index']);
         Route::post('tenants/{tenant}/industry-pack', [IndustryPackController::class, 'apply']);
+        Route::get('tenants/{tenant}/bridge', [TenantBridgeController::class, 'show']);
+        Route::put('tenants/{tenant}/bridge', [TenantBridgeController::class, 'update']);
+        Route::delete('tenants/{tenant}/bridge', [TenantBridgeController::class, 'destroy']);
         Route::get('tenants/{tenant}/billing', [TenantBillingController::class, 'show']);
         Route::patch('tenants/{tenant}/billing', [TenantBillingController::class, 'update']);
         Route::post('tenants/{tenant}/invoices/{invoice}/pay', [TenantBillingController::class, 'pay'])->whereNumber('invoice');

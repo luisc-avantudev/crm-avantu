@@ -2439,10 +2439,9 @@ export interface paths {
             cookie?: never;
         };
         get: operations["bridgeConnection.show"];
-        /** Saves a new key after Bridge accepts it, and returns the lines it may use */
-        put: operations["bridgeConnection.update"];
+        put?: never;
         post?: never;
-        delete: operations["bridgeConnection.destroy"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2509,6 +2508,23 @@ export interface paths {
         /** Asks Bridge to check TLS and login without sending mail; the result arrives later in the list */
         post: operations["bridgeSmtpProfile.verify"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/bridge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tenantBridge.show"];
+        /** Saves a new key after Bridge accepts it, and returns the WhatsApp lines it may use */
+        put: operations["tenantBridge.update"];
+        post?: never;
+        delete: operations["tenantBridge.destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -13860,98 +13876,6 @@ export interface operations {
             };
         };
     };
-    "bridgeConnection.update": {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Tenant slug (the subdomain the front is served from). */
-                "X-Tenant": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    api_key: string;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: {
-                            configured: boolean;
-                            key_hint: string | null;
-                            connected_at: string;
-                            base_url: string;
-                            numbers: unknown[];
-                        };
-                    };
-                };
-            };
-            401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
-            };
-        };
-    };
-    "bridgeConnection.destroy": {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Tenant slug (the subdomain the front is served from). */
-                "X-Tenant": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: {
-                            configured: boolean;
-                            key_hint: string | null;
-                            connected_at: string | null;
-                            base_url: string;
-                        };
-                    };
-                };
-            };
-            401: components["responses"]["AuthenticationException"];
-            /** @description Too many requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
-            };
-        };
-    };
     "bridgeConnection.numbers": {
         parameters: {
             query?: never;
@@ -14151,6 +14075,107 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "tenantBridge.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            configured: boolean;
+                            key_hint: string | null;
+                            connected_at: string | null;
+                            base_url: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "tenantBridge.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    api_key: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            configured: boolean;
+                            key_hint: string | null;
+                            connected_at: string;
+                            base_url: string;
+                            numbers: unknown[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "tenantBridge.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            configured: boolean;
+                            key_hint: string | null;
+                            connected_at: string | null;
+                            base_url: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
         };
     };
 }

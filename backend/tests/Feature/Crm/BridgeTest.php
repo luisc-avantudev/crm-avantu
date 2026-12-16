@@ -1,9 +1,11 @@
 <?php
 
 use App\Domain\Tenancy\Models\Tenant;
+use App\Models\User;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use Laravel\Sanctum\Sanctum;
 
 const BRIDGE = 'https://bridge.avantu.tech/api/v1';
 
@@ -13,6 +15,11 @@ beforeEach(function () {
     $this->tenant = createTenant(['slug' => 'pets', 'plan' => 'growth']);
     $this->owner = ownerOf($this->tenant);
     $this->api = fn () => actingInTenant($this->owner, $this->tenant);
+    $this->admin = function () {
+        Sanctum::actingAs(User::factory()->superadmin()->create());
+
+        return $this;
+    };
     $this->profile = [
         'id' => '0f8e7a1c-1111-4b2a-9c3d-123456789abc', 'name' => 'Ventas', 'host' => 'smtp.example.com', 'port' => 587,
         'username' => 'ventas@example.com', 'from_email' => 'ventas@example.com', 'from_name' => 'Holanda', 'active' => true,
@@ -32,22 +39,25 @@ function fakeBridge(array $extra = []): void
 
 function connectBridge(object $test): void
 {
-    ($test->api)()->putJson('/api/communications/bridge', ['api_key' => 'ah_live_good_key_1234'])->assertOk();
+    ($test->admin)()->putJson("/api/admin/tenants/{$test->tenant->id}/bridge", ['api_key' => 'ah_live_good_key_1234'])->assertOk();
 }
 
-it('saves the API key only after Bridge accepts it and never returns it', function () {
+it('lets the superadmin save the API key only after Bridge accepts it, and never returns it', function () {
     fakeBridge();
+    $url = "/api/admin/tenants/{$this->tenant->id}/bridge";
     ($this->api)()->getJson('/api/communications/bridge')->assertOk()->assertJsonPath('data.configured', false);
 
-    ($this->api)()->putJson('/api/communications/bridge', ['api_key' => 'ah_live_wrong'])
+    ($this->admin)()->putJson($url, ['api_key' => 'ah_live_wrong'])
         ->assertUnprocessable()->assertJsonPath('message', 'Bridge rechazó la clave API. Revisa que esté completa y activa.');
-    ($this->api)()->getJson('/api/communications/bridge')->assertJsonPath('data.configured', false);
+    ($this->admin)()->getJson($url)->assertOk()->assertJsonPath('data.configured', false);
 
-    $response = ($this->api)()->putJson('/api/communications/bridge', ['api_key' => 'ah_live_good_key_1234'])->assertOk()
+    $response = ($this->admin)()->putJson($url, ['api_key' => 'ah_live_good_key_1234'])->assertOk()
         ->assertJsonPath('data.configured', true)
         ->assertJsonPath('data.key_hint', '…1234')
         ->assertJsonPath('data.numbers.0', ['id' => '1098765', 'phone' => '+57 300 000 0000', 'name' => 'Holanda Pets', 'calls_enabled' => false]);
     expect($response->getContent())->not->toContain('ah_live_good_key_1234');
+    expect(($this->admin)()->getJson($url)->getContent())->not->toContain('ah_live_good_key_1234');
+    ($this->api)()->getJson('/api/communications/bridge')->assertJsonPath('data.configured', true)->assertJsonPath('data.key_hint', '…1234');
     expect(($this->api)()->getJson('/api/communications/bridge')->getContent())->not->toContain('ah_live_good_key_1234');
 
     // Stored encrypted with the rest of the tenant settings.
@@ -56,7 +66,7 @@ it('saves the API key only after Bridge accepts it and never returns it', functi
     expect(Tenant::query()->find($this->tenant->id)->settings['bridge']['api_key'])->toBe('ah_live_good_key_1234');
 
     ($this->api)()->getJson('/api/communications/bridge/numbers')->assertOk()->assertJsonPath('data.0.id', '1098765');
-    ($this->api)()->deleteJson('/api/communications/bridge')->assertOk()->assertJsonPath('data.configured', false);
+    ($this->admin)()->deleteJson($url)->assertOk()->assertJsonPath('data.configured', false);
     ($this->api)()->getJson('/api/communications/bridge/numbers')->assertUnprocessable()
         ->assertJsonPath('message', 'Primero conecta la empresa con Bridge.');
 });
@@ -122,7 +132,7 @@ it('does not retry writes when Bridge fails', function () {
     Http::assertSentCount(2); // the key check and one POST
 });
 
-it('keeps each tenant on its own key and limits changes to managers', function () {
+it('keeps the key in the superadmin panel only, each tenant on its own key', function () {
     fakeBridge([BRIDGE.'/smtp-profiles' => Http::response(['items' => []])]);
     connectBridge($this);
 
@@ -130,9 +140,13 @@ it('keeps each tenant on its own key and limits changes to managers', function (
     actingInTenant(ownerOf($other), $other)->getJson('/api/communications/bridge')->assertOk()->assertJsonPath('data.configured', false);
     actingInTenant(ownerOf($other), $other)->getJson('/api/communications/bridge/smtp-profiles')->assertUnprocessable();
 
+    // Not even the company owner can set or remove the key: only the platform administrator.
+    ($this->api)()->putJson('/api/communications/bridge', ['api_key' => 'ah_live_good_key_1234'])->assertStatus(405);
+    ($this->api)()->deleteJson('/api/communications/bridge')->assertStatus(405);
+    ($this->api)()->putJson("/api/admin/tenants/{$this->tenant->id}/bridge", ['api_key' => 'ah_live_good_key_1234'])->assertForbidden();
+    ($this->api)()->deleteJson("/api/admin/tenants/{$this->tenant->id}/bridge")->assertForbidden();
+
     $member = memberOf($this->tenant);
     actingInTenant($member, $this->tenant)->getJson('/api/communications/bridge')->assertOk();
-    actingInTenant($member, $this->tenant)->putJson('/api/communications/bridge', ['api_key' => 'ah_live_good_key_1234'])->assertForbidden();
-    actingInTenant($member, $this->tenant)->deleteJson('/api/communications/bridge')->assertForbidden();
     actingInTenant($member, $this->tenant)->postJson('/api/communications/bridge/smtp-profiles', [])->assertForbidden();
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Mail, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
+import { Mail, Pencil, Plug, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -41,8 +41,9 @@ const PORTS = [
 ];
 
 /**
- * Bridge connection of the company (its API key) and its email senders (SMTP
- * profiles), which live in Bridge. Used by the Bridge tab of Comunicaciones.
+ * Bridge connection of the company (read-only: the platform administrator sets
+ * the key) and its email senders (SMTP profiles), which live in Bridge. Used by
+ * the Bridge tab of Comunicaciones.
  */
 export function BridgeTab({ canManage }: { canManage: boolean }) {
   const { tenant } = useTenantSession();
@@ -50,9 +51,7 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
   const [numbers, setNumbers] = useState<BridgeNumber[] | null>(null);
   const [profiles, setProfiles] = useState<SmtpProfile[] | null>(null);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
-  const [keyOpen, setKeyOpen] = useState(false);
   const [profile, setProfile] = useState<SmtpProfile | "new" | null>(null);
-  const keyAction = useAction();
   const profileAction = useAction();
   const rowAction = useAction();
 
@@ -88,39 +87,6 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
-
-  async function saveKey(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const apiKey = String(new FormData(event.currentTarget).get("api_key") ?? "").trim();
-    const ok = await keyAction.run(
-      async () => {
-        const result = (
-          await requestApi<{ data: Connection & { numbers: BridgeNumber[] } }>("/communications/bridge", {
-            method: "PUT",
-            body: JSON.stringify({ api_key: apiKey }),
-          })
-        ).data;
-        setConnection(result);
-        setNumbers(result.numbers);
-      },
-      { success: "Empresa conectada con Bridge." },
-    );
-    if (ok) {
-      setKeyOpen(false);
-      await loadRemote();
-    }
-  }
-
-  async function disconnect() {
-    const ok = await rowAction.run(
-      async () => setConnection((await requestApi<{ data: Connection }>("/communications/bridge", { method: "DELETE" })).data),
-      { success: "Clave de Bridge eliminada del CRM." },
-    );
-    if (ok) {
-      setNumbers(null);
-      setProfiles(null);
-    }
-  }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -174,30 +140,14 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
     <div className="screen-fill flex min-h-0 flex-col gap-6 overflow-y-auto">
       <Panel
         title="Conexión con Bridge"
-        description="Bridge envía las campañas por WhatsApp, correo y SMS. La clave API identifica a esta empresa: solo se ven y crean sus campañas, plantillas y remitentes."
-        actions={
-          canManage &&
-          connection && (
-            <div className="flex gap-2">
-              {connection.configured && (
-                <button type="button" className="btn-secondary" disabled={rowAction.pending} onClick={() => void disconnect()}>
-                  <Unplug className="size-4" />
-                  Desconectar
-                </button>
-              )}
-              <button type="button" className="btn-secondary" onClick={() => (keyAction.clearError(), setKeyOpen(true))}>
-                <KeyRound className="size-4" />
-                {connection.configured ? "Cambiar clave" : "Conectar"}
-              </button>
-            </div>
-          )
-        }
+        description="Bridge envía las campañas por WhatsApp, correo y SMS. La clave que identifica a esta empresa la configura el administrador de la plataforma; aquí solo se consulta."
       >
         {connection === null ? (
           <p className="text-sm text-muted">Cargando…</p>
         ) : !connection.configured ? (
           <EmptyState icon={<Plug className="size-5" />} title="La empresa aún no está conectada">
-            Pide a Avantu la clave API de Bridge de esta empresa (empieza por ah_live_) y pégala con el botón Conectar.
+            El administrador de la plataforma conecta cada empresa con Bridge desde el panel de empresas. Pídele que configure la
+            clave de esta empresa.
           </EmptyState>
         ) : (
           <div className="space-y-4 text-sm">
@@ -333,32 +283,6 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
           </dl>
         </Panel>
       )}
-
-      <Modal
-        open={keyOpen}
-        onClose={() => setKeyOpen(false)}
-        busy={keyAction.pending}
-        title={connection?.configured ? "Cambiar clave de Bridge" : "Conectar con Bridge"}
-        description="El CRM prueba la clave con Bridge antes de guardarla. Se guarda cifrada y no se vuelve a mostrar."
-      >
-        <form className="space-y-4" onSubmit={saveKey}>
-          <label className="field">
-            Clave API
-            <input className="input font-mono" name="api_key" required autoComplete="off" placeholder="ah_live_…" />
-            <FieldError message={keyAction.error?.field("api_key")} />
-          </label>
-          <ModalActions
-            error={keyAction.error && !Object.keys(keyAction.error.errors).length ? keyAction.error.message : undefined}
-          >
-            <button type="button" className="btn-secondary" onClick={() => setKeyOpen(false)} disabled={keyAction.pending}>
-              Cancelar
-            </button>
-            <ActionButton pending={keyAction.pending} pendingLabel="Probando clave…">
-              Guardar
-            </ActionButton>
-          </ModalActions>
-        </form>
-      </Modal>
 
       <Modal
         open={profile !== null}
