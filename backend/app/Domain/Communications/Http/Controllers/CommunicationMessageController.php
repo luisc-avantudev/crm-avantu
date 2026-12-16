@@ -3,6 +3,7 @@
 namespace App\Domain\Communications\Http\Controllers;
 
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
+use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Jobs\DeliverCommunicationMessage;
 use App\Domain\Communications\Models\CommunicationMessage;
@@ -58,7 +59,8 @@ class CommunicationMessageController extends Controller
             throw ValidationException::withMessages(['message' => 'Solo se pueden reintentar mensajes fallidos.']);
         }
         $settings = CommunicationSettings::of($context->getOrFail());
-        if (! $settings->live() || ! $settings->gatewayConfigured()) {
+        $throughBridge = $message->channel === 'whatsapp' && BridgeSettings::of($context->getOrFail())->configured();
+        if (! $settings->live() || (! $throughBridge && ! $settings->gatewayConfigured())) {
             throw ValidationException::withMessages(['gateway' => 'Desactiva el modo de prueba y configura el gateway antes de reintentar.']);
         }
         $message->update(['status' => 'queued', 'error' => null]);

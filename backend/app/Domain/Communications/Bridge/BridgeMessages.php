@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Domain\Communications\Bridge;
+
+use App\Domain\Communications\Models\CommunicationMessage;
+use App\Domain\Communications\Models\CommunicationTemplate;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Journey reminders sent one by one through Bridge (POST /messages). Bridge only
+ * sends single WhatsApp messages, and outside the 24-hour window Meta requires an
+ * approved template, so a WhatsApp journey template is linked to one: its
+ * variables are filled from the CRM variables chosen for each of them.
+ */
+final class BridgeMessages
+{
+    /** Messages are followed this long after sending, for late delivery receipts. */
+    public const RECENT_DAYS = 3;
+
+    public function __construct(private readonly BridgeClient $client) {}
+
+    /**
+     * @param  array<string, string>  $values  every Bridge variable of the template with its text
+     * @return string|null Bridge's message id
+     */
+    public function send(CommunicationTemplate $template, string $phone, array $values): ?string
+    {
+        $bridge = $template->bridge ?? throw new BridgeError('La plantilla no está vinculada a una plantilla de Bridge.', 422);
+        $json = $this->client->post('/messages', [
+            'phone_number_id' => $bridge['phone_number_id'],
+            'to' => ltrim($phone, '+'),
+            'dispatch_to_integrations' => false,
+            'message' => [
+                'type' => 'template',
+                'template' => [
+                    'name' => $bridge['template_name'],
+                    'language' => ['code' => $bridge['language']],
+                    'components' => self::components($bridge, $values),
+                ],
+            ],
+        ]);
+        $item = (array) ($json['item'] ?? $json['data'] ?? $json);
+        $id = $item['id'] ?? $item['message_id'] ?? null;
+
+        return is_scalar($id) && (string) $id !== '' ? (string) $id : null;
+    }
+
+    /**
+     * Meta components with named parameters for the header text and the body.
+     *
+     * @param  array<string, mixed>  $bridge
+     * @param  array<string, string>  $values
+     * @return list<array<string, mixed>>
+     */
+    public static function components(array $bridge, array $values): array
+    {
+        $components = [];
+        foreach (['header' => (string) ($bridge['header_text'] ?? ''), 'body' => (string) ($bridge['body'] ?? '')] as $type => $text) {
+            $names = WhatsAppTemplate::variables($text);
+            if ($names !== []) {
+                $components[] = ['type' => $type, 'parameters' => array_map(
+                    fn (string $name) => ['type' => 'text', 'parameter_name' => $name, 'text' => $values[$name] ?? ''],
+                    $names,
+                )];
+            }
+        }
+
+        return $components;
+    }
+
+    /**
+     * The CRM body for a linked template: Bridge's text with each of its variables
+     * replaced by the CRM variable that fills it, so previews and the message
+     * history show what the customer gets.
+     *
+     * @param  array<string, string>  $variables  Bridge variable => CRM variable key
+     */
+    public static function crmBody(string $text, array $variables): string
+    {
+        return preg_replace_callback(
+            WhatsAppTemplate::VARIABLE,
+            fn (array $match) => isset($variables[$match[1]]) ? '{{ '.$variables[$match[1]].' }}' : $match[0],
+            $text,
+        ) ?? $text;
+    }
+
+    /**
+     * Refreshes the delivery status of journey messages sent through Bridge.
+     *
+     * @return array{checked: int, changed: int}
+     */
+    public function syncStatuses(): array
+    {
+        $result = ['checked' => 0, 'changed' => 0];
+        $messages = CommunicationMessage::query()->where('status', 'sent')->whereNotNull('provider_message_id')
+            ->where('metadata->provider', 'bridge')->where('sent_at', '>=', now()->subDays(self::RECENT_DAYS))
+            ->orderBy('id')->limit(500)->get();
+
+        foreach ($messages as $message) {
+            try {
+                $json = $this->client->get('/messages/'.rawurlencode((string) $message->provider_message_id));
+            } catch (BridgeError $error) {
+                Log::warning('Bridge message status failed', ['message_id' => $message->id, 'error' => $error->getMessage()]);
+
+                continue;
+            }
+            $result['checked']++;
+            $item = (array) ($json['item'] ?? $json['data'] ?? $json);
+            $status = self::status($item['status'] ?? null);
+            if ($status !== null && $status !== $message->status) {
+                $error = $item['error'] ?? $item['last_error'] ?? null;
+                $message->update([
+                    'status' => $status,
+                    'error' => $status === 'failed' ? mb_substr((string) (is_array($error) ? ($error['message'] ?? 'Bridge no pudo entregar el mensaje.') : ($error ?? 'Bridge no pudo entregar el mensaje.')), 0, 2000) : null,
+                ]);
+                $result['changed']++;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * The CRM status for a Bridge/Meta message status. Read counts as delivered;
+     * statuses still on the way (queued, accepted, sent) keep the message as sent.
+     */
+    public static function status(mixed $status): ?string
+    {
+        $status = strtolower(is_scalar($status) ? (string) $status : '');
+
+        return match (true) {
+            in_array($status, ['delivered', 'read'], true) => 'delivered',
+            in_array($status, ['failed', 'undelivered', 'rejected', 'error', 'expired'], true) => 'failed',
+            default => null,
+        };
+    }
+}
