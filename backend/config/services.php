@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Bridge (Avantu Integration Hub): campaigns, WhatsApp templates and SMTP profiles.
+    // Each tenant stores its own API key; see docs/integrations/bridge.md.
+    'bridge' => [
+        'base_url' => env('BRIDGE_BASE_URL', 'https://bridge.avantu.tech'),
+        'timeout' => (int) env('BRIDGE_TIMEOUT', 20),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

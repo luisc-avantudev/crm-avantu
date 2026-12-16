@@ -1,0 +1,68 @@
+# Bridge (campañas por WhatsApp, correo y SMS)
+
+Bridge (Avantu Integration Hub, `https://bridge.avantu.tech`, API v1) envía las campañas del CRM. Bridge es la fuente de verdad de campañas, plantillas de WhatsApp y remitentes SMTP; el CRM arma la población con sus datos y guarda una copia local que se sincroniza.
+
+El plan completo, por fases, está en el documento "Plan: campañas en el CRM con Bridge". Este archivo describe lo construido.
+
+## Fase 1: conexión y remitentes de correo (construida)
+
+### Clave por empresa
+
+- La clave API de Bridge (`ah_live_…`, enviada como `Authorization: Bearer`) **identifica al cliente**: Bridge solo devuelve y crea campañas, plantillas y perfiles SMTP de ese cliente. No hay otra cabecera ni parámetro de cliente.
+- **Solo el superadministrador** configura la clave, en el panel de plataforma: Empresas → botón Bridge de cada empresa. Dentro de la empresa la conexión solo se consulta (conectada o no, últimos 4 caracteres, líneas de WhatsApp); ni el propietario puede cambiarla.
+- Cada empresa del CRM guarda su propia clave en `tenants.settings.bridge` (la columna `settings` está cifrada). No usa la tabla `integrations` porque esa tabla admite un solo conector por empresa y lo ocupa el ERP (eSuite).
+- Antes de guardarla, el CRM la prueba con `GET /api/v1/numbers`. Si Bridge la rechaza, no se guarda.
+- La clave nunca vuelve al navegador: la API solo muestra sus últimos 4 caracteres (`key_hint`).
+- La URL base sale de `BRIDGE_BASE_URL` (por defecto `https://bridge.avantu.tech`) y el tiempo de espera de `BRIDGE_TIMEOUT` (20 s). Ninguna empresa puede cambiar la URL.
+
+### Remitentes SMTP
+
+- Se administran en Bridge; el CRM no guarda ninguno. La contraseña va directo a Bridge y nunca queda en el CRM.
+- Bridge no tiene `DELETE` de perfiles: se desactivan con `active: false`. Al editar, una contraseña vacía conserva la guardada.
+- Verificar (`POST /smtp-profiles/{id}/verify`) prueba TLS y usuario sin enviar correo. El resultado llega después en `verification_status`: `unverified`, `queued`, `checking`, `verified` o `failed` (con `verification_error`).
+- Solo se aceptan los puertos 465 y 587.
+
+### Endpoints del CRM
+
+Clave (solo superadministrador, sin contexto de empresa):
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/admin/tenants/{tenant}/bridge` | Estado de la conexión de la empresa |
+| `PUT` | `/api/admin/tenants/{tenant}/bridge` | Prueba y guarda la clave (`api_key`); devuelve las líneas de WhatsApp |
+| `DELETE` | `/api/admin/tenants/{tenant}/bridge` | Borra la clave |
+
+Dentro de la empresa, bajo el módulo B2C. Leer requiere `accounts.view`; cambiar remitentes, `accounts.manage`.
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/communications/bridge` | Estado de la conexión (`configured`, `key_hint`, `connected_at`, `base_url`) |
+| `GET` | `/api/communications/bridge/numbers` | Líneas de WhatsApp de la clave |
+| `GET` | `/api/communications/bridge/smtp-profiles` | Lista de remitentes |
+| `POST` | `/api/communications/bridge/smtp-profiles` | Crea un remitente |
+| `PATCH` | `/api/communications/bridge/smtp-profiles/{id}` | Edita, activa o desactiva |
+| `POST` | `/api/communications/bridge/smtp-profiles/{id}/verify` | Pide la verificación |
+
+### Errores y reintentos
+
+- `BridgeClient` reintenta las lecturas ante errores de conexión y 5xx (esperas de 1, 3 y 8 s) y cualquier petición ante 429, respetando `Retry-After`. Las escrituras no se reintentan, para no crear un remitente dos veces.
+- Bridge responde los errores como `{"error": {"code", "message", "requestId"}}` (por ejemplo `API_CREDENTIAL_INVALID`, `NOT_FOUND`); el CRM muestra ese `message` junto al suyo.
+- Las respuestas de Bridge se traducen a mensajes en español: 401 (clave rechazada) y 403 (la clave no tiene el permiso, por ejemplo `smtp-profiles:write`) llegan como 422; 422 trae los errores de campo de Bridge en `errors`; sin respuesta o 5xx llegan como 502.
+
+### Pantalla
+
+- Superadministrador: Empresas → botón Bridge (enchufe) de cada empresa: conectar, cambiar o quitar la clave.
+- Empresa: Comunicaciones → pestaña **Bridge y remitentes** (`?tab=bridge`): ver si está conectada, ver las líneas de WhatsApp autorizadas y administrar los remitentes de correo, con la leyenda de los estados de verificación.
+
+Pruebas: `backend/tests/Feature/Crm/BridgeTest.php` (respuestas de Bridge simuladas con `Http::fake`).
+
+## Estado del servidor real (16 de diciembre de 2026)
+
+- `https://bridge.avantu.tech` responde 404 "Ruta no encontrada" en `/api/v1/smtp-profiles` y `/api/v1/campaigns`, incluso sin clave: esas rutas del OpenAPI 1.9.0 aún no están publicadas allí. `/numbers` y `/templates` sí existen.
+
+## Pendiente
+
+- Fase 2: plantillas de WhatsApp.
+- Fase 3: población con filtros rápidos y CSV interno.
+- Fase 4: campañas (listar, crear, editar, enviar). Los correos van en texto plano mientras se define si Bridge acepta HTML.
+- Fase 5: resultados con copia local sincronizada (al consultar y cada pocos minutos; si Bridge no responde se muestra la copia con la hora de la última sincronización).

@@ -254,3 +254,115 @@ export function ApplyPackModal({
     </Modal>
   );
 }
+
+type BridgeConnection = { configured: boolean; key_hint: string | null; connected_at: string | null; base_url: string };
+type BridgeNumber = { id: string; phone: string | null; name: string | null };
+
+/**
+ * A company's Bridge API key: only the platform administrator sets it. The CRM
+ * checks it against Bridge before saving; it is stored encrypted and never shown again.
+ */
+export function BridgeModal({ tenant, onClose }: { tenant: Tenant | null; onClose: () => void }) {
+  const [connection, setConnection] = useState<BridgeConnection | null>(null);
+  const [numbers, setNumbers] = useState<BridgeNumber[] | null>(null);
+  const saving = useAction();
+  const removing = useAction();
+  const tenantId = tenant?.id;
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setConnection(null);
+    setNumbers(null);
+    if (tenantId === undefined) return;
+    requestApi<{ data: BridgeConnection }>(`/admin/tenants/${tenantId}/bridge`)
+      .then((result) => setConnection(result.data))
+      .catch((caught: unknown) => toast.error(errorMessage(caught, "No se pudo cargar la conexión con Bridge.")));
+  }, [tenantId]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenant) return;
+    const form = event.currentTarget;
+    const apiKey = String(new FormData(form).get("api_key") ?? "").trim();
+    await saving.run(
+      async () => {
+        const result = (
+          await requestApi<{ data: BridgeConnection & { numbers: BridgeNumber[] } }>(`/admin/tenants/${tenant.id}/bridge`, {
+            method: "PUT",
+            body: JSON.stringify({ api_key: apiKey }),
+          })
+        ).data;
+        setConnection(result);
+        setNumbers(result.numbers);
+        form.reset();
+      },
+      { success: `${tenant.name} quedó conectada con Bridge.` },
+    );
+  }
+
+  async function remove() {
+    if (!tenant) return;
+    await removing.run(
+      async () => {
+        setConnection((await requestApi<{ data: BridgeConnection }>(`/admin/tenants/${tenant.id}/bridge`, { method: "DELETE" })).data);
+        setNumbers(null);
+      },
+      { success: "Clave de Bridge eliminada." },
+    );
+  }
+
+  return (
+    <Modal
+      open={tenant !== null}
+      onClose={onClose}
+      busy={saving.pending || removing.pending}
+      title={tenant ? `Bridge · ${tenant.name}` : "Bridge"}
+      description="La clave API identifica a la empresa en Bridge: con ella solo se ven y crean sus campañas, plantillas y remitentes. Se prueba antes de guardarla, se guarda cifrada y no se vuelve a mostrar."
+    >
+      {connection === null ? (
+        <p className="text-sm text-muted">Cargando…</p>
+      ) : (
+        <div className="space-y-5">
+          <dl className="grid gap-3 rounded-lg border border-line p-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted">Estado</dt>
+              <dd className="font-medium text-ink">{connection.configured ? `Conectada (clave ${connection.key_hint})` : "Sin conectar"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Desde</dt>
+              <dd className="font-medium text-ink">{connection.connected_at ? formatDate(connection.connected_at, { ...REGIONAL, currency: "COP" }) : "—"}</dd>
+            </div>
+            {numbers && (
+              <div className="sm:col-span-2">
+                <dt className="text-muted">Líneas de WhatsApp de la clave</dt>
+                <dd className="font-medium text-ink">
+                  {numbers.length === 0 ? "Ninguna (correo y SMS sí funcionan)" : numbers.map((item) => item.phone ?? item.id).join(", ")}
+                </dd>
+              </div>
+            )}
+          </dl>
+          <form className="space-y-4" onSubmit={save}>
+            <label className="field">
+              {connection.configured ? "Nueva clave API" : "Clave API"}
+              <input className="input font-mono" name="api_key" required autoComplete="off" placeholder="ah_live_…" />
+              <FieldError message={saving.error?.field("api_key")} />
+            </label>
+            <ModalActions error={saving.error && Object.keys(saving.error.errors).length === 0 ? saving.error.message : null}>
+              {connection.configured && (
+                <button type="button" className="btn-danger" onClick={() => void remove()} disabled={removing.pending || saving.pending}>
+                  Quitar clave
+                </button>
+              )}
+              <button type="button" className="btn-secondary" onClick={onClose} disabled={saving.pending}>
+                Cerrar
+              </button>
+              <ActionButton pending={saving.pending} pendingLabel="Probando clave…">
+                {connection.configured ? "Cambiar clave" : "Conectar"}
+              </ActionButton>
+            </ModalActions>
+          </form>
+        </div>
+      )}
+    </Modal>
+  );
+}

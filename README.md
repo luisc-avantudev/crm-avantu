@@ -509,6 +509,7 @@ interface MessagingChannel  { public function send(OutboundMessage $msg): SendRe
   - Más adelante: registrarse como Tech Provider de Meta y ofrecer Embedded Signup.
 - **SMS:** proveedor y remitente por tenant.
 - **Email:** dominio propio por tenant con SPF y DKIM.
+- **Campañas por Bridge (diciembre de 2026):** las campañas masivas de WhatsApp, correo y SMS se envían por Bridge (Avantu Integration Hub). Cada empresa guarda su propia clave API, que la identifica en Bridge; el CRM arma la población y guarda una copia sincronizada de los resultados. Detalle y avance por fases en [docs/integrations/bridge.md](docs/integrations/bridge.md).
 
 ---
 
