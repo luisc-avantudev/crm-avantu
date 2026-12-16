@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { BridgeTab } from "@/components/communications/BridgeTab";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError } from "@/components/ui/feedback";
@@ -125,7 +126,7 @@ export default function CommunicationsPage() {
   );
 }
 
-const TABS = ["plantillas", "recorridos", "historial"] as const;
+const TABS = ["plantillas", "recorridos", "historial", "bridge"] as const;
 type TabKey = (typeof TABS)[number];
 
 function Communications() {
@@ -397,8 +398,11 @@ function Communications() {
           { value: "plantillas", label: "Plantillas", count: templates?.length ?? null },
           { value: "recorridos", label: "Recorridos", count: journeys?.length ?? null },
           { value: "historial", label: "Historial de mensajes" },
+          { value: "bridge", label: "Bridge y remitentes" },
         ]}
       />
+
+      {tab === "bridge" && <BridgeTab canManage={canManage} />}
 
       {tab === "plantillas" && (
         <Panel
