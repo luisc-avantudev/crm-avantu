@@ -12,6 +12,8 @@ const SIZES = {
   md: "max-w-xl",
   lg: "max-w-3xl",
   xl: "max-w-5xl",
+  /** Always the whole viewport width minus 5 % (2.5 % per side) on screens from sm up. */
+  full: "max-w-none sm:w-[95vw]",
 } as const;
 
 type Props = {
