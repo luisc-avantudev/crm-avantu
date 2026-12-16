@@ -77,14 +77,20 @@ export async function requestApi<T>(path: string, init: RequestInit = {}): Promi
   return payload as T;
 }
 
-export async function downloadApi(path: string, filename: string): Promise<void> {
+/** Downloads a file; pass `init` (method and JSON body) for files built from a POST. */
+export async function downloadApi(path: string, filename: string, init: RequestInit = {}): Promise<void> {
   const headers = new Headers({ Accept: "application/octet-stream", "X-Tenant": currentTenantSlug() ?? "" });
   const token = tokenStore.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(`${apiBaseUrl()}${path}`, { headers });
+  if (typeof init.body === "string") {
+    // JSON first, so validation errors come back as JSON instead of a redirect.
+    headers.set("Accept", "application/json, text/csv, application/octet-stream");
+    headers.set("Content-Type", "application/json");
+  }
+  const response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers });
   if (response.status === 401) tokenStore.clear();
   if (!response.ok) {
-    const body = await response.json().catch(() => ({})) as { message?: string; errors?: Record<string, string[]> };
+    const body = (await response.json().catch(() => ({}))) as { message?: string; errors?: Record<string, string[]> };
     throw new ApiError(body.message ?? `Error ${response.status}`, response.status, body.errors ?? {});
   }
   const href = URL.createObjectURL(await response.blob());

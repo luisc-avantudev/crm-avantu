@@ -27,6 +27,7 @@ use App\Domain\Analytics\Http\Controllers\AnalyticsController;
 use App\Domain\Audit\Http\Controllers\AuditLogController;
 use App\Domain\Billing\Http\Controllers\BillingController;
 use App\Domain\Billing\Http\Controllers\BillingWebhookController;
+use App\Domain\Communications\Http\Controllers\AudienceController;
 use App\Domain\Communications\Http\Controllers\BridgeConnectionController;
 use App\Domain\Communications\Http\Controllers\BridgeSmtpProfileController;
 use App\Domain\Communications\Http\Controllers\BridgeTemplateController;
@@ -196,6 +197,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('communications/bridge/smtp-profiles', [BridgeSmtpProfileController::class, 'store']);
         Route::patch('communications/bridge/smtp-profiles/{profile}', [BridgeSmtpProfileController::class, 'update'])->whereUuid('profile');
         Route::post('communications/bridge/smtp-profiles/{profile}/verify', [BridgeSmtpProfileController::class, 'verify'])->whereUuid('profile');
+        Route::get('communications/audience/options', [AudienceController::class, 'options']);
+        Route::post('communications/audience/preview', [AudienceController::class, 'preview'])->middleware('throttle:30,1');
+        Route::post('communications/audience/csv', [AudienceController::class, 'csv'])->middleware('throttle:10,1');
         Route::get('communications/variables', [CommunicationTemplateController::class, 'variables']);
         Route::get('communications/templates', [CommunicationTemplateController::class, 'index']);
         Route::post('communications/templates', [CommunicationTemplateController::class, 'store']);

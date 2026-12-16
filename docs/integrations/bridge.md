@@ -79,6 +79,45 @@ La forma exacta de la lista y de los trabajos de Bridge no está documentada en 
 
 Pruebas: `backend/tests/Feature/Crm/BridgeTemplatesTest.php`.
 
+## Fase 3: población, filtros rápidos y CSV (construida)
+
+La población se arma con los datos del CRM y se convierte en el archivo de destinatarios que Bridge importa (`POST /campaigns/{id}/recipients/import`). Esta fase no envía nada: la fase 4 subirá el archivo a cada campaña.
+
+### Filtros
+
+- **Filtros rápidos** (`QuickFilters`): dueños de perro, dueños de gato, cachorros y gatitos, mascotas mayores, mayor probabilidad de compra, recompra próxima (7 días), recompra vencida, riesgo de abandono alto (60 o más), sin compra hace 60 o más días y una sola compra. Los del mismo grupo se suman con O (perro o gato, cachorro o senior, próxima o vencida); grupos distintos se cruzan con Y.
+- **Especie**: el campo `especie_principal` de la cuenta (contiene el valor: "Perro y gato" cuenta para ambos), una mascota registrada con `especie` o un producto comprado con esa etiqueta en `products.attributes.species` (las etiquetas ESPECIE de eSuite). Sin distinguir mayúsculas.
+- **Etapa de vida**: `etapa_vida` de las mascotas registradas.
+- **Mayor probabilidad de compra**: el 20 % de las cuentas con compras, ordenadas por prioridad y luego por probabilidad de segunda compra; los empates se rompen por cuenta, así el tamaño es exacto.
+- **Filtros personalizados**: categoría y marca compradas, pertenencia actual a un segmento, recompra en los próximos N días, rango de fecha de última compra y condiciones avanzadas con los mismos campos y operadores de los segmentos (`SegmentRules`, compartido con `EvaluateSegment`).
+
+### Quién entra
+
+`BuildAudience` toma cada cuenta que cumple los filtros y elige un contacto con consentimiento documentado para el canal (las mismas condiciones de `SendingRules`), primero el principal, con un dato válido: el del contacto o, si no tiene, el de la cuenta. Quedan fuera, y se cuentan por motivo: sin contactos, sin consentimiento, sin dato, dato inválido, tope semanal alcanzado (el de Ajustes de envío) y dato repetido en otra cuenta.
+
+- Celulares en formato internacional: sin indicativo se antepone `BRIDGE_DEFAULT_COUNTRY_CODE` (57). En Colombia solo valen móviles (+57 3xx…), así que los fijos se excluyen como dato inválido. Correos en minúscula y validados.
+- **Grupo de control**: de 0 a 50 %. Se decide por cuenta con un hash estable (semilla + id de cuenta), así la vista previa y el envío coinciden. El grupo de control no va en el archivo.
+
+### CSV
+
+UTF-8 separado por comas. Primera columna `phone_number` (WhatsApp y SMS) o `email`, luego una columna por valor personal: `nombre`, `apellido`, `cuenta`, `mascota`, `producto_habitual`, `proxima_recompra` y `ultima_compra` (fechas en el formato largo del idioma de la empresa). En Bridge se asignan como `value:<columna>`. Las celdas que empiezan por `=`, `+`, `-` o `@` llevan un apóstrofo para que una hoja de cálculo no las ejecute.
+
+Bridge importa por defecto hasta 1.000 destinatarios por campaña: la pantalla avisa cuando la población lo supera.
+
+### Endpoints del CRM
+
+| Método | Ruta | Permiso | Uso |
+| --- | --- | --- | --- |
+| GET | `/api/communications/audience/options` | ver cuentas | Filtros rápidos, especies, etapas, categorías, marcas, segmentos, motivos y columnas |
+| POST | `/api/communications/audience/preview` | ver cuentas | Conteos, motivos de exclusión y una página de 25 destinatarios con sus valores |
+| POST | `/api/communications/audience/csv` | gestionar cuentas | Descarga el CSV (datos personales) |
+
+### Pantalla
+
+Comunicaciones › Población (`?tab=poblacion`): filtros a la izquierda, conteos, motivos, muestra paginada y botón Descargar CSV a la derecha, con leyenda. El mismo componente (`AudienceBuilder`) se usará dentro del asistente de campañas.
+
+Pendiente de esta fase: guardar una población como segmento (los segmentos solo guardan condiciones avanzadas; los filtros rápidos y de compras necesitarían ampliar el motor de segmentos).
+
 ## Sandbox y producción
 
 - Hay dos servidores: producción `https://bridge.avantu.tech` y sandbox `https://sandbox.bridge.avantu.tech`. Las claves son de uno u otro: una clave del sandbox responde `401 API_CREDENTIAL_INVALID` en producción.
@@ -89,6 +128,5 @@ Pruebas: `backend/tests/Feature/Crm/BridgeTemplatesTest.php`.
 
 ## Pendiente
 
-- Fase 3: población con filtros rápidos y CSV interno.
 - Fase 4: campañas (listar, crear, editar, enviar). Los correos van en texto plano mientras se define si Bridge acepta HTML.
 - Fase 5: resultados con copia local sincronizada (al consultar y cada pocos minutos; si Bridge no responde se muestra la copia con la hora de la última sincronización).

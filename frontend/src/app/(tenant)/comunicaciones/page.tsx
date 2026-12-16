@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { AudienceBuilder } from "@/components/communications/AudienceBuilder";
 import { BridgeTab } from "@/components/communications/BridgeTab";
 import { WhatsAppTemplatesTab } from "@/components/communications/WhatsAppTemplatesTab";
 import { RequirePermission } from "@/components/RequirePermission";
@@ -127,7 +128,7 @@ export default function CommunicationsPage() {
   );
 }
 
-const TABS = ["plantillas", "whatsapp", "recorridos", "historial", "bridge"] as const;
+const TABS = ["plantillas", "whatsapp", "poblacion", "recorridos", "historial", "bridge"] as const;
 type TabKey = (typeof TABS)[number];
 
 function Communications() {
@@ -398,6 +399,7 @@ function Communications() {
         tabs={[
           { value: "plantillas", label: "Plantillas", count: templates?.length ?? null },
           { value: "whatsapp", label: "Plantillas WhatsApp" },
+          { value: "poblacion", label: "Población" },
           { value: "recorridos", label: "Recorridos", count: journeys?.length ?? null },
           { value: "historial", label: "Historial de mensajes" },
           { value: "bridge", label: "Bridge y remitentes" },
@@ -405,6 +407,7 @@ function Communications() {
       />
 
       {tab === "whatsapp" && <WhatsAppTemplatesTab canManage={canManage} />}
+      {tab === "poblacion" && <AudienceBuilder canManage={canManage} />}
       {tab === "bridge" && <BridgeTab canManage={canManage} />}
 
       {tab === "plantillas" && (

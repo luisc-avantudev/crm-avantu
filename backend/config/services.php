@@ -33,6 +33,7 @@ return [
     'bridge' => [
         'base_url' => env('BRIDGE_BASE_URL', 'https://bridge.avantu.tech'),
         'timeout' => (int) env('BRIDGE_TIMEOUT', 20),
+        'default_country_code' => env('BRIDGE_DEFAULT_COUNTRY_CODE', '57'),
     ],
 
     'slack' => [
