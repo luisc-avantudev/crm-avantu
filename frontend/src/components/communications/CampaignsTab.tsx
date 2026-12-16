@@ -5,6 +5,7 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner";
 
 import { AudienceBuilder, type AudienceFilters, EMPTY_AUDIENCE } from "@/components/communications/AudienceBuilder";
+import { EMAIL_LIMITS, EmailEditor, EmailFrame, emailSize } from "@/components/communications/EmailEditor";
 import { useTenantSession } from "@/components/session";
 import { ActionButton, LoadingOverlay } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
@@ -28,6 +29,8 @@ type Campaign = {
   smtp_profile_id: string | null;
   subject: string | null;
   text: string | null;
+  text_format: "plain" | "html" | null;
+  html?: string | null;
   audience: Partial<AudienceFilters> | null;
   recipient_count: number;
   holdout_count: number;
@@ -49,7 +52,10 @@ type Preview = {
   estimated: string | null;
   currency: string | null;
   send_enabled: boolean;
+  sample: { subject?: string; text?: string; html?: string } | null;
+  email_images: EmailImage[];
 };
+type EmailImage = { cid: string; content_type: string; data: string };
 type Recipient = {
   id: number;
   account_name: string | null;
@@ -119,6 +125,9 @@ type Draft = {
   smtp_profile_id: string;
   subject: string;
   text: string;
+  /** Email only: designed in the visual editor (html) or plain text. */
+  format: "plain" | "html";
+  html: string;
   audience: AudienceFilters;
 };
 const emptyDraft = (): Draft => ({
@@ -130,6 +139,8 @@ const emptyDraft = (): Draft => ({
   smtp_profile_id: "",
   subject: "",
   text: "",
+  format: "html",
+  html: "",
   audience: { ...EMPTY_AUDIENCE },
 });
 const STEPS = ["Canal y nombre", "Contenido", "Población"];
@@ -462,6 +473,81 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
   );
 }
 
+/**
+ * The visual editor of an email campaign, Bridge's cleaned-up preview of it and
+ * the optional plain-text version for mail clients that do not show HTML.
+ */
+function EmailDesign({ draft, update }: { draft: Draft; update: (patch: Partial<Draft>) => void }) {
+  const [preview, setPreview] = useState<{
+    html: string;
+    images: EmailImage[];
+    skipped_images: number;
+    problems: string[];
+  } | null>(null);
+  const checking = useAction();
+
+  const check = () =>
+    checking.run(
+      async () => {
+        const result = await requestApi<{
+          data: { html: string; images: EmailImage[]; skipped_images: number; problems: string[] };
+        }>("/communications/campaigns/email-content", { method: "POST", body: JSON.stringify({ html: draft.html }) });
+        setPreview(result.data);
+      },
+      { fallback: "Bridge no pudo revisar el diseño." },
+    );
+
+  return (
+    <div className="space-y-3">
+      <EmailEditor
+        value={draft.html}
+        variables={VARIABLES}
+        onChange={(html) => {
+          update({ html });
+          setPreview(null);
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <ActionButton
+          type="button"
+          className="btn-secondary"
+          pending={checking.pending}
+          disabled={draft.html.trim() === ""}
+          onClick={() => void check()}
+        >
+          Ver cómo queda en Bridge
+        </ActionButton>
+        <span className="text-xs text-muted">
+          Bridge limpia el diseño (estilos y etiquetas que los correos no admiten) antes de enviarlo. Revísalo aquí.
+        </span>
+      </div>
+      {preview && (
+        <div className="space-y-2">
+          {preview.skipped_images > 0 && (
+            <Notice tone="error">Bridge descartó {preview.skipped_images} imagen(es) que no puede enviar.</Notice>
+          )}
+          {preview.problems.map((problem) => (
+            <Notice key={problem} tone="error">
+              {problem}
+            </Notice>
+          ))}
+          <EmailFrame html={preview.html} images={preview.images} />
+        </div>
+      )}
+      <label className="field">
+        Versión en texto plano (opcional)
+        <textarea
+          className="input min-h-20"
+          maxLength={30000}
+          value={draft.text}
+          placeholder="Para los programas de correo que no muestran diseño. Si la dejas vacía, Bridge la genera."
+          onChange={(event) => update({ text: event.target.value })}
+        />
+      </label>
+    </div>
+  );
+}
+
 function CampaignWizard({
   campaign,
   onClose,
@@ -483,6 +569,8 @@ function CampaignWizard({
           smtp_profile_id: campaign.smtp_profile_id ?? "",
           subject: campaign.subject ?? "",
           text: campaign.text ?? "",
+          format: campaign.text_format === "html" ? "html" : "plain",
+          html: campaign.html ?? "",
           audience: { ...EMPTY_AUDIENCE, ...(campaign.audience ?? {}), channel: campaign.channel },
         }
       : emptyDraft(),
@@ -520,7 +608,18 @@ function CampaignWizard({
   const templates = loadedTemplates?.line === draft.phone_number_id ? loadedTemplates.items : null;
   const template = templates?.find((item) => item.id === draft.template_id) ?? null;
   const unknownVariables = (template?.variables ?? []).filter((variable) => !VARIABLES.includes(variable));
-  const textVariables = Array.from(draft.text.matchAll(/{{\s*([a-z0-9_]+)\s*}}/g)).map((match) => match[1]);
+  const visual = draft.channel === "email" && draft.format === "html";
+  const textVariables = Array.from(
+    `${draft.text} ${draft.channel === "email" ? draft.subject : ""} ${visual ? draft.html : ""}`.matchAll(
+      /{{\s*([a-z0-9_]+)\s*}}/g,
+    ),
+  ).map((match) => match[1]);
+  const size = emailSize(draft.html);
+  const htmlFits =
+    size.markup <= EMAIL_LIMITS.markup &&
+    size.images <= EMAIL_LIMITS.images &&
+    size.imageBytes <= EMAIL_LIMITS.total &&
+    size.largest <= EMAIL_LIMITS.image;
   const unknownText = textVariables.filter((variable) => !VARIABLES.includes(variable));
   const unicode = draft.channel === "sms" && !GSM.test(draft.text);
 
@@ -528,7 +627,7 @@ function CampaignWizard({
     draft.name.trim() !== "",
     draft.channel === "whatsapp"
       ? draft.phone_number_id !== "" && draft.template_id !== "" && unknownVariables.length === 0
-      : draft.text.trim() !== "" &&
+      : (visual ? draft.html.trim() !== "" && htmlFits : draft.text.trim() !== "") &&
         unknownText.length === 0 &&
         (draft.channel !== "email" || (draft.smtp_profile_id !== "" && draft.subject.trim() !== "")) &&
         (draft.channel !== "sms" || draft.text.length <= SMS_MAX),
@@ -555,7 +654,9 @@ function CampaignWizard({
       channel: draft.channel,
       ...(draft.channel === "whatsapp"
         ? { phone_number_id: draft.phone_number_id, template_id: draft.template_id, template_name: draft.template_name || null }
-        : { text: draft.text }),
+        : visual
+          ? { text_format: "html", html: draft.html, text: draft.text.trim() || null }
+          : { text: draft.text }),
       ...(draft.channel === "email" ? { smtp_profile_id: draft.smtp_profile_id, subject: draft.subject } : {}),
       audience: { ...draft.audience, channel: undefined },
     };
@@ -700,36 +801,63 @@ function CampaignWizard({
                 </label>
               </div>
             )}
-            <label className="field">
-              {draft.channel === "email" ? "Texto del correo (texto plano)" : "Texto del SMS"}
-              <textarea
-                ref={textRef}
-                className="input min-h-36"
-                maxLength={draft.channel === "sms" ? SMS_MAX : 20000}
-                value={draft.text}
-                onChange={(event) => update({ text: event.target.value })}
-              />
-              {draft.channel === "sms" && (
-                <span className={`text-xs ${draft.text.length > SMS_MAX ? "text-red-700" : "text-muted"}`}>
-                  {draft.text.length} / {SMS_MAX} caracteres
-                  {unicode &&
-                    " · Tiene tildes, ñ u otros símbolos especiales: el operador puede cobrar más de un SMS (70 caracteres por mensaje)."}
-                </span>
-              )}
-            </label>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-              Variables:
-              {VARIABLES.map((variable) => (
-                <button
-                  key={variable}
-                  type="button"
-                  className="badge bg-brand-50 text-brand-800"
-                  onClick={() => insertVariable(variable)}
-                >
-                  {`{{${variable}}}`}
-                </button>
-              ))}
-            </div>
+            {draft.channel === "email" && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-muted">Formato:</span>
+                {(
+                  [
+                    ["html", "Diseño visual"],
+                    ["plain", "Texto plano"],
+                  ] as const
+                ).map(([format, label]) => (
+                  <button
+                    key={format}
+                    type="button"
+                    className={`rounded-lg border px-3 py-1.5 ${draft.format === format ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line text-ink"}`}
+                    onClick={() => update({ format })}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <span className="text-xs text-muted">El asunto también admite variables, por ejemplo {"{{nombre}}"}.</span>
+              </div>
+            )}
+            {visual ? (
+              <EmailDesign draft={draft} update={update} />
+            ) : (
+              <>
+                <label className="field">
+                  {draft.channel === "email" ? "Texto del correo (texto plano)" : "Texto del SMS"}
+                  <textarea
+                    ref={textRef}
+                    className="input min-h-36"
+                    maxLength={draft.channel === "sms" ? SMS_MAX : 30000}
+                    value={draft.text}
+                    onChange={(event) => update({ text: event.target.value })}
+                  />
+                  {draft.channel === "sms" && (
+                    <span className={`text-xs ${draft.text.length > SMS_MAX ? "text-red-700" : "text-muted"}`}>
+                      {draft.text.length} / {SMS_MAX} caracteres
+                      {unicode &&
+                        " · Tiene tildes, ñ u otros símbolos especiales: el operador puede cobrar más de un SMS (70 caracteres por mensaje)."}
+                    </span>
+                  )}
+                </label>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                  Variables:
+                  {VARIABLES.map((variable) => (
+                    <button
+                      key={variable}
+                      type="button"
+                      className="badge bg-brand-50 text-brand-800"
+                      onClick={() => insertVariable(variable)}
+                    >
+                      {`{{${variable}}}`}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             {unknownText.length > 0 && <Notice tone="error">Variables desconocidas: {unknownText.join(", ")}.</Notice>}
             {draft.channel === "sms" && (
               <p className="text-xs text-muted">
@@ -896,11 +1024,26 @@ function CampaignDetail({
               Bridge calcula {preview.segments.toLocaleString("es-CO")} segmentos de SMS en total.
             </p>
           )}
-          {campaign.text && (
-            <div className="rounded-xl border border-line bg-canvas/60 p-4 text-sm whitespace-pre-wrap text-ink">
-              {campaign.subject && <p className="mb-2 font-medium">{campaign.subject}</p>}
-              {campaign.text}
+          {campaign.text_format === "html" && campaign.html ? (
+            <div className="space-y-2">
+              <p className="text-sm text-ink">
+                <span className="text-muted">Asunto:</span> {preview?.sample?.subject ?? campaign.subject}
+              </p>
+              <EmailFrame
+                html={preview?.sample?.html ?? campaign.html}
+                images={preview?.sample?.html ? preview.email_images : []}
+              />
+              {preview?.sample?.html && (
+                <p className="text-xs text-muted">Así lo arma Bridge con los datos del primer destinatario.</p>
+              )}
             </div>
+          ) : (
+            campaign.text && (
+              <div className="rounded-xl border border-line bg-canvas/60 p-4 text-sm whitespace-pre-wrap text-ink">
+                {campaign.subject && <p className="mb-2 font-medium">{campaign.subject}</p>}
+                {campaign.text}
+              </div>
+            )
           )}
 
           {campaign.sent_at && <CampaignResults id={campaign.id} currency={campaign.currency} synced={synced} />}

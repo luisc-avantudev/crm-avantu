@@ -188,3 +188,63 @@
     animation: none;
   }
 }
+
+/* Content of the email editor (campaigns): close to how mail clients show it. */
+.email-content {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #1f2933;
+}
+.email-content h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 0.6em 0 0.4em;
+}
+.email-content h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0.6em 0 0.4em;
+}
+.email-content p {
+  margin: 0 0 0.75em;
+}
+.email-content ul {
+  list-style: disc;
+  padding-left: 1.5em;
+  margin: 0 0 0.75em;
+}
+.email-content ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+  margin: 0 0 0.75em;
+}
+.email-content a {
+  color: #087582;
+  text-decoration: underline;
+}
+.email-content hr {
+  border: 0;
+  border-top: 1px solid #d6dde3;
+  margin: 1em 0;
+}
+.email-content img {
+  max-width: 100%;
+  height: auto;
+}
+.email-content img.ProseMirror-selectednode {
+  outline: 2px solid #22b8cf;
+}
+.email-content table {
+  margin: 0 0 0.75em;
+}
+.email-content .selectedCell {
+  background: #e3f6fa;
+}
+.email-content p.is-editor-empty:first-child::before {
+  content: "Escribe el correo aquí…";
+  color: #9aa5b1;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

@@ -315,3 +315,50 @@ it('registers the Bridge webhook and applies signed recipient events in order', 
     $this->call('POST', '/api/webhooks/bridge/otra-empresa', [], [], [], ['HTTP_X_AVANTU_TIMESTAMP' => (string) time(), 'HTTP_X_AVANTU_SIGNATURE' => 'sha256=x'], '{}')->assertNotFound();
     actingInTenant(memberOf($this->tenant), $this->tenant)->postJson('/api/communications/bridge/webhook')->assertForbidden();
 });
+
+it('sends an email designed in HTML, with its inline images, as Bridge expects', function () {
+    $this->fields = [['key' => 'email', 'label' => 'Correo', 'kind' => 'email', 'required' => true], ['key' => 'value:nombre', 'label' => 'nombre', 'kind' => 'text', 'required' => true]];
+    fakeCampaignBridge($this);
+    $html = '<h2 style="color:#087582">Hola <strong>{{nombre}}</strong></h2><p><img src="data:image/png;base64,'.base64_encode('png-bytes').'" alt="Logo"></p>';
+    $email = ['name' => 'Correo visual', 'channel' => 'email', 'smtp_profile_id' => '10000000-0000-4000-8000-000000000001', 'subject' => 'Hola {{nombre}}',
+        'text_format' => 'html', 'html' => $html, 'audience' => ['quick' => []]];
+
+    $id = ($this->api)()->postJson('/api/communications/campaigns', $email)->assertCreated()->json('data.id');
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === CAMPAIGN_BRIDGE.'/campaigns' && $request['text_format'] === 'html'
+        && $request['html'] === $html && ! isset($request['text']));
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertOk()->assertJsonPath('data.html', $html)->assertJsonPath('data.text_format', 'html');
+    ($this->api)()->getJson('/api/communications/campaigns')->assertOk()->assertJsonMissingPath('data.0.html');
+
+    // HTML needs the html format, and plain text still works without it.
+    ($this->api)()->postJson('/api/communications/campaigns', [...$email, 'text_format' => 'html', 'html' => null])->assertUnprocessable()->assertJsonValidationErrors('html');
+    ($this->api)()->postJson('/api/communications/campaigns', [...$email, 'channel' => 'sms', 'text' => 'Hola', 'smtp_profile_id' => null, 'subject' => null])
+        ->assertUnprocessable()->assertJsonValidationErrors(['text_format', 'html']);
+});
+
+it('refuses HTML over Bridge limits: remote images, too many or too heavy images, too much markup', function () {
+    $base = ['name' => 'Correo', 'channel' => 'email', 'smtp_profile_id' => '10000000-0000-4000-8000-000000000001', 'subject' => 'Hola',
+        'text_format' => 'html', 'audience' => ['quick' => []]];
+    $image = fn (int $bytes) => '<img src="data:image/png;base64,'.base64_encode(str_repeat('a', $bytes)).'">';
+    $check = fn (string $html, string $needle) => ($this->api)()->postJson('/api/communications/campaigns', [...$base, 'html' => $html])
+        ->assertUnprocessable()->assertJsonPath('errors.html', fn (array $errors) => collect($errors)->contains(fn ($error) => str_contains($error, $needle)));
+
+    $check('<p>Hola</p><img src="https://example.com/logo.png">', 'internet');
+    $check(str_repeat($image(10), 6), 'máximo es 5');
+    $check($image(410 * 1024), 'por imagen');
+    $check(str_repeat($image(330 * 1024), 3), '960 KB');
+    $check('<p>'.str_repeat('a', 61_000).'</p>', '60 KB');
+});
+
+it('asks Bridge to clean the editor HTML without creating anything', function () {
+    fakeCampaignBridge($this, [CAMPAIGN_BRIDGE.'/campaigns/email-content/preview' => Http::response([
+        'html' => '<p>Hola <img src="cid:abc@campaign.avantu"></p>', 'images' => [['cid' => 'abc@campaign.avantu', 'content_type' => 'image/png', 'data' => 'iVBOR']], 'skipped_images' => 1,
+    ])]);
+
+    ($this->api)()->postJson('/api/communications/campaigns/email-content', ['html' => '<p onclick="x()">Hola</p>'])->assertOk()
+        ->assertJsonPath('data.html', '<p>Hola <img src="cid:abc@campaign.avantu"></p>')
+        ->assertJsonPath('data.images.0.cid', 'abc@campaign.avantu')
+        ->assertJsonPath('data.skipped_images', 1)
+        ->assertJsonPath('data.problems', []);
+    expect(asTenant($this->tenant, fn () => Campaign::query()->count()))->toBe(0);
+    actingInTenant(memberOf($this->tenant), $this->tenant)->postJson('/api/communications/campaigns/email-content', ['html' => '<p>x</p>'])->assertForbidden();
+});

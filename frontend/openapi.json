@@ -26194,7 +26194,30 @@
                                                 "send_enabled": {
                                                     "type": "boolean"
                                                 },
-                                                "sample": {}
+                                                "sample": {},
+                                                "sender": {},
+                                                "email_images": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "cid": {
+                                                                "type": "string"
+                                                            },
+                                                            "content_type": {
+                                                                "type": "string"
+                                                            },
+                                                            "data": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "cid",
+                                                            "content_type",
+                                                            "data"
+                                                        ]
+                                                    }
+                                                }
                                             },
                                             "required": [
                                                 "recipients",
@@ -26202,7 +26225,9 @@
                                                 "estimated",
                                                 "currency",
                                                 "send_enabled",
-                                                "sample"
+                                                "sample",
+                                                "sender",
+                                                "email_images"
                                             ]
                                         }
                                     },
@@ -26405,7 +26430,30 @@
                                                 "send_enabled": {
                                                     "type": "boolean"
                                                 },
-                                                "sample": {}
+                                                "sample": {},
+                                                "sender": {},
+                                                "email_images": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "cid": {
+                                                                "type": "string"
+                                                            },
+                                                            "content_type": {
+                                                                "type": "string"
+                                                            },
+                                                            "data": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "cid",
+                                                            "content_type",
+                                                            "data"
+                                                        ]
+                                                    }
+                                                }
                                             },
                                             "required": [
                                                 "recipients",
@@ -26413,7 +26461,9 @@
                                                 "estimated",
                                                 "currency",
                                                 "send_enabled",
-                                                "sample"
+                                                "sample",
+                                                "sender",
+                                                "email_images"
                                             ]
                                         }
                                     },
@@ -26522,7 +26572,30 @@
                                                 "send_enabled": {
                                                     "type": "boolean"
                                                 },
-                                                "sample": {}
+                                                "sample": {},
+                                                "sender": {},
+                                                "email_images": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "cid": {
+                                                                "type": "string"
+                                                            },
+                                                            "content_type": {
+                                                                "type": "string"
+                                                            },
+                                                            "data": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "cid",
+                                                            "content_type",
+                                                            "data"
+                                                        ]
+                                                    }
+                                                }
                                             },
                                             "required": [
                                                 "recipients",
@@ -26530,7 +26603,9 @@
                                                 "estimated",
                                                 "currency",
                                                 "send_enabled",
-                                                "sample"
+                                                "sample",
+                                                "sender",
+                                                "email_images"
                                             ]
                                         },
                                         "campaign": {
@@ -27598,6 +27673,141 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/communications/campaigns/email-content": {
+            "post": {
+                "operationId": "campaign.emailContent",
+                "summary": "Bridge's cleanup of the visual editor's HTML, to show how the email will look\nand which images it drops. Creates nothing in Bridge",
+                "tags": [
+                    "Comunicaciones",
+                    "Campaign"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "html": {
+                                        "type": "string",
+                                        "maxLength": 1450000
+                                    }
+                                },
+                                "required": [
+                                    "html"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "html": {},
+                                                "images": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "cid": {
+                                                                "type": "string"
+                                                            },
+                                                            "content_type": {
+                                                                "type": "string"
+                                                            },
+                                                            "data": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "cid",
+                                                            "content_type",
+                                                            "data"
+                                                        ]
+                                                    }
+                                                },
+                                                "skipped_images": {
+                                                    "type": "integer"
+                                                },
+                                                "problems": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "anyOf": [
+                                                            {
+                                                                "type": "string"
+                                                            },
+                                                            {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "Bridge no descarga imágenes de internet: súbelas desde tu equipo para incrustarlas en el correo."
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "html",
+                                                "images",
+                                                "skipped_images",
+                                                "problems"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -33494,6 +33704,19 @@
                             "null"
                         ]
                     },
+                    "text_format": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "html": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The HTML (with its images) is heavy: only when one campaign is shown."
+                    },
                     "audience": {
                         "type": "object",
                         "additionalProperties": {}
@@ -33584,6 +33807,7 @@
                     "smtp_profile_id",
                     "subject",
                     "text",
+                    "text_format",
                     "audience",
                     "holdout_percent",
                     "recipient_count",
@@ -33605,7 +33829,7 @@
             },
             "CampaignRequest": {
                 "type": "object",
-                "description": "A campaign draft: name, channel content and audience. Email goes as plain text\nfor now; SMS is capped at 160 characters (one segment).",
+                "description": "A campaign draft: name, channel content and audience. Email goes as plain text\nor as HTML from the visual editor (with an optional plain-text alternative);\nSMS is capped at 160 characters (one segment).",
                 "properties": {
                     "name": {
                         "type": "string",
@@ -33656,12 +33880,30 @@
                         ],
                         "maxLength": 255
                     },
+                    "text_format": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "plain",
+                            "html",
+                            null
+                        ]
+                    },
                     "text": {
                         "type": [
                             "string",
                             "null"
                         ],
-                        "maxLength": 20000
+                        "maxLength": 30000
+                    },
+                    "html": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 1450000
                     },
                     "audience": {
                         "type": "object",
