@@ -1,0 +1,197 @@
+<?php
+
+use App\Domain\Accounts\Models\Account;
+use App\Domain\Accounts\Models\Contact;
+use App\Domain\Accounts\Models\ContactCommunicationPreference;
+use App\Domain\Communications\Bridge\BridgeSettings;
+use App\Domain\Communications\Models\Campaign;
+use App\Domain\Communications\Models\CampaignRecipient;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
+
+const CAMPAIGN_BRIDGE = 'https://bridge.avantu.tech/api/v1';
+const CAMPAIGN_ID = '7d1f0c2a-3b4c-4d5e-8f90-1234567890ab';
+
+beforeEach(function () {
+    Sleep::fake();
+    Storage::fake('local');
+    config(['services.bridge.base_url' => 'https://bridge.avantu.tech']);
+    $this->tenant = createTenant(['slug' => 'pets', 'plan' => 'growth']);
+    $this->owner = ownerOf($this->tenant);
+    $this->api = fn () => actingInTenant($this->owner, $this->tenant);
+    BridgeSettings::save($this->tenant, new BridgeSettings('ah_live_test_key_9999', now()->toIso8601String()));
+
+    asTenant($this->tenant, function () {
+        foreach ([['Ana', '3001110001', true], ['Beto', '3001110002', true], ['Carla', '3001110003', false]] as [$name, $phone, $consent]) {
+            $account = Account::query()->create(['type' => 'person', 'name' => $name.' Cliente']);
+            $contact = Contact::query()->create(['account_id' => $account->id, 'first_name' => $name, 'phone' => $phone, 'email' => strtolower($name).'@example.com', 'is_primary' => true]);
+            if ($consent) {
+                foreach (['whatsapp', 'sms', 'email'] as $channel) {
+                    ContactCommunicationPreference::query()->create(['account_id' => $account->id, 'contact_id' => $contact->id, 'channel' => $channel,
+                        'is_allowed' => true, 'consent_status' => 'granted', 'consented_at' => now(), 'consent_source' => 'Tienda', 'legal_basis' => 'Ley 1581']);
+                }
+            }
+        }
+    });
+
+    $this->form = [
+        'name' => 'Recompra diciembre', 'channel' => 'whatsapp', 'phone_number_id' => '1098765', 'template_id' => '5551234',
+        'template_name' => 'recompra_navidad', 'audience' => ['quick' => []],
+    ];
+    $this->status = 'draft';
+    $this->fields = [['key' => 'phone_number', 'label' => 'Celular', 'kind' => 'contact', 'required' => true], ['key' => 'value:nombre', 'label' => 'nombre', 'kind' => 'variable', 'required' => true]];
+});
+
+/** A field of the multipart body the CRM sends to Bridge. */
+function multipartField(HttpRequest $request, string $name): ?string
+{
+    $pattern = '/name="'.preg_quote($name, '/').'"(?:; filename="[^"]*")?\r\n(?:[^\r\n]+\r\n)*\r\n(.*?)\r\n--/s';
+
+    return preg_match($pattern, $request->body(), $match) === 1 ? $match[1] : null;
+}
+
+function fakeCampaignBridge(object $test, array $extra = []): void
+{
+    $test->down ??= false;
+    $item = fn () => ['id' => CAMPAIGN_ID, 'channel' => 'whatsapp', 'name' => 'Recompra diciembre', 'status' => $test->status, 'recipient_count' => 2, 'sent_count' => $test->status === 'sending' ? 1 : 0, 'failed_count' => 0];
+    Http::fake([
+        ...$extra,
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/recipients/import' => function (HttpRequest $request) use ($test) {
+            $file = multipartField($request, 'file');
+            $headers = str_getcsv(strtok((string) $file, "\n"), escape: '');
+
+            return match (multipartField($request, 'mode')) {
+                'inspect' => Http::response(['headers' => $headers, 'fields' => $test->fields, 'suggested_mapping' => [], 'total' => 2, 'revision' => '3']),
+                'validate' => Http::response(['total' => 2, 'valid' => 2, 'invalid' => 0, 'imported' => 0, 'errors' => [], 'revision' => '3']),
+                'replace' => Http::response(['total' => 2, 'valid' => 2, 'invalid' => 0, 'imported' => 2, 'errors' => [], 'revision' => '4']),
+            };
+        },
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/recipients' => Http::response(['imported' => 0, 'errors' => []]),
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/preview' => Http::response(['recipients' => 2, 'measured' => 2, 'estimated' => '240.50', 'currency' => 'COP', 'send_enabled' => true, 'revision' => '5']),
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/send' => function () use ($test) {
+            $test->status = 'sending';
+
+            return Http::response(['item' => ['id' => CAMPAIGN_ID, 'status' => 'dispatching']]);
+        },
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/cancel' => Http::response(['item' => ['id' => CAMPAIGN_ID, 'status' => 'cancelled']]),
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID => fn () => $test->down ? Http::response(['message' => 'down'], 503) : Http::response(['item' => $item()]),
+        CAMPAIGN_BRIDGE.'/campaigns' => fn () => Http::response(['item' => $item()], 201),
+    ]);
+}
+
+function goLiveForCampaigns(object $test): void
+{
+    ($test->api)()->putJson('/api/communications/settings', ['enabled' => true, 'test_mode' => false, 'weekly_frequency_cap' => 3])->assertOk();
+}
+
+it('creates the draft in Bridge, uploads the recipients and keeps the audience snapshot', function () {
+    fakeCampaignBridge($this);
+
+    $response = ($this->api)()->postJson('/api/communications/campaigns', [...$this->form, 'audience' => ['holdout_percent' => 0]])->assertCreated()
+        ->assertJsonPath('data.status', 'draft')
+        ->assertJsonPath('data.recipient_count', 2)
+        ->assertJsonPath('data.excluded_count', 1)
+        ->assertJsonPath('data.estimated_cost', '240.5000')
+        ->assertJsonPath('preview.send_enabled', true);
+    $id = $response->json('data.id');
+
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === CAMPAIGN_BRIDGE.'/campaigns' && $request->method() === 'POST'
+        && $request['channel'] === 'whatsapp' && $request['template_id'] === '5551234' && $request['phone_number_id'] === '1098765' && ! isset($request['text']));
+    // The address column and the template variable are mapped to the CRM's columns.
+    Http::assertSent(fn (HttpRequest $request) => multipartField($request, 'mode') === 'replace' && multipartField($request, 'revision') === '3'
+        && json_decode((string) multipartField($request, 'mapping'), true) === ['phone_number' => 0, 'value:nombre' => 1]);
+
+    $campaign = asTenant($this->tenant, fn () => Campaign::query()->findOrFail($id));
+    expect($campaign->bridge_campaign_id)->toBe(CAMPAIGN_ID)
+        ->and($campaign->bridge_revision)->toBe('5')
+        ->and(Storage::disk('local')->get((string) $campaign->csv_path))->toContain('+573001110001');
+    $snapshot = asTenant($this->tenant, fn () => CampaignRecipient::query()->orderBy('row_number')->get());
+    expect($snapshot->pluck('address')->all())->toBe(['+573001110001', '+573001110002'])
+        ->and($snapshot->first()->values['nombre'])->toBe('Ana');
+
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}/recipients")->assertOk()->assertJsonPath('meta.total', 2);
+    ($this->api)()->getJson('/api/communications/campaigns?channel=whatsapp')->assertOk()->assertJsonPath('data.0.id', $id);
+});
+
+it('explains which message variables the CRM cannot fill', function () {
+    $this->fields[] = ['key' => 'value:codigo_descuento', 'label' => 'codigo_descuento', 'kind' => 'variable', 'required' => true];
+    fakeCampaignBridge($this);
+
+    ($this->api)()->postJson('/api/communications/campaigns', $this->form)->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message) => str_contains($message, 'codigo_descuento'));
+});
+
+it('refuses an empty audience and does not create anything in Bridge', function () {
+    fakeCampaignBridge($this);
+    ($this->api)()->postJson('/api/communications/campaigns', [...$this->form, 'audience' => ['quick' => ['one_purchase']]])
+        ->assertUnprocessable()->assertJsonValidationErrors('audience');
+
+    Http::assertNothingSent();
+    expect(asTenant($this->tenant, fn () => Campaign::query()->count()))->toBe(0);
+});
+
+it('validates each channel: SMS up to 160 characters, email needs a sender and a subject', function () {
+    $sms = ['name' => 'SMS', 'channel' => 'sms', 'audience' => ['quick' => []]];
+    ($this->api)()->postJson('/api/communications/campaigns', [...$sms, 'text' => str_repeat('a', 161)])->assertUnprocessable()->assertJsonValidationErrors('text');
+    ($this->api)()->postJson('/api/communications/campaigns', [...$sms, 'text' => 'Hola', 'template_id' => '1'])->assertUnprocessable()->assertJsonValidationErrors('template_id');
+    ($this->api)()->postJson('/api/communications/campaigns', ['name' => 'Correo', 'channel' => 'email', 'text' => 'Hola', 'audience' => ['quick' => []]])
+        ->assertUnprocessable()->assertJsonValidationErrors(['smtp_profile_id', 'subject']);
+    actingInTenant(memberOf($this->tenant), $this->tenant)->postJson('/api/communications/campaigns', $this->form)->assertForbidden();
+});
+
+it('never sends in test mode, and sends with the typed name once sending is live', function () {
+    fakeCampaignBridge($this);
+    $id = ($this->api)()->postJson('/api/communications/campaigns', $this->form)->assertCreated()->json('data.id');
+    $confirm = ['confirm' => true, 'name' => 'Recompra diciembre'];
+
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/send", $confirm)->assertStatus(409)
+        ->assertJsonPath('message', fn (string $message) => str_contains($message, 'modo de prueba'));
+    Http::assertNotSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/send'));
+
+    goLiveForCampaigns($this);
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/send", [...$confirm, 'name' => 'Otra'])->assertUnprocessable()->assertJsonValidationErrors('name');
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/send", $confirm)->assertOk()
+        ->assertJsonPath('data.status', 'sending')
+        ->assertJsonPath('data.sent_count', 1)
+        ->assertJsonPath('data.editable', false);
+    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/send') && $request['confirm'] === true && $request['revision'] === '5' && ! isset($request['budget']));
+
+    // Sent: no more edits.
+    ($this->api)()->putJson("/api/communications/campaigns/{$id}", $this->form)->assertStatus(409);
+});
+
+it('rewrites a draft: empties the recipients, sends the full draft and uploads the file again', function () {
+    fakeCampaignBridge($this);
+    $id = ($this->api)()->postJson('/api/communications/campaigns', $this->form)->assertCreated()->json('data.id');
+
+    ($this->api)()->putJson("/api/communications/campaigns/{$id}", [...$this->form, 'name' => 'Recompra navidad', 'audience' => ['holdout_percent' => 50]])->assertOk()
+        ->assertJsonPath('data.name', 'Recompra navidad');
+    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/recipients') && $request['items'] === []);
+    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PATCH' && $request['name'] === 'Recompra navidad');
+
+    $campaign = asTenant($this->tenant, fn () => Campaign::query()->findOrFail($id));
+    expect($campaign->recipient_count + $campaign->holdout_count)->toBe(2)
+        ->and(asTenant($this->tenant, fn () => CampaignRecipient::query()->count()))->toBe(2);
+});
+
+it('shows the local copy with its sync time when Bridge does not answer', function () {
+    fakeCampaignBridge($this);
+    $id = ($this->api)()->postJson('/api/communications/campaigns', $this->form)->assertCreated()->json('data.id');
+
+    $this->down = true;
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertOk()
+        ->assertJsonPath('meta.stale', true)
+        ->assertJsonPath('data.name', 'Recompra diciembre')
+        ->assertJsonPath('data.last_synced_at', fn (?string $value) => $value !== null);
+});
+
+it('keeps campaigns inside their company', function () {
+    fakeCampaignBridge($this);
+    $id = ($this->api)()->postJson('/api/communications/campaigns', $this->form)->assertCreated()->json('data.id');
+
+    $other = createTenant(['slug' => 'otra', 'plan' => 'growth']);
+    actingInTenant(ownerOf($other), $other)->getJson("/api/communications/campaigns/{$id}")->assertNotFound();
+    actingInTenant(ownerOf($other), $other)->getJson('/api/communications/campaigns')->assertOk()->assertJsonCount(0, 'data');
+});

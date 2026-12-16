@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Domain\Communications\Http\Controllers;
+
+use App\Domain\Communications\Bridge\BridgeError;
+use App\Domain\Communications\Campaigns\SaveCampaign;
+use App\Domain\Communications\Http\Concerns\GuardsCommunications;
+use App\Domain\Communications\Http\Requests\CampaignRequest;
+use App\Domain\Communications\Http\Resources\CampaignResource;
+use App\Domain\Communications\Models\Campaign;
+use App\Domain\Communications\Support\CommunicationSettings;
+use App\Domain\Tenancy\TenantContext;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Campaigns sent through Bridge: list, create and edit drafts, preview the cost,
+ * send (never in test mode), cancel and resume. Bridge owns status and results;
+ * opening a campaign refreshes the local copy, and when Bridge does not answer the
+ * local copy is shown with the time of its last sync.
+ *
+ * @tags Comunicaciones
+ */
+class CampaignController extends Controller
+{
+    use GuardsCommunications;
+
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $this->guard();
+        $data = $request->validate([
+            'channel' => ['sometimes', 'nullable', Rule::in(Campaign::CHANNELS)],
+            'status' => ['sometimes', 'nullable', Rule::in(Campaign::STATUSES)],
+            'from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:160'],
+        ]);
+
+        $campaigns = Campaign::query()
+            ->when($data['channel'] ?? null, fn ($query, $channel) => $query->where('channel', $channel))
+            ->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($data['from'] ?? null, fn ($query, $from) => $query->where('created_at', '>=', $from.' 00:00:00'))
+            ->when($data['to'] ?? null, fn ($query, $to) => $query->where('created_at', '<=', $to.' 23:59:59'))
+            ->when($data['search'] ?? null, fn ($query, $search) => $query->where('name', 'ilike', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%'))
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->paginate(25);
+
+        return CampaignResource::collection($campaigns);
+    }
+
+    /** The campaign, refreshed from Bridge when it is still moving. */
+    public function show(Campaign $campaign, SaveCampaign $save): JsonResponse
+    {
+        $this->guard();
+        $stale = false;
+        if ($campaign->bridge_campaign_id !== null && in_array($campaign->status, Campaign::ACTIVE, true)) {
+            try {
+                $save->bridge()->refresh($campaign);
+            } catch (BridgeError) {
+                $stale = true;
+            }
+        }
+
+        return response()->json(['data' => new CampaignResource($campaign->refresh()), 'meta' => ['stale' => $stale]]);
+    }
+
+    public function store(CampaignRequest $request, SaveCampaign $save): JsonResponse
+    {
+        $this->guard(manage: true);
+        ['campaign' => $campaign, 'preview' => $preview] = $save->handle(null, $request->content(), $request->audience(), $request->user()?->id);
+
+        return response()->json(['data' => new CampaignResource($campaign->refresh()), 'preview' => $preview], 201);
+    }
+
+    public function update(CampaignRequest $request, Campaign $campaign, SaveCampaign $save): JsonResponse
+    {
+        $this->guard(manage: true);
+        ['preview' => $preview] = $save->handle($campaign, $request->content(), $request->audience(), $request->user()?->id);
+
+        return response()->json(['data' => new CampaignResource($campaign->refresh()), 'preview' => $preview]);
+    }
+
+    /** Bridge's preview: recipients, segments (SMS) and estimated cost. */
+    public function preview(Campaign $campaign, SaveCampaign $save): JsonResponse
+    {
+        $this->guard();
+
+        return response()->json(['data' => $save->bridge()->preview($campaign), 'campaign' => new CampaignResource($campaign->refresh())]);
+    }
+
+    /** Sends the campaign. Needs the explicit confirmation, live sending and, for SMS, the budget. */
+    public function send(Request $request, Campaign $campaign, SaveCampaign $save, TenantContext $context): JsonResponse
+    {
+        $this->guard(manage: true);
+        $data = $request->validate([
+            'confirm' => ['required', 'accepted'],
+            'name' => ['required', 'string', Rule::in([$campaign->name])],
+            'budget' => [$campaign->channel === 'sms' ? 'required' : 'prohibited', 'nullable', 'regex:/^[0-9]+(\.[0-9]{1,2})?$/'],
+        ], ['name.in' => 'Escribe el nombre exacto de la campaña para confirmar el envío.']);
+
+        $settings = CommunicationSettings::of($context->getOrFail());
+        if (! $settings->live()) {
+            throw new BridgeError('El modo de prueba está activo o los envíos están apagados: la campaña no se envía. Cámbialo en Ajustes de envío.', 409);
+        }
+        if (! $campaign->editable() || $campaign->recipient_count === 0) {
+            throw new BridgeError('Esta campaña ya se envió o no tiene destinatarios.', 409);
+        }
+        $bridge = $save->bridge();
+        $preview = $bridge->preview($campaign);
+        if (! $preview['send_enabled']) {
+            throw new BridgeError('Bridge todavía no permite enviar esta campaña. Revisa la vista previa.', 409);
+        }
+        $bridge->send($campaign, isset($data['budget']) ? (string) $data['budget'] : null);
+        $campaign->forceFill(['sent_by' => $request->user()?->id, 'sent_at' => now()])->save();
+
+        return response()->json(['data' => new CampaignResource($campaign->refresh())]);
+    }
+
+    public function cancel(Campaign $campaign, SaveCampaign $save): JsonResponse
+    {
+        $this->guard(manage: true);
+        $save->bridge()->cancel($campaign);
+
+        return response()->json(['data' => new CampaignResource($campaign->refresh())]);
+    }
+
+    /** Resumes a paused SMS campaign, with a new budget. */
+    public function resume(Request $request, Campaign $campaign, SaveCampaign $save): JsonResponse
+    {
+        $this->guard(manage: true);
+        $data = $request->validate([
+            'confirm' => ['required', 'accepted'],
+            'budget' => ['nullable', 'regex:/^[0-9]+(\.[0-9]{1,2})?$/'],
+        ]);
+        if ($campaign->status !== 'paused') {
+            throw new BridgeError('Solo se puede reanudar una campaña pausada.', 409);
+        }
+        $save->bridge()->resume($campaign, isset($data['budget']) ? (string) $data['budget'] : null);
+
+        return response()->json(['data' => new CampaignResource($campaign->refresh())]);
+    }
+
+    /** Who is in the audience snapshot (recipients and control group). */
+    public function recipients(Request $request, Campaign $campaign): JsonResponse
+    {
+        $this->guard();
+        $holdout = $request->boolean('holdout');
+        $page = $campaign->recipients()
+            ->leftJoin('accounts', fn ($join) => $join->on('accounts.id', '=', 'campaign_recipients.account_id')->on('accounts.tenant_id', '=', 'campaign_recipients.tenant_id'))
+            ->where('campaign_recipients.is_holdout', $holdout)
+            ->orderBy('campaign_recipients.row_number')->orderBy('campaign_recipients.id')
+            ->select(['campaign_recipients.*', 'accounts.name as account_name'])
+            ->paginate(25);
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn ($row) => [
+                'id' => $row->id,
+                'account_id' => $row->account_id,
+                'account_name' => $row->getAttribute('account_name'),
+                'address' => $row->address,
+                'status' => $row->status,
+                'error' => $row->error,
+                'values' => $row->values,
+            ]),
+            'meta' => ['page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
+        ]);
+    }
+
+    /** The recipients file that was sent to Bridge. */
+    public function csv(Campaign $campaign): StreamedResponse
+    {
+        $this->guard(manage: true);
+        abort_if($campaign->csv_path === null || ! Storage::disk('local')->exists($campaign->csv_path), 404);
+
+        return Storage::disk('local')->download($campaign->csv_path, 'campana-'.$campaign->id.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+}

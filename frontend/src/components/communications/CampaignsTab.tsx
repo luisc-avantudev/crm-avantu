@@ -1,0 +1,895 @@
+"use client";
+
+import { Ban, Download, Megaphone, Pencil, Play, Plus, RefreshCw, Send } from "lucide-react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { AudienceBuilder, type AudienceFilters, EMPTY_AUDIENCE } from "@/components/communications/AudienceBuilder";
+import { useTenantSession } from "@/components/session";
+import { ActionButton, LoadingOverlay } from "@/components/ui/feedback";
+import { Modal, ModalActions } from "@/components/ui/Modal";
+import { EmptyState, Notice, Panel } from "@/components/ui/PageHeader";
+import { Pager } from "@/components/ui/Pager";
+import { Select } from "@/components/ui/Select";
+import { downloadApi, errorMessage, requestApi } from "@/lib/api/client";
+import { formatDateTime } from "@/lib/format";
+import { useAction } from "@/lib/useAction";
+
+type Channel = "whatsapp" | "email" | "sms";
+type Campaign = {
+  id: number;
+  channel: Channel;
+  name: string;
+  status: string;
+  editable: boolean;
+  phone_number_id: string | null;
+  template_id: string | null;
+  template_name: string | null;
+  smtp_profile_id: string | null;
+  subject: string | null;
+  text: string | null;
+  audience: Partial<AudienceFilters> | null;
+  recipient_count: number;
+  holdout_count: number;
+  excluded_count: number;
+  sent_count: number;
+  failed_count: number;
+  estimated_cost: string | null;
+  charged_cost: string | null;
+  currency: string | null;
+  sms_budget: string | null;
+  pause_reason: string | null;
+  sent_at: string | null;
+  last_synced_at: string | null;
+  created_at: string | null;
+};
+type Preview = {
+  recipients: number;
+  segments: number | null;
+  estimated: string | null;
+  currency: string | null;
+  send_enabled: boolean;
+};
+type Recipient = {
+  id: number;
+  account_name: string | null;
+  address: string;
+  status: string;
+  error: string | null;
+  values: Record<string, string>;
+};
+type Line = { id: string; phone: string | null; name: string | null };
+type Template = { id: string; name: string; status: string; body: string; variables: string[] };
+type SmtpProfile = { id: string; name: string; from_email: string; active: boolean; verification_status: string | null };
+
+const CHANNEL_LABEL: Record<Channel, string> = { whatsapp: "WhatsApp", email: "Correo", sms: "SMS" };
+const STATUS: Record<string, { label: string; tone: string; help: string }> = {
+  draft: {
+    label: "Borrador",
+    tone: "bg-canvas text-muted",
+    help: "Creada en Bridge con sus destinatarios; todavía se puede editar.",
+  },
+  ready: { label: "Lista", tone: "bg-brand-50 text-brand-800", help: "Bridge la validó y está lista para enviar." },
+  dispatching: { label: "Preparando", tone: "bg-brand-50 text-brand-800", help: "Bridge está preparando el envío." },
+  sending: { label: "Enviando", tone: "bg-amber-50 text-amber-800", help: "Bridge está entregando los mensajes." },
+  completed: { label: "Completada", tone: "bg-emerald-50 text-emerald-700", help: "Bridge terminó de enviar." },
+  failed: { label: "Falló", tone: "bg-red-50 text-red-700", help: "Bridge no pudo enviarla. Revisa los fallidos." },
+  cancelled: { label: "Cancelada", tone: "bg-canvas text-muted", help: "Se cancelaron los envíos pendientes." },
+  paused: {
+    label: "Pausada",
+    tone: "bg-amber-50 text-amber-800",
+    help: "SMS pausado, por ejemplo al agotar el presupuesto. Se puede reanudar.",
+  },
+};
+/** Values the CRM sends with each recipient; the message variables must use these names. */
+const VARIABLES = ["nombre", "apellido", "cuenta", "mascota", "producto_habitual", "proxima_recompra", "ultima_compra"];
+const SMS_MAX = 160;
+const GSM = /^[\n\r @£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/;
+
+type Draft = {
+  name: string;
+  channel: Channel;
+  phone_number_id: string;
+  template_id: string;
+  template_name: string;
+  smtp_profile_id: string;
+  subject: string;
+  text: string;
+  audience: AudienceFilters;
+};
+const emptyDraft = (): Draft => ({
+  name: "",
+  channel: "whatsapp",
+  phone_number_id: "",
+  template_id: "",
+  template_name: "",
+  smtp_profile_id: "",
+  subject: "",
+  text: "",
+  audience: { ...EMPTY_AUDIENCE },
+});
+const STEPS = ["Canal y nombre", "Contenido", "Población"];
+
+function StatusBadge({ status }: { status: string }) {
+  const item = STATUS[status] ?? { label: status, tone: "bg-canvas text-muted" };
+  return <span className={`badge ${item.tone}`}>{item.label}</span>;
+}
+
+function money(value: string | null, currency: string | null) {
+  if (value === null) return "—";
+  const amount = Number(value);
+  return `${amount.toLocaleString("es-CO", { maximumFractionDigits: 2 })} ${currency ?? ""}`.trim();
+}
+
+/**
+ * Campaigns sent through Bridge: list with filters, a three-step wizard (channel,
+ * content, audience) that saves a draft in Bridge with its recipients, and the
+ * campaign detail with the preview cost, recipients and the send, cancel and
+ * resume actions. Sending asks to type the campaign name.
+ */
+export function CampaignsTab({ canManage }: { canManage: boolean }) {
+  const { tenant } = useTenantSession();
+  const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
+  const [meta, setMeta] = useState<{ page: number; last_page: number; total: number } | null>(null);
+  const [filters, setFilters] = useState({ channel: "", status: "", search: "" });
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const request = useRef(0);
+  const [wizard, setWizard] = useState<{ campaign: Campaign | null } | null>(null);
+  const [detail, setDetail] = useState<number | null>(null);
+
+  const load = useCallback(
+    async (page = 1) => {
+      const current = ++request.current;
+      setLoading(true);
+      try {
+        const query = new URLSearchParams({ page: String(page) });
+        Object.entries(filters).forEach(([key, value]) => value && query.set(key, value));
+        const result = await requestApi<{ data: Campaign[]; meta: { current_page: number; last_page: number; total: number } }>(
+          `/communications/campaigns?${query}`,
+        );
+        if (current !== request.current) return;
+        setCampaigns(result.data);
+        setMeta({ page: result.meta.current_page, last_page: result.meta.last_page, total: result.meta.total });
+        setLoadError("");
+      } catch (caught) {
+        if (current === request.current) setLoadError(errorMessage(caught, "No se pudieron cargar las campañas."));
+      } finally {
+        if (current === request.current) setLoading(false);
+      }
+    },
+    [filters],
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => void load(1), 250);
+    return () => clearTimeout(timer);
+  }, [load]);
+
+  return (
+    <>
+      <Panel
+        title="Campañas"
+        description="Envíos masivos por WhatsApp, correo o SMS a través de Bridge."
+        className="relative"
+        bodyClassName=""
+        actions={
+          canManage && (
+            <button type="button" className="btn-primary" onClick={() => setWizard({ campaign: null })}>
+              <Plus className="size-4" aria-hidden="true" />
+              Nueva campaña
+            </button>
+          )
+        }
+      >
+        <div className="grid gap-3 border-b border-line px-6 py-4 sm:grid-cols-3">
+          <input
+            className="input"
+            placeholder="Buscar por nombre…"
+            aria-label="Buscar campaña"
+            value={filters.search}
+            onChange={(event) => setFilters({ ...filters, search: event.target.value })}
+          />
+          <Select
+            aria-label="Canal"
+            options={[
+              { value: "", label: "Todos los canales" },
+              ...Object.entries(CHANNEL_LABEL).map(([value, label]) => ({ value, label })),
+            ]}
+            value={filters.channel}
+            onChange={(channel) => setFilters({ ...filters, channel })}
+          />
+          <Select
+            aria-label="Estado"
+            options={[
+              { value: "", label: "Todos los estados" },
+              ...Object.entries(STATUS).map(([value, item]) => ({ value, label: item.label })),
+            ]}
+            value={filters.status}
+            onChange={(status) => setFilters({ ...filters, status })}
+          />
+        </div>
+        <LoadingOverlay show={loading && campaigns !== null} />
+        {loadError && (
+          <div className="px-6 pt-4">
+            <Notice tone="error">{loadError}</Notice>
+          </div>
+        )}
+        {campaigns !== null && campaigns.length === 0 ? (
+          <div className="p-6">
+            <EmptyState icon={<Megaphone className="size-5" />} title="Todavía no hay campañas">
+              Crea una campaña: eliges el canal y el mensaje, armas la población con filtros y Bridge se encarga del envío.
+            </EmptyState>
+          </div>
+        ) : (
+          <div className="table-scroll-capped">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Campaña</th>
+                  <th>Canal</th>
+                  <th>Estado</th>
+                  <th className="text-right">Destinatarios</th>
+                  <th className="text-right">Enviados</th>
+                  <th className="text-right">Fallidos</th>
+                  <th>Costo estimado</th>
+                  <th>Creada</th>
+                </tr>
+              </thead>
+              <tbody>
+                {campaigns?.map((campaign) => (
+                  <tr key={campaign.id} className="cursor-pointer hover:bg-canvas/60" onClick={() => setDetail(campaign.id)}>
+                    <td className="font-medium text-ink">{campaign.name}</td>
+                    <td>{CHANNEL_LABEL[campaign.channel]}</td>
+                    <td>
+                      <StatusBadge status={campaign.status} />
+                    </td>
+                    <td className="text-right">{campaign.recipient_count.toLocaleString("es-CO")}</td>
+                    <td className="text-right">{campaign.sent_count.toLocaleString("es-CO")}</td>
+                    <td className="text-right">{campaign.failed_count.toLocaleString("es-CO")}</td>
+                    <td>{money(campaign.estimated_cost, campaign.currency)}</td>
+                    <td className="whitespace-nowrap">
+                      {campaign.created_at ? formatDateTime(campaign.created_at, tenant) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {meta && (
+          <Pager
+            page={meta.page}
+            lastPage={meta.last_page}
+            total={meta.total}
+            noun="campañas"
+            loading={loading}
+            onPage={(page) => void load(page)}
+          />
+        )}
+        <dl className="grid gap-2 border-t border-line px-6 py-4 text-xs text-muted sm:grid-cols-2 lg:grid-cols-4">
+          {Object.entries(STATUS).map(([key, item]) => (
+            <div key={key}>
+              <dt className={`inline-block rounded-full px-2 py-0.5 font-medium ${item.tone}`}>{item.label}</dt>
+              <dd className="mt-1">{item.help}</dd>
+            </div>
+          ))}
+        </dl>
+      </Panel>
+
+      {wizard && (
+        <CampaignWizard
+          campaign={wizard.campaign}
+          onClose={() => setWizard(null)}
+          onSaved={(saved) => {
+            setWizard(null);
+            void load(1);
+            setDetail(saved.id);
+          }}
+        />
+      )}
+      {detail !== null && (
+        <CampaignDetail
+          id={detail}
+          canManage={canManage}
+          onClose={() => setDetail(null)}
+          onEdit={(campaign) => {
+            setDetail(null);
+            setWizard({ campaign });
+          }}
+          onChanged={() => void load(meta?.page ?? 1)}
+        />
+      )}
+    </>
+  );
+}
+
+function CampaignWizard({
+  campaign,
+  onClose,
+  onSaved,
+}: {
+  campaign: Campaign | null;
+  onClose: () => void;
+  onSaved: (campaign: Campaign) => void;
+}) {
+  const [step, setStep] = useState(0);
+  const [draft, setDraft] = useState<Draft>(() =>
+    campaign
+      ? {
+          name: campaign.name,
+          channel: campaign.channel,
+          phone_number_id: campaign.phone_number_id ?? "",
+          template_id: campaign.template_id ?? "",
+          template_name: campaign.template_name ?? "",
+          smtp_profile_id: campaign.smtp_profile_id ?? "",
+          subject: campaign.subject ?? "",
+          text: campaign.text ?? "",
+          audience: { ...EMPTY_AUDIENCE, ...(campaign.audience ?? {}), channel: campaign.channel },
+        }
+      : emptyDraft(),
+  );
+  const [lines, setLines] = useState<Line[]>([]);
+  const [loadedTemplates, setLoadedTemplates] = useState<{ line: string; items: Template[] } | null>(null);
+  const [profiles, setProfiles] = useState<SmtpProfile[]>([]);
+  const [sourceError, setSourceError] = useState("");
+  const saving = useAction();
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const update = (patch: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...patch }));
+
+  useEffect(() => {
+    if (draft.channel === "whatsapp") {
+      requestApi<{ data: Line[] }>("/communications/bridge/numbers")
+        .then((result) => setLines(result.data))
+        .catch((caught) => setSourceError(errorMessage(caught, "No se pudieron cargar las líneas de WhatsApp.")));
+    }
+    if (draft.channel === "email") {
+      requestApi<{ data: SmtpProfile[] }>("/communications/bridge/smtp-profiles")
+        .then((result) => setProfiles(result.data))
+        .catch((caught) => setSourceError(errorMessage(caught, "No se pudieron cargar los remitentes.")));
+    }
+  }, [draft.channel]);
+
+  useEffect(() => {
+    if (draft.channel !== "whatsapp" || !draft.phone_number_id) return;
+    const line = draft.phone_number_id;
+    requestApi<{ data: Template[] }>(`/communications/bridge/templates?phone_number_id=${line}&status=APPROVED`)
+      .then((result) => setLoadedTemplates({ line, items: result.data }))
+      .catch((caught) => setSourceError(errorMessage(caught, "No se pudieron cargar las plantillas.")));
+  }, [draft.channel, draft.phone_number_id]);
+
+  // Templates of the chosen line; null while they load.
+  const templates = loadedTemplates?.line === draft.phone_number_id ? loadedTemplates.items : null;
+  const template = templates?.find((item) => item.id === draft.template_id) ?? null;
+  const unknownVariables = (template?.variables ?? []).filter((variable) => !VARIABLES.includes(variable));
+  const textVariables = Array.from(draft.text.matchAll(/{{\s*([a-z0-9_]+)\s*}}/g)).map((match) => match[1]);
+  const unknownText = textVariables.filter((variable) => !VARIABLES.includes(variable));
+  const unicode = draft.channel === "sms" && !GSM.test(draft.text);
+
+  const stepValid = [
+    draft.name.trim() !== "",
+    draft.channel === "whatsapp"
+      ? draft.phone_number_id !== "" && draft.template_id !== "" && unknownVariables.length === 0
+      : draft.text.trim() !== "" &&
+        unknownText.length === 0 &&
+        (draft.channel !== "email" || (draft.smtp_profile_id !== "" && draft.subject.trim() !== "")) &&
+        (draft.channel !== "sms" || draft.text.length <= SMS_MAX),
+    true,
+  ];
+
+  const insertVariable = (variable: string) => {
+    const area = textRef.current;
+    const token = `{{${variable}}}`;
+    if (!area) return update({ text: draft.text + token });
+    const start = area.selectionStart ?? draft.text.length;
+    const end = area.selectionEnd ?? start;
+    update({ text: draft.text.slice(0, start) + token + draft.text.slice(end) });
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (step < STEPS.length - 1) {
+      setStep(step + 1);
+      return;
+    }
+    const body = {
+      name: draft.name,
+      channel: draft.channel,
+      ...(draft.channel === "whatsapp"
+        ? { phone_number_id: draft.phone_number_id, template_id: draft.template_id, template_name: draft.template_name || null }
+        : { text: draft.text }),
+      ...(draft.channel === "email" ? { smtp_profile_id: draft.smtp_profile_id, subject: draft.subject } : {}),
+      audience: { ...draft.audience, channel: undefined },
+    };
+    await saving.run(
+      async () => {
+        const result = await requestApi<{ data: Campaign }>(
+          campaign ? `/communications/campaigns/${campaign.id}` : "/communications/campaigns",
+          { method: campaign ? "PUT" : "POST", body: JSON.stringify(body) },
+        );
+        toast.success(campaign ? "Campaña actualizada en Bridge." : "Campaña creada en Bridge como borrador.");
+        onSaved(result.data);
+      },
+      { fallback: "No se pudo guardar la campaña." },
+    );
+  };
+
+  return (
+    <Modal
+      open
+      size="xl"
+      busy={saving.pending}
+      onClose={onClose}
+      title={campaign ? "Editar campaña" : "Nueva campaña"}
+      description="Se guarda como borrador en Bridge con sus destinatarios. El envío se confirma después."
+    >
+      <ol className="mb-5 flex flex-wrap gap-2 text-sm">
+        {STEPS.map((label, index) => (
+          <li key={label}>
+            <button
+              type="button"
+              disabled={index > step && !stepValid.slice(0, index).every(Boolean)}
+              onClick={() => setStep(index)}
+              className={`rounded-full px-3 py-1 ${index === step ? "bg-brand-600 text-white" : "bg-canvas text-muted"}`}
+            >
+              {index + 1}. {label}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <form onSubmit={(event) => void submit(event)} className="space-y-4">
+        {sourceError && <Notice tone="error">{sourceError}</Notice>}
+        {step === 0 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="field">
+              Nombre de la campaña
+              <input
+                className="input"
+                required
+                maxLength={160}
+                placeholder="Ej. Recompra de alimento diciembre"
+                value={draft.name}
+                onChange={(event) => update({ name: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              Canal
+              <Select
+                aria-label="Canal"
+                disabled={campaign !== null}
+                options={Object.entries(CHANNEL_LABEL).map(([value, label]) => ({ value, label }))}
+                value={draft.channel}
+                onChange={(channel) =>
+                  update({ channel: channel as Channel, audience: { ...draft.audience, channel: channel as Channel } })
+                }
+              />
+            </label>
+          </div>
+        )}
+
+        {step === 1 && draft.channel === "whatsapp" && (
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="field">
+                Línea de WhatsApp
+                <Select
+                  aria-label="Línea"
+                  options={lines.map((line) => ({ value: line.id, label: `${line.name ?? "Línea"} · ${line.phone ?? line.id}` }))}
+                  value={draft.phone_number_id}
+                  placeholder="Elige la línea"
+                  onChange={(phone_number_id) => update({ phone_number_id, template_id: "", template_name: "" })}
+                />
+              </label>
+              <label className="field">
+                Plantilla aprobada
+                <Select
+                  aria-label="Plantilla"
+                  disabled={!draft.phone_number_id}
+                  loading={draft.phone_number_id !== "" && templates === null}
+                  options={(templates ?? []).map((item) => ({ value: item.id, label: item.name }))}
+                  value={draft.template_id}
+                  placeholder={draft.phone_number_id ? "Elige la plantilla" : "Primero elige la línea"}
+                  onChange={(template_id) =>
+                    update({ template_id, template_name: templates?.find((item) => item.id === template_id)?.name ?? "" })
+                  }
+                />
+              </label>
+            </div>
+            {template && (
+              <div className="rounded-xl border border-line bg-canvas/60 p-4 text-sm whitespace-pre-wrap text-ink">
+                {template.body}
+              </div>
+            )}
+            {unknownVariables.length > 0 && (
+              <Notice tone="error">
+                La plantilla usa variables que el CRM no envía: {unknownVariables.join(", ")}. Usa plantillas con estas variables:{" "}
+                {VARIABLES.join(", ")}.
+              </Notice>
+            )}
+            {templates !== null && templates.length === 0 && (
+              <Notice>Esta línea no tiene plantillas aprobadas. Créalas en la pestaña Plantillas WhatsApp.</Notice>
+            )}
+          </div>
+        )}
+
+        {step === 1 && draft.channel !== "whatsapp" && (
+          <div className="space-y-4">
+            {draft.channel === "email" && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="field">
+                  Remitente
+                  <Select
+                    aria-label="Remitente"
+                    options={profiles
+                      .filter((profile) => profile.active)
+                      .map((profile) => ({
+                        value: profile.id,
+                        label: `${profile.name} · ${profile.from_email}${profile.verification_status === "verified" ? "" : " (sin verificar)"}`,
+                      }))}
+                    value={draft.smtp_profile_id}
+                    placeholder="Elige el remitente"
+                    onChange={(smtp_profile_id) => update({ smtp_profile_id })}
+                  />
+                </label>
+                <label className="field">
+                  Asunto
+                  <input
+                    className="input"
+                    maxLength={255}
+                    value={draft.subject}
+                    onChange={(event) => update({ subject: event.target.value })}
+                  />
+                </label>
+              </div>
+            )}
+            <label className="field">
+              {draft.channel === "email" ? "Texto del correo (texto plano)" : "Texto del SMS"}
+              <textarea
+                ref={textRef}
+                className="input min-h-36"
+                maxLength={draft.channel === "sms" ? SMS_MAX : 20000}
+                value={draft.text}
+                onChange={(event) => update({ text: event.target.value })}
+              />
+              {draft.channel === "sms" && (
+                <span className={`text-xs ${draft.text.length > SMS_MAX ? "text-red-700" : "text-muted"}`}>
+                  {draft.text.length} / {SMS_MAX} caracteres
+                  {unicode &&
+                    " · Tiene tildes, ñ u otros símbolos especiales: el operador puede cobrar más de un SMS (70 caracteres por mensaje)."}
+                </span>
+              )}
+            </label>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              Variables:
+              {VARIABLES.map((variable) => (
+                <button
+                  key={variable}
+                  type="button"
+                  className="badge bg-brand-50 text-brand-800"
+                  onClick={() => insertVariable(variable)}
+                >
+                  {`{{${variable}}}`}
+                </button>
+              ))}
+            </div>
+            {unknownText.length > 0 && <Notice tone="error">Variables desconocidas: {unknownText.join(", ")}.</Notice>}
+            {draft.channel === "sms" && (
+              <p className="text-xs text-muted">
+                Las variables se reemplazan por el dato de cada cliente, así que el mensaje final puede ser más largo que este
+                texto.
+              </p>
+            )}
+          </div>
+        )}
+
+        {step === 2 && (
+          <AudienceBuilder canManage={false} lockChannel value={draft.audience} onChange={(audience) => update({ audience })} />
+        )}
+
+        <ModalActions error={saving.error?.message}>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={saving.pending}
+            onClick={step === 0 ? onClose : () => setStep(step - 1)}
+          >
+            {step === 0 ? "Cancelar" : "Atrás"}
+          </button>
+          <ActionButton type="submit" pending={saving.pending} pendingLabel="Guardando en Bridge…" disabled={!stepValid[step]}>
+            {step < STEPS.length - 1 ? "Siguiente" : campaign ? "Guardar cambios" : "Crear borrador"}
+          </ActionButton>
+        </ModalActions>
+      </form>
+    </Modal>
+  );
+}
+
+function CampaignDetail({
+  id,
+  canManage,
+  onClose,
+  onEdit,
+  onChanged,
+}: {
+  id: number;
+  canManage: boolean;
+  onClose: () => void;
+  onEdit: (campaign: Campaign) => void;
+  onChanged: () => void;
+}) {
+  const { tenant } = useTenantSession();
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [stale, setStale] = useState(false);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [recipients, setRecipients] = useState<Recipient[] | null>(null);
+  const [recipientMeta, setRecipientMeta] = useState<{ page: number; last_page: number; total: number } | null>(null);
+  const [holdout, setHoldout] = useState(false);
+  const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState<"send" | "resume" | null>(null);
+  const [typed, setTyped] = useState("");
+  const [budget, setBudget] = useState("");
+  const action = useAction();
+
+  const load = useCallback(async () => {
+    try {
+      const result = await requestApi<{ data: Campaign; meta: { stale: boolean } }>(`/communications/campaigns/${id}`);
+      setCampaign(result.data);
+      setStale(result.meta.stale);
+      setError("");
+      if (result.data.editable) {
+        requestApi<{ data: Preview }>(`/communications/campaigns/${id}/preview`)
+          .then((value) => setPreview(value.data))
+          .catch(() => setPreview(null));
+      }
+    } catch (caught) {
+      setError(errorMessage(caught, "No se pudo abrir la campaña."));
+    }
+  }, [id]);
+
+  const loadRecipients = useCallback(
+    async (page: number) => {
+      const result = await requestApi<{ data: Recipient[]; meta: { page: number; last_page: number; total: number } }>(
+        `/communications/campaigns/${id}/recipients?page=${page}${holdout ? "&holdout=1" : ""}`,
+      );
+      setRecipients(result.data);
+      setRecipientMeta(result.meta);
+    },
+    [id, holdout],
+  );
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadRecipients(1).catch(() => setRecipients([]));
+  }, [loadRecipients]);
+
+  const post = (path: string, body: Record<string, unknown>, success: string) =>
+    action.run(
+      async () => {
+        const result = await requestApi<{ data: Campaign }>(`/communications/campaigns/${id}/${path}`, {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+        setCampaign(result.data);
+        setConfirming(null);
+        setTyped("");
+        toast.success(success);
+        onChanged();
+      },
+      { fallback: "Bridge no aceptó la operación." },
+    );
+
+  const status = campaign ? (STATUS[campaign.status] ?? null) : null;
+
+  return (
+    <Modal open size="xl" busy={action.pending} onClose={onClose} title={campaign?.name ?? "Campaña"} description={status?.help}>
+      {error && <Notice tone="error">{error}</Notice>}
+      {!campaign ? (
+        !error && <p className="text-sm text-muted">Consultando Bridge…</p>
+      ) : (
+        <div className="space-y-5">
+          {stale && (
+            <Notice tone="error">
+              Bridge no respondió: se muestra la copia local
+              {campaign.last_synced_at ? ` sincronizada el ${formatDateTime(campaign.last_synced_at, tenant)}` : ""}.
+            </Notice>
+          )}
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <StatusBadge status={campaign.status} />
+            <span className="text-muted">{CHANNEL_LABEL[campaign.channel]}</span>
+            {campaign.template_name && <span className="text-muted">Plantilla {campaign.template_name}</span>}
+            {campaign.last_synced_at && !stale && (
+              <span className="text-xs text-muted">Actualizada {formatDateTime(campaign.last_synced_at, tenant)}</span>
+            )}
+            <button type="button" className="btn-secondary ml-auto px-3 py-1.5" onClick={() => void load()}>
+              <RefreshCw className="size-4" aria-hidden="true" />
+              Actualizar
+            </button>
+          </div>
+          {campaign.pause_reason && <Notice tone="error">Pausada: {campaign.pause_reason}</Notice>}
+
+          <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              ["Destinatarios", campaign.recipient_count.toLocaleString("es-CO")],
+              ["Grupo de control", campaign.holdout_count.toLocaleString("es-CO")],
+              ["Excluidas", campaign.excluded_count.toLocaleString("es-CO")],
+              ["Enviados", campaign.sent_count.toLocaleString("es-CO")],
+              ["Fallidos", campaign.failed_count.toLocaleString("es-CO")],
+              [
+                campaign.charged_cost !== null ? "Costo cobrado" : "Costo estimado",
+                money(campaign.charged_cost ?? preview?.estimated ?? campaign.estimated_cost, campaign.currency),
+              ],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-line p-3">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="font-serif text-xl text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {preview?.segments != null && campaign.channel === "sms" && (
+            <p className="text-xs text-muted">
+              Bridge calcula {preview.segments.toLocaleString("es-CO")} segmentos de SMS en total.
+            </p>
+          )}
+          {campaign.text && (
+            <div className="rounded-xl border border-line bg-canvas/60 p-4 text-sm whitespace-pre-wrap text-ink">
+              {campaign.subject && <p className="mb-2 font-medium">{campaign.subject}</p>}
+              {campaign.text}
+            </div>
+          )}
+
+          <div className="rounded-xl border border-line">
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-sm">
+              <span className="font-medium text-ink">{holdout ? "Grupo de control" : "Destinatarios"}</span>
+              <button type="button" className="text-brand-700 hover:underline" onClick={() => setHoldout(!holdout)}>
+                {holdout ? "Ver destinatarios" : "Ver grupo de control"}
+              </button>
+            </div>
+            <div className="max-h-72 overflow-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Cuenta</th>
+                    <th>{campaign.channel === "email" ? "Correo" : "Celular"}</th>
+                    <th>Nombre</th>
+                    <th>Mascota</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recipients?.map((row) => (
+                    <tr key={row.id}>
+                      <td>{row.account_name ?? "—"}</td>
+                      <td className="whitespace-nowrap">{row.address}</td>
+                      <td>{row.values.nombre || "—"}</td>
+                      <td>{row.values.mascota || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {recipientMeta && (
+              <Pager
+                page={recipientMeta.page}
+                lastPage={recipientMeta.last_page}
+                total={recipientMeta.total}
+                noun="personas"
+                onPage={(page) => void loadRecipients(page)}
+              />
+            )}
+          </div>
+
+          {confirming && (
+            <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
+              <p className="font-medium text-ink">
+                {confirming === "send"
+                  ? `Vas a enviar "${campaign.name}" a ${campaign.recipient_count.toLocaleString("es-CO")} personas. No se puede deshacer.`
+                  : "Vas a reanudar el envío de los SMS pendientes."}
+              </p>
+              {confirming === "send" && (
+                <label className="field">
+                  Escribe el nombre de la campaña para confirmar
+                  <input className="input" value={typed} onChange={(event) => setTyped(event.target.value)} />
+                </label>
+              )}
+              {campaign.channel === "sms" && (
+                <label className="field">
+                  Presupuesto máximo en COP
+                  <input
+                    className="input"
+                    inputMode="decimal"
+                    placeholder="Ej. 50000"
+                    value={budget}
+                    onChange={(event) => setBudget(event.target.value)}
+                  />
+                </label>
+              )}
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn-secondary" onClick={() => setConfirming(null)}>
+                  Volver
+                </button>
+                <ActionButton
+                  type="button"
+                  pending={action.pending}
+                  pendingLabel="Enviando…"
+                  disabled={
+                    (confirming === "send" && typed !== campaign.name) || (campaign.channel === "sms" && budget.trim() === "")
+                  }
+                  icon={<Send className="size-4" aria-hidden="true" />}
+                  onClick={() =>
+                    void (confirming === "send"
+                      ? post(
+                          "send",
+                          { confirm: true, name: typed, ...(campaign.channel === "sms" ? { budget } : {}) },
+                          "Bridge recibió la campaña para enviar.",
+                        )
+                      : post("resume", { confirm: true, ...(budget ? { budget } : {}) }, "Envío reanudado."))
+                  }
+                >
+                  {confirming === "send" ? "Enviar ahora" : "Reanudar"}
+                </ActionButton>
+              </div>
+            </div>
+          )}
+
+          <ModalActions error={action.error?.message}>
+            <button type="button" className="btn-secondary" onClick={onClose}>
+              Cerrar
+            </button>
+            {canManage && (
+              <ActionButton
+                type="button"
+                className="btn-secondary"
+                pending={false}
+                icon={<Download className="size-4" aria-hidden="true" />}
+                onClick={() =>
+                  void action.run(() => downloadApi(`/communications/campaigns/${id}/csv`, `campana-${id}.csv`), {
+                    fallback: "No se pudo descargar el CSV.",
+                  })
+                }
+              >
+                CSV enviado
+              </ActionButton>
+            )}
+            {canManage && ["ready", "dispatching", "sending", "paused"].includes(campaign.status) && (
+              <ActionButton
+                type="button"
+                className="btn-secondary"
+                pending={action.pending}
+                icon={<Ban className="size-4" aria-hidden="true" />}
+                onClick={() => void post("cancel", {}, "Se cancelaron los envíos pendientes.")}
+              >
+                Cancelar envíos
+              </ActionButton>
+            )}
+            {canManage && campaign.status === "paused" && campaign.channel === "sms" && (
+              <button type="button" className="btn-secondary" onClick={() => setConfirming("resume")}>
+                <Play className="size-4" aria-hidden="true" />
+                Reanudar
+              </button>
+            )}
+            {canManage && campaign.editable && (
+              <>
+                <button type="button" className="btn-secondary" onClick={() => onEdit(campaign)}>
+                  <Pencil className="size-4" aria-hidden="true" />
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={campaign.recipient_count === 0 || preview?.send_enabled === false}
+                  onClick={() => setConfirming("send")}
+                >
+                  <Send className="size-4" aria-hidden="true" />
+                  Enviar
+                </button>
+              </>
+            )}
+          </ModalActions>
+        </div>
+      )}
+    </Modal>
+  );
+}

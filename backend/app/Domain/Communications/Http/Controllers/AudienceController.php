@@ -7,6 +7,7 @@ use App\Domain\Communications\Audience\AudienceResult;
 use App\Domain\Communications\Audience\AudienceValues;
 use App\Domain\Communications\Audience\BuildAudience;
 use App\Domain\Communications\Audience\QuickFilters;
+use App\Domain\Communications\Campaigns\SaveCampaign;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Http\Requests\AudienceRequest;
 use App\Http\Controllers\Controller;
@@ -25,7 +26,7 @@ class AudienceController extends Controller
     use GuardsCommunications;
 
     /** Recipients Bridge imports per campaign by default. */
-    public const BRIDGE_LIMIT = 1000;
+    public const BRIDGE_LIMIT = SaveCampaign::BRIDGE_LIMIT;
 
     private const SAMPLE_SIZE = 25;
 

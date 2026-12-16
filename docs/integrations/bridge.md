@@ -118,6 +118,48 @@ Comunicaciones › Población (`?tab=poblacion`): filtros a la izquierda, conteo
 
 Pendiente de esta fase: guardar una población como segmento (los segmentos solo guardan condiciones avanzadas; los filtros rápidos y de compras necesitarían ampliar el motor de segmentos).
 
+## Fase 4: campañas (construida)
+
+Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, estado y nombre; asistente de tres pasos (canal y nombre › contenido › población) y detalle con costos, destinatarios, grupo de control y acciones.
+
+### Modelo
+
+- `campaigns`: copia local de la campaña de Bridge (`bridge_campaign_id`, estado, revisión, contenido, filtros de población, contadores, costos, CSV enviado, quién la creó y envió, `last_synced_at`).
+- `campaign_recipients`: la foto de la población al guardar: destinatarios en el orden del archivo (`row_number`) y cuentas del grupo de control (`is_holdout`, estado `holdout`), con los valores enviados. Servirá para la atribución de la fase 5.
+- Ambas con `tenant_id` y RLS.
+
+### Secuencia con Bridge (`SaveCampaign`, `BridgeCampaigns`)
+
+1. Se arma la población con los filtros (la semilla del grupo de control es la campaña, así la foto es estable). Si queda vacía o pasa de 1.000 destinatarios, no se crea nada.
+2. Nuevo: `POST /campaigns` (borrador). Edición: `PUT /campaigns/{id}/recipients` con lista vacía y `PATCH /campaigns/{id}` con el borrador completo, como pide Bridge para cambiar contenido o línea.
+3. El CSV se guarda en el disco privado (`campaigns/{empresa}/campana-{id}.csv`) y se sube con `recipients/import`: `inspect` para conocer las columnas de la campaña, `validate` y `replace` con la revisión. La columna de contacto y cada `value:<variable>` se asignan a la columna del CRM del mismo nombre; si el mensaje usa una variable que el CRM no envía, se explica cuál.
+4. `GET /preview`: destinatarios, segmentos (SMS), costo estimado y si se puede enviar; se guarda la revisión.
+5. Enviar: `POST /send` con `confirm`, la revisión y, en SMS, el presupuesto en COP. Antes se pide la vista previa otra vez.
+
+### Reglas
+
+- Variables de los mensajes: `nombre`, `apellido`, `cuenta`, `mascota`, `producto_habitual`, `proxima_recompra`, `ultima_compra`. En WhatsApp son las variables con nombre de la plantilla aprobada; en correo y SMS se escriben como `{{nombre}}` (por confirmar con Bridge, el CRM toma las columnas que devuelve `inspect`).
+- Correo en texto plano (`text_format: plain`) mientras se define el HTML. SMS hasta 160 caracteres; la pantalla avisa si hay tildes u otros símbolos que el operador cobra como Unicode.
+- Enviar exige escribir el nombre de la campaña, el permiso de gestión y que la empresa no esté en modo de prueba con los envíos encendidos. En modo de prueba nunca se llama a `send`.
+- Activar los envíos (Ajustes de envío) ya no exige el gateway de mensajes si la empresa está conectada con Bridge.
+- Solo se editan campañas en borrador o lista. Cancelar aplica a campañas listas, enviándose o pausadas; reanudar, a SMS pausados (con nuevo presupuesto opcional).
+- Al abrir una campaña que Bridge todavía mueve, el CRM la consulta y actualiza la copia local; si Bridge no responde, muestra la copia con la hora de la última sincronización.
+
+### Endpoints del CRM
+
+| Método | Ruta | Permiso |
+| --- | --- | --- |
+| GET | `/api/communications/campaigns` (filtros `channel`, `status`, `from`, `to`, `search`) | ver cuentas |
+| POST | `/api/communications/campaigns` | gestionar cuentas |
+| GET | `/api/communications/campaigns/{id}` (`meta.stale` si Bridge no respondió) | ver cuentas |
+| PUT | `/api/communications/campaigns/{id}` | gestionar cuentas |
+| GET | `/api/communications/campaigns/{id}/preview` | ver cuentas |
+| GET | `/api/communications/campaigns/{id}/recipients` (`holdout=1` para el grupo de control) | ver cuentas |
+| GET | `/api/communications/campaigns/{id}/csv` | gestionar cuentas |
+| POST | `/api/communications/campaigns/{id}/send` (`confirm`, `name`, `budget` en SMS) | gestionar cuentas |
+| POST | `/api/communications/campaigns/{id}/cancel` | gestionar cuentas |
+| POST | `/api/communications/campaigns/{id}/resume` | gestionar cuentas |
+
 ## Sandbox y producción
 
 - Hay dos servidores: producción `https://bridge.avantu.tech` y sandbox `https://sandbox.bridge.avantu.tech`. Las claves son de uno u otro: una clave del sandbox responde `401 API_CREDENTIAL_INVALID` en producción.
@@ -128,5 +170,4 @@ Pendiente de esta fase: guardar una población como segmento (los segmentos solo
 
 ## Pendiente
 
-- Fase 4: campañas (listar, crear, editar, enviar). Los correos van en texto plano mientras se define si Bridge acepta HTML.
 - Fase 5: resultados con copia local sincronizada (al consultar y cada pocos minutos; si Bridge no responde se muestra la copia con la hora de la última sincronización).

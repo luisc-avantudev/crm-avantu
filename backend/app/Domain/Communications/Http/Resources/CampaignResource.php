@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Domain\Communications\Http\Resources;
+
+use App\Domain\Communications\Models\Campaign;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin Campaign */
+class CampaignResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'bridge_campaign_id' => $this->bridge_campaign_id,
+            'channel' => $this->channel,
+            'name' => $this->name,
+            'status' => $this->status,
+            'editable' => $this->editable(),
+            'phone_number_id' => $this->phone_number_id,
+            'template_id' => $this->template_id,
+            'template_name' => $this->template_name,
+            'smtp_profile_id' => $this->smtp_profile_id,
+            'subject' => $this->subject,
+            'text' => $this->text,
+            'audience' => $this->audience_filters,
+            'holdout_percent' => $this->holdout_percent,
+            'recipient_count' => $this->recipient_count,
+            'holdout_count' => $this->holdout_count,
+            'excluded_count' => $this->excluded_count,
+            'sent_count' => $this->sent_count,
+            'failed_count' => $this->failed_count,
+            'estimated_cost' => $this->estimated_cost,
+            'charged_cost' => $this->charged_cost,
+            'currency' => $this->currency,
+            'sms_budget' => $this->sms_budget,
+            'pause_reason' => $this->pause_reason,
+            'sent_at' => $this->sent_at?->toIso8601String(),
+            'completed_at' => $this->completed_at?->toIso8601String(),
+            'last_synced_at' => $this->last_synced_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
+        ];
+    }
+}

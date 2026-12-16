@@ -155,10 +155,13 @@ export function AudienceBuilder({
   canManage,
   value,
   onChange,
+  lockChannel = false,
 }: {
   canManage: boolean;
   value?: AudienceFilters;
   onChange?: (filters: AudienceFilters) => void;
+  /** Inside a campaign the channel is chosen in an earlier step. */
+  lockChannel?: boolean;
 }) {
   const [own, setOwn] = useState<AudienceFilters>(EMPTY_AUDIENCE);
   const filters = value ?? own;
@@ -267,7 +270,7 @@ export function AudienceBuilder({
     <div className="grid gap-6 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <Panel title="Filtros" description="Los filtros se combinan entre sí: la cuenta debe cumplirlos todos.">
         <div className="space-y-5">
-          <label className="field">
+          <label className={lockChannel ? "hidden" : "field"}>
             Canal
             <Select
               aria-label="Canal"
