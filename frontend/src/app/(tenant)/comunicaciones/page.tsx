@@ -129,17 +129,45 @@ export default function CommunicationsPage() {
   );
 }
 
-const TABS = ["plantillas", "whatsapp", "campanas", "poblacion", "recorridos", "historial", "bridge"] as const;
+/**
+ * The screen has two worlds: automatic repurchase reminders (journeys sent by
+ * the CRM, history in communication_messages) and mass campaigns sent through
+ * Bridge (results inside each campaign), plus the settings both share. Each
+ * section owns its tabs; `?tab=` stays the only URL parameter so old links work.
+ */
+const SECTIONS = [
+  {
+    value: "recordatorios",
+    label: "Recorridos automáticos",
+    help: "Recordatorios de recompra que el CRM envía solo, según el ciclo de compra de cada cliente.",
+    tabs: ["recorridos", "plantillas", "historial"],
+  },
+  {
+    value: "campanas",
+    label: "Campañas",
+    help: "Envíos masivos a una población elegida, por WhatsApp, correo o SMS a través de Bridge. Lo enviado y sus resultados se ven en cada campaña.",
+    tabs: ["campanas", "poblacion", "whatsapp"],
+  },
+  {
+    value: "configuracion",
+    label: "Configuración",
+    help: "Conexión con Bridge, remitentes de correo y ajustes de envío.",
+    tabs: ["bridge", "ajustes"],
+  },
+] as const;
+const TABS = SECTIONS.flatMap((section) => section.tabs);
 type TabKey = (typeof TABS)[number];
+const DEFAULT_TAB: TabKey = "recorridos";
 
 function Communications() {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
   const requestedTab = params.get("tab");
-  const tab: TabKey = TABS.includes(requestedTab as TabKey) ? (requestedTab as TabKey) : "plantillas";
+  const tab: TabKey = TABS.includes(requestedTab as TabKey) ? (requestedTab as TabKey) : DEFAULT_TAB;
+  const section = SECTIONS.find((item) => (item.tabs as readonly TabKey[]).includes(tab)) ?? SECTIONS[0];
   const showTab = (next: string) =>
-    router.replace(next === "plantillas" ? pathname : `${pathname}?tab=${next}`, { scroll: false });
+    router.replace(next === DEFAULT_TAB ? pathname : `${pathname}?tab=${next}`, { scroll: false });
   const { tenant } = useTenantSession();
   const canManage = useCan("accounts.manage");
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -369,14 +397,11 @@ function Communications() {
     <div className="screen-fit space-y-6">
       <PageHeader
         title="Comunicaciones"
-        description="Recordatorios automáticos de recompra por WhatsApp, email o SMS, con consentimiento y tope de frecuencia."
+        description="Recordatorios automáticos de recompra y campañas por WhatsApp, email o SMS, con consentimiento y tope de frecuencia."
         actions={
-          canManage && (
+          canManage &&
+          section.value === "recordatorios" && (
             <>
-              <button type="button" className="btn-secondary" onClick={() => setSettingsOpen(true)} disabled={!settings}>
-                <Settings2 className="size-4" />
-                Ajustes de envío
-              </button>
               <ActionButton
                 type="button"
                 pending={dispatching}
@@ -391,27 +416,79 @@ function Communications() {
         }
       />
 
-      {settings && <SendingNotice settings={settings} />}
+      {settings && section.value === "recordatorios" && <SendingNotice settings={settings} />}
 
-      <Tabs
-        label="Secciones de comunicaciones"
-        value={tab}
-        onChange={showTab}
-        tabs={[
-          { value: "plantillas", label: "Plantillas", count: templates?.length ?? null },
-          { value: "whatsapp", label: "Plantillas WhatsApp" },
-          { value: "campanas", label: "Campañas" },
-          { value: "poblacion", label: "Población" },
-          { value: "recorridos", label: "Recorridos", count: journeys?.length ?? null },
-          { value: "historial", label: "Historial de mensajes" },
-          { value: "bridge", label: "Bridge y remitentes" },
-        ]}
-      />
+      <div className="space-y-3">
+        <div
+          role="group"
+          aria-label="Secciones de comunicaciones"
+          className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1"
+        >
+          {SECTIONS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              aria-pressed={item.value === section.value}
+              onClick={() => item.value !== section.value && showTab(item.tabs[0])}
+              className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${
+                item.value === section.value ? "bg-brand-600 text-white" : "text-muted hover:bg-brand-50 hover:text-ink"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm text-muted">{section.help}</p>
+        <Tabs
+          label={section.label}
+          value={tab}
+          onChange={showTab}
+          tabs={section.tabs.map((value) => ({ value, ...TAB_LABELS[value]({ templates, journeys }) }))}
+        />
+      </div>
 
       {tab === "whatsapp" && <WhatsAppTemplatesTab canManage={canManage} />}
       {tab === "campanas" && <CampaignsTab canManage={canManage} />}
       {tab === "poblacion" && <AudienceBuilder canManage={canManage} />}
       {tab === "bridge" && <BridgeTab canManage={canManage} />}
+      {tab === "ajustes" && (
+        <Panel
+          title="Ajustes de envío"
+          description="Aplican a los recordatorios de los recorridos. Las campañas solo se pueden enviar con los envíos reales activos."
+          actions={
+            canManage && (
+              <button type="button" className="btn-secondary" onClick={() => setSettingsOpen(true)} disabled={!settings}>
+                <Settings2 className="size-4" />
+                Editar ajustes
+              </button>
+            )
+          }
+        >
+          {settings ? (
+            <div className="space-y-4">
+              <SendingNotice settings={settings} />
+              <dl className="grid gap-4 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-muted">Envíos</dt>
+                  <dd className="font-medium text-ink">
+                    {settings.test_mode ? "Modo de prueba" : !settings.enabled ? "Apagados" : "Reales activos"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Tope semanal por cliente</dt>
+                  <dd className="font-medium text-ink">{settings.weekly_frequency_cap} mensajes</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Remitente</dt>
+                  <dd className="font-medium text-ink">{settings.from || "Sin definir"}</dd>
+                </div>
+              </dl>
+            </div>
+          ) : (
+            <p className="p-6 text-sm text-muted">Cargando…</p>
+          )}
+        </Panel>
+      )}
 
       {tab === "plantillas" && (
         <Panel
@@ -927,6 +1004,18 @@ function Communications() {
     </div>
   );
 }
+
+type TabCounts = { templates: Template[] | null; journeys: Journey[] | null };
+const TAB_LABELS: Record<TabKey, (counts: TabCounts) => { label: string; count?: number | null }> = {
+  recorridos: ({ journeys }) => ({ label: "Recorridos", count: journeys?.length ?? null }),
+  plantillas: ({ templates }) => ({ label: "Plantillas", count: templates?.length ?? null }),
+  historial: () => ({ label: "Historial de mensajes" }),
+  campanas: () => ({ label: "Campañas" }),
+  poblacion: () => ({ label: "Población" }),
+  whatsapp: () => ({ label: "Plantillas WhatsApp" }),
+  bridge: () => ({ label: "Bridge y remitentes" }),
+  ajustes: () => ({ label: "Ajustes de envío" }),
+};
 
 function SendingNotice({ settings }: { settings: Settings }) {
   if (settings.test_mode) {

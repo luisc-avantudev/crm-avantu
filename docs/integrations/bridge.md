@@ -52,7 +52,8 @@ Dentro de la empresa, bajo el módulo B2C. Leer requiere `accounts.view`; cambia
 ### Pantalla
 
 - Superadministrador: Empresas → botón Bridge (enchufe) de cada empresa: conectar, cambiar o quitar la clave.
-- Empresa: Comunicaciones → pestaña **Bridge y remitentes** (`?tab=bridge`): ver si está conectada, ver las líneas de WhatsApp autorizadas y administrar los remitentes de correo, con la leyenda de los estados de verificación.
+- La pantalla Comunicaciones tiene tres secciones: **Recorridos automáticos** (Recorridos, Plantillas, Historial de mensajes), **Campañas** (Campañas, Población, Plantillas WhatsApp) y **Configuración** (Bridge y remitentes, Ajustes de envío). El Historial de mensajes solo lista los recordatorios de los recorridos; lo enviado en una campaña se ve dentro de la campaña.
+- Empresa: Comunicaciones → Configuración → pestaña **Bridge y remitentes** (`?tab=bridge`): ver si está conectada, ver las líneas de WhatsApp autorizadas y administrar los remitentes de correo, con la leyenda de los estados de verificación.
 
 Pruebas: `backend/tests/Feature/Crm/BridgeTest.php` (respuestas de Bridge simuladas con `Http::fake`).
 
