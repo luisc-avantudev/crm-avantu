@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Domain\Communications\Bridge;
+
+use App\Domain\Tenancy\Models\Tenant;
+
+/**
+ * The campaign-events subscription that makes Bridge notify the CRM as soon as a
+ * campaign or recipient changes. Bridge shows the signing secret only once, so it
+ * is kept with the key in the tenant's Bridge settings. Without it the CRM still
+ * learns every result through the periodic sync, just later.
+ */
+final class BridgeWebhook
+{
+    /** Bridge's X-Avantu-Timestamp may be this many seconds away from now. */
+    public const TOLERANCE = 300;
+
+    public static function url(Tenant $tenant): string
+    {
+        return rtrim((string) config('app.url'), '/').'/api/webhooks/bridge/'.$tenant->slug;
+    }
+
+    /** Creates the subscription (replacing one Bridge already has for this URL) and stores its secret. */
+    public function register(Tenant $tenant): BridgeSettings
+    {
+        $settings = BridgeSettings::of($tenant);
+        $client = BridgeClient::forSettings($settings);
+        $url = self::url($tenant);
+        $host = parse_url($url, PHP_URL_HOST);
+        if (! str_starts_with($url, 'https://') || ! is_string($host) || in_array($host, ['localhost', '127.0.0.1'], true) || str_ends_with($host, '.localhost')) {
+            throw new BridgeError('Bridge solo puede avisar a una dirección pública con HTTPS, y este CRM corre en '.$url.'. Los resultados se siguen actualizando cada 5 minutos.', 422);
+        }
+
+        $body = [
+            'url' => $url,
+            'name' => mb_substr('Rayo CRM · '.$tenant->name, 0, 120),
+            'channels' => ['whatsapp', 'email', 'sms'],
+            'event_types' => ['campaign.status', 'campaign.recipient.status'],
+        ];
+        try {
+            $created = $client->post('/campaign-event-subscriptions', $body);
+        } catch (BridgeError $error) {
+            if ($error->httpStatus !== 409) {
+                throw $error;
+            }
+            // Bridge already has this URL (its secret was lost, or the key was reconnected): replace it.
+            foreach ((array) ($client->get('/campaign-event-subscriptions')['items'] ?? []) as $item) {
+                if (is_array($item) && ($item['url'] ?? null) === $url && is_string($item['id'] ?? null)) {
+                    $client->delete('/campaign-event-subscriptions/'.rawurlencode($item['id']));
+                }
+            }
+            $created = $client->post('/campaign-event-subscriptions', $body);
+        }
+        $secret = $created['secret'] ?? null;
+        $id = $created['item']['id'] ?? $created['id'] ?? null;
+        if (! is_string($secret) || $secret === '') {
+            throw new BridgeError('Bridge no devolvió el secreto de la suscripción.');
+        }
+        $updated = new BridgeSettings($settings->apiKey, $settings->connectedAt, $secret, is_string($id) ? $id : null);
+        BridgeSettings::save($tenant, $updated);
+
+        return $updated;
+    }
+
+    /** Deletes the subscription in Bridge (if it still exists) and forgets its secret. */
+    public function unregister(Tenant $tenant): BridgeSettings
+    {
+        $settings = BridgeSettings::of($tenant);
+        if ($settings->webhookSubscriptionId !== null) {
+            try {
+                BridgeClient::forSettings($settings)->delete('/campaign-event-subscriptions/'.rawurlencode($settings->webhookSubscriptionId));
+            } catch (BridgeError $error) {
+                if ($error->httpStatus !== 404) {
+                    throw $error;
+                }
+            }
+        }
+        $updated = new BridgeSettings($settings->apiKey, $settings->connectedAt);
+        BridgeSettings::save($tenant, $updated);
+
+        return $updated;
+    }
+
+    /** X-Avantu-Signature: sha256= HMAC-SHA256 of "{timestamp}.{raw body}" with the subscription secret. */
+    public static function verify(string $secret, string $timestamp, string $body, string $signature): bool
+    {
+        if ($timestamp === '' || $signature === '') {
+            return false;
+        }
+        $time = ctype_digit($timestamp) ? (int) $timestamp : strtotime($timestamp);
+        if ($time === false) {
+            return false;
+        }
+        // Milliseconds are accepted too.
+        if ($time > 100_000_000_000) {
+            $time = intdiv($time, 1000);
+        }
+        if (abs(time() - $time) > self::TOLERANCE) {
+            return false;
+        }
+        $given = preg_replace('/^sha256=/', '', trim($signature)) ?? '';
+
+        return hash_equals(hash_hmac('sha256', $timestamp.'.'.$body, $secret), $given);
+    }
+}

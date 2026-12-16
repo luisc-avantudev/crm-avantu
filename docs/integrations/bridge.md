@@ -160,6 +160,38 @@ Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, esta
 | POST | `/api/communications/campaigns/{id}/cancel` | gestionar cuentas |
 | POST | `/api/communications/campaigns/{id}/resume` | gestionar cuentas |
 
+## Fase 5: resultados y trazabilidad (construida)
+
+Bridge es la fuente de los estados y resultados; el CRM guarda una copia local que se actualiza por tres vías y que se muestra (con la hora de la última sincronización) cuando Bridge no responde.
+
+### Cómo se actualiza la copia local
+
+1. **Al abrir la campaña** (`GET /campaigns/{id}`): si sigue en curso o se envió hace menos de 3 días, se relee la campaña y, como mucho cada 2 minutos, el resultado de cada destinatario (`GET /campaigns/{id}/recipients`, 200 por página, hasta 2.000).
+2. **Cada 5 minutos** (`tenants:run campaigns:sync`, `SyncCampaigns`): lo mismo para todas las campañas en curso o enviadas en los últimos 3 días. Es la fuente de verdad: lo que diga la lista de Bridge reemplaza lo local.
+3. **Avisos de Bridge (webhook)**: `POST /api/webhooks/bridge/{slug}` recibe `campaign.status` y `campaign.recipient.status`. Se verifica `X-Avantu-Signature` = `sha256=` + HMAC-SHA256 de `"{X-Avantu-Timestamp}.{cuerpo crudo}"` con el secreto de la suscripción, y que la marca de tiempo esté a menos de 5 minutos. Un evento solo hace avanzar el estado (un "entregado" tardío no deshace un "leído"); la sincronización periódica corrige cualquier evento perdido o desordenado. El cuerpo puede ser un evento, una lista o `{items: [...]}`.
+
+La suscripción se crea desde la pestaña Bridge y remitentes (botón "Activar avisos", `POST /api/communications/bridge/webhook`): el CRM llama `POST /campaign-event-subscriptions` con la URL pública (`APP_URL`) y guarda el secreto, que Bridge muestra una sola vez, en `tenants.settings.bridge.webhook_secret` (nunca se devuelve por la API). Si Bridge ya tenía esa URL (409), se borra la anterior y se crea de nuevo. Solo funciona con `APP_URL` público en HTTPS; en local se rechaza con un mensaje y los resultados siguen llegando por la sincronización. Cambiar la clave de Bridge borra la suscripción guardada.
+
+### Destinatarios
+
+Cada destinatario local se empareja con el de Bridge por `bridge_recipient_id` y, la primera vez, por la dirección (dígitos del celular o correo en minúsculas). Se guardan `status`, `provider_status`, `error`, `charged_cost` y `status_at`. Bridge no documenta sus estados: los conocidos se traducen (`RecipientStatus::LABELS`) y los demás se muestran tal cual.
+
+En la ficha del cliente (pestaña Actividad) cada campaña deja una actividad de tipo `campaign` (`source_key` `campaign:{id}:{destinatario}`) que se actualiza con el último estado; el grupo de control no deja actividad.
+
+### Resultados (`GET /api/communications/campaigns/{id}/results?days=14`)
+
+- Entrega: destinatarios por estado, entregados (`delivered`, `read`, `opened`, `clicked`, `replied`), fallidos (`failed`, `undelivered`, `bounced`, `rejected`) y costo cobrado.
+- Conversión: cuentas que hicieron un pedido completado entre el envío y `days` días después (1 a 90), para quienes recibieron la campaña y para el grupo de control. Diferencia en puntos de conversión y venta incremental estimada = (venta por cuenta de quienes la recibieron − venta por cuenta del control) × cuentas que la recibieron. Mientras la ventana sigue abierta, `complete` es `false`.
+
+### Endpoints del CRM
+
+| Método | Ruta | Permiso |
+| --- | --- | --- |
+| GET | `/api/communications/campaigns/{id}/results` (`days`, por defecto 14) | ver cuentas |
+| POST | `/api/communications/bridge/webhook` (registra los avisos) | gestionar cuentas |
+| DELETE | `/api/communications/bridge/webhook` | gestionar cuentas |
+| POST | `/api/webhooks/bridge/{slug}` (público, firmado) | — |
+
 ## Sandbox y producción
 
 - Hay dos servidores: producción `https://bridge.avantu.tech` y sandbox `https://sandbox.bridge.avantu.tech`. Las claves son de uno u otro: una clave del sandbox responde `401 API_CREDENTIAL_INVALID` en producción.
@@ -170,4 +202,4 @@ Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, esta
 
 ## Pendiente
 
-- Fase 5: resultados con copia local sincronizada (al consultar y cada pocos minutos; si Bridge no responde se muestra la copia con la hora de la última sincronización).
+- Confirmar con Bridge los nombres de los estados por destinatario y la forma de `data` en los eventos (se aplican de forma tolerante).

@@ -1,12 +1,15 @@
 <?php
 
 use App\Domain\Accounts\Models\Account;
+use App\Domain\Accounts\Models\AccountActivity;
 use App\Domain\Accounts\Models\Contact;
 use App\Domain\Accounts\Models\ContactCommunicationPreference;
+use App\Domain\Accounts\Models\Order;
 use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Models\Campaign;
 use App\Domain\Communications\Models\CampaignRecipient;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -194,4 +197,121 @@ it('keeps campaigns inside their company', function () {
     $other = createTenant(['slug' => 'otra', 'plan' => 'growth']);
     actingInTenant(ownerOf($other), $other)->getJson("/api/communications/campaigns/{$id}")->assertNotFound();
     actingInTenant(ownerOf($other), $other)->getJson('/api/communications/campaigns')->assertOk()->assertJsonCount(0, 'data');
+});
+
+/** Bridge's per-recipient results: Ana delivered, Beto failed (Bridge writes phones without "+"). */
+function recipientResults(object $test): array
+{
+    $test->results ??= ['delivered', 'failed'];
+
+    return [CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/recipients?*' => fn () => Http::response(['page' => 1, 'pages' => 1, 'per_page' => 200, 'total' => 2, 'items' => [
+        ['id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'row_number' => 1, 'phone_number' => '573001110001', 'status' => $test->results[0], 'provider_status' => 'DELIVERED', 'charged_cost' => '120.25'],
+        ['id' => 'aaaaaaaa-0000-4000-8000-000000000002', 'row_number' => 2, 'phone_number' => '573001110002', 'status' => $test->results[1], 'error' => 'Número sin WhatsApp', 'charged_cost' => '0'],
+    ]])];
+}
+
+function sentCampaign(object $test, array $audience = ['holdout_percent' => 0]): int
+{
+    fakeCampaignBridge($test, recipientResults($test));
+    $id = ($test->api)()->postJson('/api/communications/campaigns', [...$test->form, 'audience' => $audience])->assertCreated()->json('data.id');
+    goLiveForCampaigns($test);
+    ($test->api)()->postJson("/api/communications/campaigns/{$id}/send", ['confirm' => true, 'name' => 'Recompra diciembre'])->assertOk();
+
+    return $id;
+}
+
+it('reads each recipient result from Bridge, writes it on the customer timeline and sums up the delivery', function () {
+    $id = sentCampaign($this);
+
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertOk()->assertJsonPath('meta.stale', false);
+    $rows = ($this->api)()->getJson("/api/communications/campaigns/{$id}/recipients")->assertOk()->json('data');
+    expect(collect($rows)->pluck('status')->all())->toBe(['delivered', 'failed'])
+        ->and($rows[0]['status_label'])->toBe('Entregado')
+        ->and($rows[1]['error'])->toBe('Número sin WhatsApp');
+
+    $activities = asTenant($this->tenant, fn () => AccountActivity::query()->where('type', 'campaign')->orderBy('id')->get());
+    expect($activities)->toHaveCount(2)
+        ->and($activities[0]->title)->toBe('Campaña WhatsApp: Recompra diciembre')
+        ->and($activities[0]->description)->toContain('Entregado')
+        ->and($activities[1]->description)->toContain('Número sin WhatsApp');
+
+    // The scheduled sync moves Ana to "read" and updates her activity instead of adding one.
+    $this->results = ['read', 'failed'];
+    Artisan::call('tenants:run', ['artisan_command' => 'campaigns:sync']);
+    $activities = asTenant($this->tenant, fn () => AccountActivity::query()->where('type', 'campaign')->orderBy('id')->get());
+    expect($activities)->toHaveCount(2)->and($activities[0]->description)->toContain('Leído');
+
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}/results")->assertOk()
+        ->assertJsonPath('data.delivery.delivered', 1)
+        ->assertJsonPath('data.delivery.failed', 1)
+        ->assertJsonPath('data.delivery.charged_cost', 120.25)
+        ->assertJsonPath('data.conversion.days', 14);
+});
+
+it('compares purchases of recipients with the control group after sending', function () {
+    $id = sentCampaign($this);
+    // Beto plays the control group: he received nothing.
+    asTenant($this->tenant, fn () => CampaignRecipient::query()->where('address', '+573001110002')->update(['is_holdout' => true, 'status' => 'holdout']));
+    $ana = asTenant($this->tenant, fn () => CampaignRecipient::query()->where('address', '+573001110001')->value('account_id'));
+    $order = fn (string $total, $at) => asTenant($this->tenant, fn () => Order::query()->create(['source' => 'manual', 'account_id' => $ana, 'status' => 'completed',
+        'currency' => 'COP', 'occurred_at' => $at, 'subtotal' => $total, 'discount_total' => '0', 'total' => $total]));
+    $order('50000', now()->addHour());
+    $order('9000', now()->subDays(3)); // before sending: does not count
+    $this->travel(2)->hours();
+
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}/results?days=7")->assertOk()
+        ->assertJsonPath('data.conversion.recipients.buyers', 1)
+        ->assertJsonPath('data.conversion.recipients.revenue', 50000)
+        ->assertJsonPath('data.conversion.holdout.accounts', 1)
+        ->assertJsonPath('data.conversion.holdout.buyers', 0)
+        ->assertJsonPath('data.conversion.lift_points', 100)
+        ->assertJsonPath('data.conversion.incremental_revenue', 50000)
+        ->assertJsonPath('data.conversion.complete', false);
+});
+
+it('registers the Bridge webhook and applies signed recipient events in order', function () {
+    $id = sentCampaign($this);
+    config(['app.url' => 'http://localhost']);
+    ($this->api)()->postJson('/api/communications/bridge/webhook')->assertUnprocessable();
+
+    config(['app.url' => 'https://crm.example.com']);
+    fakeCampaignBridge($this, [
+        CAMPAIGN_BRIDGE.'/campaign-event-subscriptions' => Http::response(['item' => ['id' => 'bbbbbbbb-0000-4000-8000-000000000001'], 'secret' => 'whsec_test'], 201),
+        ...recipientResults($this),
+    ]);
+    ($this->api)()->postJson('/api/communications/bridge/webhook')->assertOk()
+        ->assertJsonPath('data.webhook_configured', true)
+        ->assertJsonPath('data.webhook_url', 'https://crm.example.com/api/webhooks/bridge/pets')
+        ->assertJsonMissingPath('data.webhook_secret');
+    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/campaign-event-subscriptions')
+        && $request['url'] === 'https://crm.example.com/api/webhooks/bridge/pets' && $request['event_types'] === ['campaign.status', 'campaign.recipient.status']);
+
+    $post = function (array $event, ?int $timestamp = null, string $secret = 'whsec_test') {
+        $body = json_encode($event);
+        $timestamp ??= time();
+
+        return $this->call('POST', '/api/webhooks/bridge/pets', [], [], [], [
+            'HTTP_X_AVANTU_TIMESTAMP' => (string) $timestamp,
+            'HTTP_X_AVANTU_SIGNATURE' => 'sha256='.hash_hmac('sha256', $timestamp.'.'.$body, $secret),
+            'CONTENT_TYPE' => 'application/json',
+        ], $body);
+    };
+    $event = fn (string $status) => ['id' => '10', 'type' => 'campaign.recipient.status', 'campaign_id' => CAMPAIGN_ID, 'recipient_id' => null, 'channel' => 'whatsapp',
+        'data' => ['phone_number' => '+573001110001', 'status' => $status], 'occurred_at' => now()->toIso8601String(), 'client_id' => 'cccccccc-0000-4000-8000-000000000001'];
+
+    $post($event('read'), secret: 'otro')->assertUnauthorized();
+    $post($event('read'), time() - 3600)->assertUnauthorized();
+    $post($event('read'))->assertOk()->assertJsonPath('applied', 1);
+    // A late "delivered" never takes Ana back from "read".
+    $post($event('delivered'))->assertOk()->assertJsonPath('applied', 0);
+    $post(['id' => '11', 'type' => 'campaign.status', 'campaign_id' => CAMPAIGN_ID, 'channel' => 'whatsapp', 'data' => ['status' => 'completed', 'sent_count' => 2],
+        'occurred_at' => now()->toIso8601String(), 'client_id' => 'cccccccc-0000-4000-8000-000000000001'])->assertOk();
+
+    $campaign = asTenant($this->tenant, fn () => Campaign::query()->findOrFail($id));
+    expect($campaign->status)->toBe('completed')->and($campaign->sent_count)->toBe(2)
+        ->and(asTenant($this->tenant, fn () => CampaignRecipient::query()->where('address', '+573001110001')->value('status')))->toBe('read');
+
+    // Registering the webhook needs the manage permission; another company's slug does not accept this company's secret.
+    $this->call('POST', '/api/webhooks/bridge/otra-empresa', [], [], [], ['HTTP_X_AVANTU_TIMESTAMP' => (string) time(), 'HTTP_X_AVANTU_SIGNATURE' => 'sha256=x'], '{}')->assertNotFound();
+    actingInTenant(memberOf($this->tenant), $this->tenant)->postJson('/api/communications/bridge/webhook')->assertForbidden();
 });

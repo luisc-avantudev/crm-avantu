@@ -31,6 +31,7 @@ use App\Domain\Communications\Http\Controllers\AudienceController;
 use App\Domain\Communications\Http\Controllers\BridgeConnectionController;
 use App\Domain\Communications\Http\Controllers\BridgeSmtpProfileController;
 use App\Domain\Communications\Http\Controllers\BridgeTemplateController;
+use App\Domain\Communications\Http\Controllers\BridgeWebhookController;
 use App\Domain\Communications\Http\Controllers\CampaignController;
 use App\Domain\Communications\Http\Controllers\CommunicationJourneyController;
 use App\Domain\Communications\Http\Controllers\CommunicationMessageController;
@@ -81,6 +82,9 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
+
+// Campaign events from Bridge (signed with X-Avantu-Signature). See docs/integrations/bridge.md.
+Route::post('webhooks/bridge/{tenantSlug}', BridgeWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
 
 // Payment confirmations from the subscription billing gateway (signed). See docs/billing.md.
 Route::post('webhooks/billing', BillingWebhookController::class)->middleware('throttle:webhooks');
@@ -187,6 +191,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('communications/settings/rotate-webhook-secret', [CommunicationSettingsController::class, 'rotateWebhookSecret']);
         Route::get('communications/bridge', [BridgeConnectionController::class, 'show']);
         Route::get('communications/bridge/numbers', [BridgeConnectionController::class, 'numbers']);
+        Route::post('communications/bridge/webhook', [BridgeConnectionController::class, 'registerWebhook'])->middleware('throttle:10,1');
+        Route::delete('communications/bridge/webhook', [BridgeConnectionController::class, 'removeWebhook']);
         Route::get('communications/bridge/templates', [BridgeTemplateController::class, 'index']);
         Route::post('communications/bridge/templates', [BridgeTemplateController::class, 'store']);
         Route::post('communications/bridge/templates/sample', [BridgeTemplateController::class, 'sample']);
@@ -204,6 +210,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('communications/campaigns/{campaign}', [CampaignController::class, 'update'])->whereNumber('campaign')->middleware('throttle:20,1');
         Route::get('communications/campaigns/{campaign}/preview', [CampaignController::class, 'preview'])->whereNumber('campaign');
         Route::get('communications/campaigns/{campaign}/recipients', [CampaignController::class, 'recipients'])->whereNumber('campaign');
+        Route::get('communications/campaigns/{campaign}/results', [CampaignController::class, 'results'])->whereNumber('campaign');
         Route::get('communications/campaigns/{campaign}/csv', [CampaignController::class, 'csv'])->whereNumber('campaign');
         Route::post('communications/campaigns/{campaign}/send', [CampaignController::class, 'send'])->whereNumber('campaign')->middleware('throttle:10,1');
         Route::post('communications/campaigns/{campaign}/cancel', [CampaignController::class, 'cancel'])->whereNumber('campaign');

@@ -13,7 +13,14 @@ import { errorMessage, requestApi } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
-type Connection = { configured: boolean; key_hint: string | null; connected_at: string | null; base_url: string };
+type Connection = {
+  configured: boolean;
+  key_hint: string | null;
+  connected_at: string | null;
+  base_url: string;
+  webhook_configured: boolean;
+  webhook_url: string;
+};
 type BridgeNumber = { id: string; phone: string | null; name: string | null; calls_enabled: boolean };
 type SmtpProfile = {
   id: string;
@@ -53,6 +60,7 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profile, setProfile] = useState<SmtpProfile | "new" | null>(null);
   const profileAction = useAction();
+  const webhookAction = useAction();
   const rowAction = useAction();
 
   const loadRemote = useCallback(async () => {
@@ -116,6 +124,21 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
     }
   }
 
+  async function webhook(enable: boolean) {
+    await webhookAction.run(
+      async () => {
+        const result = await requestApi<{ data: Connection }>("/communications/bridge/webhook", {
+          method: enable ? "POST" : "DELETE",
+        });
+        setConnection(result.data);
+      },
+      {
+        success: enable ? "Bridge avisará al CRM en cuanto cambie una campaña." : "Avisos desactivados.",
+        fallback: "Bridge no aceptó el cambio.",
+      },
+    );
+  }
+
   async function verify(item: SmtpProfile) {
     const ok = await rowAction.run(
       () => requestApi(`/communications/bridge/smtp-profiles/${item.id}/verify`, { method: "POST" }),
@@ -167,6 +190,35 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
                 <dd className="truncate font-medium text-ink">{connection.base_url}</dd>
               </div>
             </dl>
+            <div className="rounded-xl border border-line p-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-medium text-ink">
+                    Avisos de Bridge{" "}
+                    <span
+                      className={`badge ${connection.webhook_configured ? "bg-emerald-50 text-emerald-700" : "bg-canvas text-muted"}`}
+                    >
+                      {connection.webhook_configured ? "Activos" : "Inactivos"}
+                    </span>
+                  </p>
+                  <p className="text-muted">
+                    El CRM consulta los resultados de las campañas cada 5 minutos y cada vez que abres una. Con los avisos
+                    activos, Bridge además avisa al instante a {connection.webhook_url} cuando cambia una campaña o un
+                    destinatario. Requiere que el CRM esté publicado con HTTPS.
+                  </p>
+                </div>
+                {canManage && (
+                  <ActionButton
+                    type="button"
+                    className="btn-secondary"
+                    pending={webhookAction.pending}
+                    onClick={() => void webhook(!connection.webhook_configured)}
+                  >
+                    {connection.webhook_configured ? "Desactivar avisos" : "Activar avisos"}
+                  </ActionButton>
+                )}
+              </div>
+            </div>
             <div>
               <p className="mb-2 font-medium text-ink">Líneas de WhatsApp autorizadas</p>
               {numbers === null ? (

@@ -43,6 +43,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $sent_at
  * @property Carbon|null $completed_at
  * @property Carbon|null $last_synced_at
+ * @property Carbon|null $recipients_synced_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -64,7 +65,7 @@ class Campaign extends Model
         'bridge_campaign_id', 'channel', 'name', 'status', 'bridge_revision', 'phone_number_id', 'template_id', 'template_name',
         'smtp_profile_id', 'subject', 'text', 'text_format', 'audience_filters', 'holdout_percent', 'recipient_count', 'holdout_count',
         'excluded_count', 'sent_count', 'failed_count', 'estimated_cost', 'charged_cost', 'currency', 'sms_budget', 'pause_reason',
-        'csv_path', 'created_by', 'sent_by', 'sent_at', 'completed_at', 'last_synced_at',
+        'csv_path', 'created_by', 'sent_by', 'sent_at', 'completed_at', 'last_synced_at', 'recipients_synced_at',
     ];
 
     protected function casts(): array
@@ -80,6 +81,7 @@ class Campaign extends Model
             'sent_at' => 'datetime',
             'completed_at' => 'datetime',
             'last_synced_at' => 'datetime',
+            'recipients_synced_at' => 'datetime',
         ];
     }
 

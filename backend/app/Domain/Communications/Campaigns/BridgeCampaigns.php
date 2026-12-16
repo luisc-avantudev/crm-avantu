@@ -6,6 +6,7 @@ use App\Domain\Communications\Audience\AudienceCsv;
 use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeError;
 use App\Domain\Communications\Models\Campaign;
+use App\Domain\Communications\Models\CampaignRecipient;
 use Illuminate\Support\Carbon;
 
 /**
@@ -121,15 +122,57 @@ final class BridgeCampaigns
         $this->apply($campaign, $this->item($this->client->get($this->path($campaign))));
     }
 
+    /**
+     * Reads every recipient's result from Bridge (up to 2,000) and writes it on the
+     * local copy and the customers' timelines. Returns how many changed.
+     */
+    public function syncRecipients(Campaign $campaign, RecipientStatus $status = new RecipientStatus): int
+    {
+        $path = $this->path($campaign, '/recipients');
+        $locals = $campaign->recipients()->where('is_holdout', false)->get();
+        $byId = $locals->filter(fn (CampaignRecipient $recipient) => $recipient->bridge_recipient_id !== null)->keyBy('bridge_recipient_id');
+        $byAddress = $locals->keyBy(fn (CampaignRecipient $recipient) => RecipientStatus::addressKey($recipient->address) ?? '');
+        $changed = 0;
+        for ($page = 1; $page <= 10; $page++) {
+            $json = $this->client->get($path, ['page' => $page, 'per_page' => 200]);
+            foreach ((array) ($json['items'] ?? []) as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $local = $byId->get(is_string($item['id'] ?? null) ? $item['id'] : '')
+                    ?? $byAddress->get(RecipientStatus::addressKey($campaign->channel === 'email' ? ($item['email'] ?? null) : ($item['phone_number'] ?? null)) ?? '-');
+                if ($local instanceof CampaignRecipient && $status->apply($campaign, $local, $item, force: true)) {
+                    $changed++;
+                }
+            }
+            if ($page >= (int) ($json['pages'] ?? 1)) {
+                break;
+            }
+        }
+        $campaign->forceFill(['recipients_synced_at' => now()])->save();
+
+        return $changed;
+    }
+
     /** @param array<mixed> $item */
     public function apply(Campaign $campaign, array $item): void
+    {
+        self::applyItem($campaign, $item);
+    }
+
+    /**
+     * Writes a Bridge campaign (or the data of a campaign.status event) on the local copy.
+     *
+     * @param  array<mixed>  $item
+     */
+    public static function applyItem(Campaign $campaign, array $item): void
     {
         $status = $item['status'] ?? null;
         $campaign->forceFill(array_filter([
             'status' => is_string($status) && in_array($status, Campaign::STATUSES, true) ? $status : null,
             'sent_count' => isset($item['sent_count']) ? (int) $item['sent_count'] : null,
             'failed_count' => isset($item['failed_count']) ? (int) $item['failed_count'] : null,
-            'sms_budget' => $this->decimal($item['sms_budget'] ?? null),
+            'sms_budget' => is_numeric($item['sms_budget'] ?? null) ? (string) $item['sms_budget'] : null,
             'completed_at' => is_string($item['completed_at'] ?? null) ? Carbon::parse($item['completed_at']) : null,
         ], fn ($value) => $value !== null))->forceFill([
             'pause_reason' => is_string($item['pause_reason'] ?? null) ? mb_substr($item['pause_reason'], 0, 255) : null,
