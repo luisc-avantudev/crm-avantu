@@ -24,7 +24,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $smtp_profile_id
  * @property string|null $subject
  * @property string|null $text
- * @property string|null $text_format
+ * @property string|null $text_format plain | html (email)
+ * @property string|null $html
  * @property array<string, mixed> $audience_filters
  * @property int $holdout_percent
  * @property int $recipient_count
@@ -63,7 +64,7 @@ class Campaign extends Model
 
     protected $fillable = [
         'bridge_campaign_id', 'channel', 'name', 'status', 'bridge_revision', 'phone_number_id', 'template_id', 'template_name',
-        'smtp_profile_id', 'subject', 'text', 'text_format', 'audience_filters', 'holdout_percent', 'recipient_count', 'holdout_count',
+        'smtp_profile_id', 'subject', 'text', 'text_format', 'html', 'audience_filters', 'holdout_percent', 'recipient_count', 'holdout_count',
         'excluded_count', 'sent_count', 'failed_count', 'estimated_cost', 'charged_cost', 'currency', 'sms_budget', 'pause_reason',
         'csv_path', 'created_by', 'sent_by', 'sent_at', 'completed_at', 'last_synced_at', 'recipients_synced_at',
     ];

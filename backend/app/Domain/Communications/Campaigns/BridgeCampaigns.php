@@ -30,6 +30,7 @@ final class BridgeCampaigns
             'subject' => $campaign->channel === 'email' ? $campaign->subject : null,
             'text' => $campaign->channel === 'whatsapp' ? null : $campaign->text,
             'text_format' => $campaign->channel === 'email' ? ($campaign->text_format ?? 'plain') : null,
+            'html' => $campaign->channel === 'email' && $campaign->text_format === 'html' ? $campaign->html : null,
         ], fn (?string $value): bool => $value !== null && $value !== '');
     }
 
@@ -90,7 +91,41 @@ final class BridgeCampaigns
             'currency' => $campaign->currency,
             'send_enabled' => (bool) ($preview['send_enabled'] ?? false),
             'sample' => is_array($preview['sample'] ?? null) ? $preview['sample'] : null,
+            'sender' => is_array($preview['sender'] ?? null) ? $preview['sender'] : null,
+            'email_images' => self::images($preview['email_images'] ?? null),
         ];
+    }
+
+    /**
+     * Bridge's cleanup of an HTML fragment for the editor: allowed markup and styles,
+     * images moved to cid: references (returned apart) and how many were dropped.
+     * Creates nothing in Bridge.
+     *
+     * @return array{html: string, images: list<array{cid: string, content_type: string, data: string}>, skipped_images: int}
+     */
+    public function normalizeHtml(string $html): array
+    {
+        $json = $this->client->post('/campaigns/email-content/preview', ['html' => $html]);
+
+        return [
+            'html' => is_string($json['html'] ?? null) ? $json['html'] : '',
+            'images' => self::images($json['images'] ?? null),
+            'skipped_images' => (int) ($json['skipped_images'] ?? 0),
+        ];
+    }
+
+    /** @return list<array{cid: string, content_type: string, data: string}> */
+    private static function images(mixed $images): array
+    {
+        $result = [];
+        foreach (is_array($images) ? array_slice($images, 0, 5) : [] as $image) {
+            if (is_array($image) && is_string($image['cid'] ?? null) && is_string($image['data'] ?? null)
+                && in_array($image['content_type'] ?? null, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+                $result[] = ['cid' => $image['cid'], 'content_type' => (string) $image['content_type'], 'data' => $image['data']];
+            }
+        }
+
+        return $result;
     }
 
     public function send(Campaign $campaign, ?string $budget): void

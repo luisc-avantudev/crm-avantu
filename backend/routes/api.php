@@ -206,6 +206,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('communications/bridge/smtp-profiles/{profile}/verify', [BridgeSmtpProfileController::class, 'verify'])->whereUuid('profile');
         Route::get('communications/campaigns', [CampaignController::class, 'index']);
         Route::post('communications/campaigns', [CampaignController::class, 'store'])->middleware('throttle:20,1');
+        Route::post('communications/campaigns/email-content', [CampaignController::class, 'emailContent'])->middleware('throttle:30,1');
         Route::get('communications/campaigns/{campaign}', [CampaignController::class, 'show'])->whereNumber('campaign');
         Route::put('communications/campaigns/{campaign}', [CampaignController::class, 'update'])->whereNumber('campaign')->middleware('throttle:20,1');
         Route::get('communications/campaigns/{campaign}/preview', [CampaignController::class, 'preview'])->whereNumber('campaign');

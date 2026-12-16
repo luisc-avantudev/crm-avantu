@@ -173,6 +173,7 @@ final class BridgeClient
             $response->status() === 404 => [404, 'Bridge no encontró el recurso solicitado.'],
             $response->status() === 409 => [409, 'Bridge no permite esta operación en el estado actual.'.self::suffix($detail)],
             $response->status() === 422 => [422, 'Bridge rechazó los datos.'.self::suffix($detail)],
+            $response->status() === 413 => [422, 'El contenido es demasiado grande para Bridge: el correo admite 60 KB de diseño y 960 KB de imágenes.'],
             $response->status() === 429 => [503, 'Bridge está recibiendo demasiadas solicitudes. Intenta en un momento.'],
             default => [502, "Bridge respondió {$response->status()} en {$path}."],
         };

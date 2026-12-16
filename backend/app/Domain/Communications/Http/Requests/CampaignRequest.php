@@ -2,6 +2,7 @@
 
 namespace App\Domain\Communications\Http\Requests;
 
+use App\Domain\Communications\Campaigns\EmailHtml;
 use App\Domain\Communications\Models\Campaign;
 use App\Domain\Identity\Permissions;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,7 +11,8 @@ use Illuminate\Validation\Validator;
 
 /**
  * A campaign draft: name, channel content and audience. Email goes as plain text
- * for now; SMS is capped at 160 characters (one segment).
+ * or as HTML from the visual editor (with an optional plain-text alternative);
+ * SMS is capped at 160 characters (one segment).
  */
 class CampaignRequest extends FormRequest
 {
@@ -25,6 +27,7 @@ class CampaignRequest extends FormRequest
     public function rules(): array
     {
         $channel = (string) $this->input('channel');
+        $html = $channel === 'email' && $this->input('text_format') === 'html';
 
         return [
             'name' => ['required', 'string', 'max:160'],
@@ -34,7 +37,9 @@ class CampaignRequest extends FormRequest
             'template_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'smtp_profile_id' => [$channel === 'email' ? 'required' : 'prohibited', 'nullable', 'uuid'],
             'subject' => [$channel === 'email' ? 'required' : 'prohibited', 'nullable', 'string', 'max:255'],
-            'text' => [$channel === 'whatsapp' ? 'prohibited' : 'required', 'nullable', 'string', 'max:'.($channel === 'sms' ? self::SMS_MAX : 20000)],
+            'text_format' => [$channel === 'email' ? 'sometimes' : 'prohibited', 'nullable', Rule::in(['plain', 'html'])],
+            'text' => [$channel === 'whatsapp' ? 'prohibited' : ($html ? 'nullable' : 'required'), 'nullable', 'string', 'max:'.($channel === 'sms' ? self::SMS_MAX : 30000)],
+            'html' => [$html ? 'required' : 'prohibited', 'nullable', 'string', 'max:'.EmailHtml::MAX_LENGTH],
             'audience' => ['required', 'array'],
             ...AudienceRequest::filterRules('audience.'),
         ];
@@ -43,7 +48,17 @@ class CampaignRequest extends FormRequest
     /** @return array<int, callable> */
     public function after(): array
     {
-        return [fn (Validator $validator) => AudienceRequest::checkConditions($validator, (array) $this->input('audience.rules.conditions', []), 'audience.')];
+        return [
+            fn (Validator $validator) => AudienceRequest::checkConditions($validator, (array) $this->input('audience.rules.conditions', []), 'audience.'),
+            function (Validator $validator): void {
+                $html = $this->input('html');
+                if (is_string($html) && ! $validator->errors()->has('html')) {
+                    foreach (EmailHtml::problems($html) as $problem) {
+                        $validator->errors()->add('html', $problem);
+                    }
+                }
+            },
+        ];
     }
 
     /** @return array<string, string> */
@@ -51,7 +66,7 @@ class CampaignRequest extends FormRequest
     {
         return [
             'name' => 'nombre', 'channel' => 'canal', 'phone_number_id' => 'línea', 'template_id' => 'plantilla',
-            'smtp_profile_id' => 'remitente', 'subject' => 'asunto', 'text' => 'texto', 'audience' => 'población',
+            'smtp_profile_id' => 'remitente', 'subject' => 'asunto', 'text' => 'texto', 'html' => 'diseño del correo', 'audience' => 'población',
         ];
     }
 
@@ -68,8 +83,9 @@ class CampaignRequest extends FormRequest
             'template_name' => $channel === 'whatsapp' ? $this->validated('template_name') : null,
             'smtp_profile_id' => $channel === 'email' ? $this->validated('smtp_profile_id') : null,
             'subject' => $channel === 'email' ? $this->validated('subject') : null,
-            'text' => $channel === 'whatsapp' ? null : $this->validated('text'),
-            'text_format' => $channel === 'email' ? 'plain' : null,
+            'text' => $channel === 'whatsapp' ? null : ($this->validated('text') ?: null),
+            'text_format' => $channel === 'email' ? ($this->validated('text_format') ?? 'plain') : null,
+            'html' => $channel === 'email' && $this->validated('text_format') === 'html' ? $this->validated('html') : null,
         ];
     }
 

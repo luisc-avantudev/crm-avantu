@@ -2856,6 +2856,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/communications/campaigns/email-content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bridge's cleanup of the visual editor's HTML, to show how the email will look
+         *     and which images it drops. Creates nothing in Bridge
+         */
+        post: operations["campaign.emailContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4144,6 +4164,9 @@ export interface components {
             smtp_profile_id: string | null;
             subject: string | null;
             text: string | null;
+            text_format: string | null;
+            /** @description The HTML (with its images) is heavy: only when one campaign is shown. */
+            html?: string | null;
             audience: {
                 [key: string]: unknown;
             };
@@ -4166,7 +4189,8 @@ export interface components {
         /**
          * CampaignRequest
          * @description A campaign draft: name, channel content and audience. Email goes as plain text
-         *     for now; SMS is capped at 160 characters (one segment).
+         *     or as HTML from the visual editor (with an optional plain-text alternative);
+         *     SMS is capped at 160 characters (one segment).
          */
         CampaignRequest: {
             name: string;
@@ -4178,7 +4202,10 @@ export interface components {
             /** Format: uuid */
             smtp_profile_id?: string | null;
             subject?: string | null;
+            /** @enum {string|null} */
+            text_format?: "plain" | "html" | null;
             text: string | null;
+            html?: string | null;
             audience: {
                 quick?: ("dog_owners" | "cat_owners" | "puppies" | "seniors" | "top_probability" | "repurchase_soon" | "repurchase_overdue" | "churn_risk" | "inactive_60" | "one_purchase")[];
                 species?: string[];
@@ -15239,6 +15266,12 @@ export interface operations {
                             currency: string | null;
                             send_enabled: boolean;
                             sample: unknown;
+                            sender: unknown;
+                            email_images: {
+                                cid: string;
+                                content_type: string;
+                                data: string;
+                            }[];
                         };
                     };
                 };
@@ -15337,6 +15370,12 @@ export interface operations {
                             currency: string | null;
                             send_enabled: boolean;
                             sample: unknown;
+                            sender: unknown;
+                            email_images: {
+                                cid: string;
+                                content_type: string;
+                                data: string;
+                            }[];
                         };
                     };
                 };
@@ -15387,6 +15426,12 @@ export interface operations {
                             currency: string | null;
                             send_enabled: boolean;
                             sample: unknown;
+                            sender: unknown;
+                            email_images: {
+                                cid: string;
+                                content_type: string;
+                                data: string;
+                            }[];
                         };
                         campaign: components["schemas"]["CampaignResource"];
                     };
@@ -15858,6 +15903,59 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "campaign.emailContent": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    html: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            html: unknown;
+                            images: {
+                                cid: string;
+                                content_type: string;
+                                data: string;
+                            }[];
+                            skipped_images: number;
+                            problems: (string | "Bridge no descarga imágenes de internet: súbelas desde tu equipo para incrustarlas en el correo.")[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {

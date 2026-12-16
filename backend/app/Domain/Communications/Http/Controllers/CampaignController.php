@@ -4,6 +4,7 @@ namespace App\Domain\Communications\Http\Controllers;
 
 use App\Domain\Communications\Bridge\BridgeError;
 use App\Domain\Communications\Campaigns\CampaignResults;
+use App\Domain\Communications\Campaigns\EmailHtml;
 use App\Domain\Communications\Campaigns\RecipientStatus;
 use App\Domain\Communications\Campaigns\SaveCampaign;
 use App\Domain\Communications\Campaigns\SyncCampaigns;
@@ -93,6 +94,19 @@ class CampaignController extends Controller
         ['preview' => $preview] = $save->handle($campaign, $request->content(), $request->audience(), $request->user()?->id);
 
         return response()->json(['data' => new CampaignResource($campaign->refresh()), 'preview' => $preview]);
+    }
+
+    /**
+     * Bridge's cleanup of the visual editor's HTML, to show how the email will look
+     * and which images it drops. Creates nothing in Bridge.
+     */
+    public function emailContent(Request $request, SaveCampaign $save): JsonResponse
+    {
+        $this->guard(manage: true);
+        $data = $request->validate(['html' => ['required', 'string', 'max:'.EmailHtml::MAX_LENGTH]]);
+        $problems = EmailHtml::problems($data['html']);
+
+        return response()->json(['data' => [...$save->bridge()->normalizeHtml($data['html']), 'problems' => $problems]]);
     }
 
     /** Bridge's preview: recipients, segments (SMS) and estimated cost. */

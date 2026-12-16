@@ -139,7 +139,7 @@ Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, esta
 ### Reglas
 
 - Variables de los mensajes: `nombre`, `apellido`, `cuenta`, `mascota`, `producto_habitual`, `proxima_recompra`, `ultima_compra`. En WhatsApp son las variables con nombre de la plantilla aprobada; en correo y SMS se escriben como `{{nombre}}` (por confirmar con Bridge, el CRM toma las columnas que devuelve `inspect`).
-- Correo en texto plano (`text_format: plain`) mientras se define el HTML. SMS hasta 160 caracteres; la pantalla avisa si hay tildes u otros símbolos que el operador cobra como Unicode.
+- Correo con diseño visual (`text_format: html`, ver abajo) o en texto plano (`plain`). SMS hasta 160 caracteres; la pantalla avisa si hay tildes u otros símbolos que el operador cobra como Unicode.
 - Enviar exige escribir el nombre de la campaña, el permiso de gestión y que la empresa no esté en modo de prueba con los envíos encendidos. En modo de prueba nunca se llama a `send`.
 - Activar los envíos (Ajustes de envío) ya no exige el gateway de mensajes si la empresa está conectada con Bridge.
 - Solo se editan campañas en borrador o lista. Cancelar aplica a campañas listas, enviándose o pausadas; reanudar, a SMS pausados (con nuevo presupuesto opcional).
@@ -191,6 +191,18 @@ En la ficha del cliente (pestaña Actividad) cada campaña deja una actividad de
 | POST | `/api/communications/bridge/webhook` (registra los avisos) | gestionar cuentas |
 | DELETE | `/api/communications/bridge/webhook` | gestionar cuentas |
 | POST | `/api/webhooks/bridge/{slug}` (público, firmado) | — |
+
+## Correo con diseño visual (HTML)
+
+Bridge acepta desde el 16 de diciembre de 2026 correos con `text_format: "html"` y el campo `html`. En el paso Contenido de una campaña de correo se elige **Diseño visual** (por defecto) o **Texto plano**.
+
+- **Editor** (`frontend/src/components/communications/EmailEditor.tsx`, TipTap): títulos, negrita, cursiva, subrayado, color de texto y de fondo, alineación, listas, línea separadora, enlaces HTTPS, tablas e imágenes subidas desde el equipo. Las variables (`{{nombre}}`, etc.) se insertan con botones; Bridge solo las reemplaza en el asunto y en el texto visible, no dentro de enlaces.
+- **Imágenes**: van incrustadas en el HTML como data URI (Bridge no descarga imágenes de internet). El navegador reduce las que pasan de 300 KB (JPEG, máximo 1.200 px de ancho) para que quepan varias.
+- **Límites de Bridge** (validados en el navegador y en `EmailHtml` del backend): 60.000 bytes de marcado sin contar imágenes, máximo 5 imágenes PNG, JPEG o WebP, 400 KB cada una y 960 KB en total. Un 413 de Bridge se muestra como "contenido demasiado grande".
+- **Texto plano alternativo**: opcional. Si se deja vacío, Bridge lo genera desde el HTML.
+- **Revisión**: el botón "Ver cómo queda en Bridge" llama `POST /api/communications/campaigns/email-content`, que reenvía a `POST /campaigns/email-content/preview` de Bridge (no crea nada) y muestra el HTML limpio en un marco aislado (`sandbox`), con las imágenes `cid:` resueltas y el número de imágenes descartadas.
+- **Detalle de la campaña**: muestra el correo de ejemplo que arma Bridge con el primer destinatario (`sample.html` y `email_images` de la vista previa) o, si no hay vista previa, el diseño guardado.
+- **Almacenamiento**: `campaigns.html` (longText) guarda el diseño con sus imágenes; solo se devuelve al consultar una campaña, no en el listado. El CRM siempre envía a Bridge el HTML con data URI (los `cid:` de la limpieza solo valen para el mismo borrador).
 
 ## Sandbox y producción
 

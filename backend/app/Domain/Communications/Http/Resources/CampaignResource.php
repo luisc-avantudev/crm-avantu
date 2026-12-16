@@ -25,6 +25,9 @@ class CampaignResource extends JsonResource
             'smtp_profile_id' => $this->smtp_profile_id,
             'subject' => $this->subject,
             'text' => $this->text,
+            'text_format' => $this->text_format,
+            // The HTML (with its images) is heavy: only when one campaign is shown.
+            'html' => $this->when($request->route('campaign') !== null, fn () => $this->html),
             'audience' => $this->audience_filters,
             'holdout_percent' => $this->holdout_percent,
             'recipient_count' => $this->recipient_count,
