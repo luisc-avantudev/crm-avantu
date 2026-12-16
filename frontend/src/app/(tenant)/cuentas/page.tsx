@@ -122,6 +122,7 @@ function AccountsScreen() {
   const openId = Number(params.get("cuenta")) || null;
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [accountEditor, setAccountEditor] = useState<AccountEditor>(null);
   const [contactEditor, setContactEditor] = useState<ContactEditor>(null);
@@ -149,6 +150,8 @@ function AccountsScreen() {
       } catch (caught) {
         const message = errorMessage(caught, "No se pudieron cargar las cuentas.");
         setLoadError(message);
+      } finally {
+        setSearching(false);
       }
     },
     [query],
@@ -563,6 +566,7 @@ function AccountsScreen() {
   return (
     <div className={`space-y-6 ${selected || openId ? "" : "screen-fit"}`}>
       <FullScreenLoader show={opening} label="Abriendo cuenta…" />
+      <FullScreenLoader show={searching && !opening} label="Buscando cuentas…" />
       <PageHeader
         title="Cuentas"
         description="Personas y empresas en una ficha común, con sus contactos asociados."
@@ -601,7 +605,10 @@ function AccountsScreen() {
             className="flex flex-col gap-2 border-b border-line p-4 sm:flex-row"
             onSubmit={(event) => {
               event.preventDefault();
-              setQuery(search);
+              setSearching(true);
+              // Same term again: the effect would not re-run, so search right away.
+              if (search === query) void load(search);
+              else setQuery(search);
             }}
           >
             <label className="relative flex-1">
@@ -617,9 +624,9 @@ function AccountsScreen() {
                 aria-label="Buscar cuentas"
               />
             </label>
-            <button className="btn-secondary" type="submit">
+            <ActionButton className="btn-secondary" type="submit" pending={searching} pendingLabel="Buscando…">
               Buscar
-            </button>
+            </ActionButton>
           </form>
           {loadError && (
             <p className="error-text px-5 py-3" role="alert">
@@ -672,9 +679,18 @@ function AccountsScreen() {
                 {accounts?.length === 0 && (
                   <tr>
                     <td colSpan={canManage ? 6 : 5} className="py-10">
-                      <EmptyState icon={<ContactRound className="size-6" aria-hidden="true" />} title="Aún no hay cuentas">
-                        Crea una cuenta para empezar a organizar tu cartera.
-                      </EmptyState>
+                      {query.trim() ? (
+                        <EmptyState
+                          icon={<Search className="size-6" aria-hidden="true" />}
+                          title={`Ninguna cuenta coincide con «${query.trim()}»`}
+                        >
+                          Revisa la búsqueda o bórrala para ver toda la cartera.
+                        </EmptyState>
+                      ) : (
+                        <EmptyState icon={<ContactRound className="size-6" aria-hidden="true" />} title="Aún no hay cuentas">
+                          Crea una cuenta para empezar a organizar tu cartera.
+                        </EmptyState>
+                      )}
                     </td>
                   </tr>
                 )}
