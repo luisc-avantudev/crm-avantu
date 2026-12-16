@@ -119,9 +119,12 @@ it('edits keeping name and language, and deletes with explicit confirmation', fu
         && $request->url() === BRIDGE_API.'/templates/1234567890?phone_number_id=1098765&confirm=true');
 });
 
+// A real 1x1 PNG, so the test does not need the GD extension (CI images lack it).
+const PNG_1X1 = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82";
+
 it('uploads a header sample and returns the handle', function () {
     ($this->api)()->post('/api/communications/bridge/templates/sample', [
-        'phone_number_id' => '1098765', 'format' => 'IMAGE', 'file' => UploadedFile::fake()->image('croquetas.png'),
+        'phone_number_id' => '1098765', 'format' => 'IMAGE', 'file' => UploadedFile::fake()->createWithContent('croquetas.png', PNG_1X1),
     ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.handle', '4::aW1hZ2U=');
     ($this->api)()->post('/api/communications/bridge/templates/sample', [
         'phone_number_id' => '1098765', 'format' => 'IMAGE', 'file' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'),
