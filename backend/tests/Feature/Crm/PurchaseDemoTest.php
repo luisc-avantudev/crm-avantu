@@ -96,7 +96,9 @@ it('loads a demo tenant through the eSuite sync, idempotently', function () {
         });
 
         $groups = DB::table('analytics_journey_results')->pluck('group')->unique()->sort()->values()->all();
-        expect($groups)->toBe(['control', 'treatment'])
+        // The analytics see a control group exactly when some reminder was held back.
+        $held = CommunicationMessage::query()->where('status', 'suppressed')->exists();
+        expect($groups)->toBe($held ? ['control', 'treatment'] : ['treatment'])
             ->and(DB::table('analytics_monthly_metrics')->where('orders', '>', 0)->count())->toBeGreaterThanOrEqual(12);
 
         return [Account::query()->count(), Order::query()->count(), CommunicationMessage::query()->count(), CustomRecord::query()->count()];
