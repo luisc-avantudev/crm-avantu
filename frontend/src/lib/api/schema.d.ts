@@ -835,6 +835,13 @@ export interface paths {
             cookie?: never;
         };
         get: operations["contactPreference.index"];
+        /**
+         * Records consent for one channel (`channel`) or for several at once (`channels`)
+         * @description Consent is still stored one row per channel, so suppression, weekly caps and
+         *     audience exclusions keep working per channel. With `channels` the same status,
+         *     source and legal basis are applied to every listed channel in one transaction
+         *     and the response is the list of updated preferences.
+         */
         put: operations["contactPreference.update"];
         post?: never;
         delete?: never;
@@ -7244,7 +7251,8 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    channel: "email" | "sms" | "whatsapp" | "phone";
+                    channel?: "email" | "sms" | "whatsapp" | "phone";
+                    channels?: ("email" | "sms" | "whatsapp" | "phone")[];
                     /** @enum {string} */
                     consent_status: "unknown" | "granted" | "withdrawn";
                     /** Format: date-time */
@@ -7256,13 +7264,19 @@ export interface operations {
             };
         };
         responses: {
-            /** @description `ContactPreferenceResource` */
+            /**
+             * @description Array of `ContactPreferenceResource`
+             *
+             *     `ContactPreferenceResource`
+             */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        data: components["schemas"]["ContactPreferenceResource"][];
+                    } | {
                         data: components["schemas"]["ContactPreferenceResource"];
                     };
                 };

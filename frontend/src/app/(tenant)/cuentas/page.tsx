@@ -54,6 +54,33 @@ type Contact = {
     preferences: Record<string, unknown>;
   }[];
 };
+type ContactPreference = NonNullable<Contact["communication_preferences"]>[number];
+
+const CONSENT_CHANNELS = [
+  { value: "email", label: "Correo electrónico" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "sms", label: "SMS" },
+  { value: "phone", label: "Llamada" },
+];
+const CONSENT_STATUS: Record<string, { label: string; className: string }> = {
+  unknown: { label: "Sin confirmar", className: "bg-slate-100 text-slate-600" },
+  granted: { label: "Autorizado", className: "bg-emerald-50 text-emerald-700" },
+  withdrawn: { label: "Retirado", className: "bg-rose-50 text-rose-700" },
+};
+
+/** Most recently recorded consent, used to prefill source and legal basis. */
+function latestConsent(contact: Contact): ContactPreference | undefined {
+  return [...(contact.communication_preferences ?? [])]
+    .filter((preference) => preference.consent_status === "granted")
+    .sort((a, b) => (b.consented_at ?? "").localeCompare(a.consented_at ?? ""))[0];
+}
+
+/** Status shared by every recorded channel, or "granted" when they differ or none exist. */
+function defaultConsentStatus(contact: Contact): string {
+  const statuses = new Set((contact.communication_preferences ?? []).map((preference) => preference.consent_status));
+  return statuses.size === 1 ? [...statuses][0] : "granted";
+}
+
 type OrderSummary = {
   id: number;
   occurred_at: string;
@@ -127,6 +154,7 @@ function AccountsScreen() {
   const [accountEditor, setAccountEditor] = useState<AccountEditor>(null);
   const [contactEditor, setContactEditor] = useState<ContactEditor>(null);
   const [consentEditor, setConsentEditor] = useState<Contact | null>(null);
+  const [consentChannels, setConsentChannels] = useState<string[]>([]);
   const [mergeEditor, setMergeEditor] = useState(false);
   const [duplicateAccountId, setDuplicateAccountId] = useState("");
   const [activityEditor, setActivityEditor] = useState(false);
@@ -387,14 +415,13 @@ function AccountsScreen() {
     event.preventDefault();
     if (!selected || !consentEditor) return;
     const form = new FormData(event.currentTarget);
-    const channel = String(form.get("channel"));
     const status = String(form.get("consent_status"));
     const saved = await consentAction.run(
       async () => {
         await requestApi(`/accounts/${selected.id}/contacts/${consentEditor.id}/preferences`, {
           method: "PUT",
           body: JSON.stringify({
-            channel,
+            channels: consentChannels,
             consent_status: status,
             consent_source: String(form.get("consent_source") ?? "") || null,
             legal_basis: String(form.get("legal_basis") ?? "") || null,
@@ -402,7 +429,13 @@ function AccountsScreen() {
           }),
         });
       },
-      { success: "Preferencia y consentimiento actualizados.", fallback: "No se pudo guardar el consentimiento." },
+      {
+        success:
+          consentChannels.length > 1
+            ? "Consentimiento actualizado en los canales elegidos."
+            : "Preferencia y consentimiento actualizados.",
+        fallback: "No se pudo guardar el consentimiento.",
+      },
     );
     if (saved) {
       setConsentEditor(null);
@@ -418,6 +451,25 @@ function AccountsScreen() {
   function closeContact() {
     setContactEditor(null);
     contactAction.clearError();
+  }
+  function openConsent(contact: Contact) {
+    const preferences = contact.communication_preferences ?? [];
+    const granted = preferences
+      .filter((preference) => preference.consent_status === "granted")
+      .map((preference) => preference.channel);
+    const fallback = [contact.email ? "email" : null, contact.phone ? "whatsapp" : null].filter(
+      (channel): channel is string => channel !== null,
+    );
+    setConsentChannels(granted.length > 0 ? granted : fallback.length > 0 ? fallback : ["whatsapp"]);
+    consentAction.clearError();
+    setConsentEditor(contact);
+  }
+  function toggleConsentChannel(channel: string) {
+    setConsentChannels((current) =>
+      current.includes(channel)
+        ? current.filter((item) => item !== channel)
+        : CONSENT_CHANNELS.map((item) => item.value).filter((item) => item === channel || current.includes(item)),
+    );
   }
   function closeConsent() {
     setConsentEditor(null);
@@ -849,7 +901,7 @@ function AccountsScreen() {
                               <button
                                 type="button"
                                 className="btn-secondary px-2 py-1.5"
-                                onClick={() => setConsentEditor(contact)}
+                                onClick={() => openConsent(contact)}
                                 aria-label={`Preferencias de ${contact.first_name}`}
                               >
                                 Consentimiento
@@ -1339,19 +1391,50 @@ function AccountsScreen() {
         description={consentEditor ? `${consentEditor.first_name} ${consentEditor.last_name ?? ""}` : undefined}
       >
         <form className="grid gap-4" onSubmit={saveConsent}>
-          <label className="field">
-            Canal
-            <Select
-              name="channel"
-              options={[
-                { value: "email", label: "Correo electrónico" },
-                { value: "sms", label: "SMS" },
-                { value: "whatsapp", label: "WhatsApp" },
-                { value: "phone", label: "Llamada" },
-              ]}
-              defaultValue={consentEditor?.communication_preferences?.[0]?.channel ?? "whatsapp"}
-            />
-          </label>
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 text-sm font-medium">Canales</legend>
+            <p className="text-xs text-muted">
+              Elige uno o varios canales. El estado, el origen y la base legal se aplican a todos los canales marcados.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {CONSENT_CHANNELS.map((channel) => {
+                const checked = consentChannels.includes(channel.value);
+                const current = consentEditor?.communication_preferences?.find(
+                  (preference) => preference.channel === channel.value,
+                );
+                return (
+                  <button
+                    key={channel.value}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    onClick={() => toggleConsentChannel(channel.value)}
+                    className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition ${
+                      checked ? "border-brand-600 bg-brand-50" : "border-line bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <span
+                        className={`grid size-4 shrink-0 place-items-center rounded border ${
+                          checked ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300"
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {checked && <Check className="size-3" />}
+                      </span>
+                      {channel.label}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${CONSENT_STATUS[current?.consent_status ?? "unknown"]?.className}`}
+                    >
+                      {CONSENT_STATUS[current?.consent_status ?? "unknown"]?.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <FieldError message={consentAction.error?.field("channels")} />
+          </fieldset>
           <label className="field">
             Estado
             <Select
@@ -1361,7 +1444,7 @@ function AccountsScreen() {
                 { value: "granted", label: "Autorizado" },
                 { value: "withdrawn", label: "Retirado" },
               ]}
-              defaultValue={consentEditor?.communication_preferences?.[0]?.consent_status ?? "unknown"}
+              defaultValue={consentEditor ? defaultConsentStatus(consentEditor) : "granted"}
             />
             <FieldError message={consentAction.error?.field("consent_status")} />
           </label>
@@ -1371,7 +1454,7 @@ function AccountsScreen() {
               className="input"
               name="consent_source"
               maxLength={160}
-              defaultValue={consentEditor?.communication_preferences?.[0]?.consent_source ?? ""}
+              defaultValue={consentEditor ? (latestConsent(consentEditor)?.consent_source ?? "") : ""}
               placeholder="Formulario web, caja, llamada…"
             />
           </label>
@@ -1381,7 +1464,7 @@ function AccountsScreen() {
               className="input"
               name="legal_basis"
               maxLength={120}
-              defaultValue={consentEditor?.communication_preferences?.[0]?.legal_basis ?? ""}
+              defaultValue={consentEditor ? (latestConsent(consentEditor)?.legal_basis ?? "") : ""}
               placeholder="Autorización expresa"
             />
           </label>
@@ -1393,8 +1476,13 @@ function AccountsScreen() {
             <button type="button" className="btn-secondary" disabled={consentAction.pending} onClick={closeConsent}>
               Cancelar
             </button>
-            <ActionButton type="submit" pending={consentAction.pending} pendingLabel="Guardando…">
-              Guardar preferencia
+            <ActionButton
+              type="submit"
+              pending={consentAction.pending}
+              pendingLabel="Guardando…"
+              disabled={consentChannels.length === 0}
+            >
+              {consentChannels.length > 1 ? `Guardar en ${consentChannels.length} canales` : "Guardar preferencia"}
             </ActionButton>
           </ModalActions>
         </form>
