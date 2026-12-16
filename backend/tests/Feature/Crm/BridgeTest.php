@@ -32,7 +32,8 @@ function fakeBridge(array $extra = []): void
     Http::fake([
         ...$extra,
         BRIDGE.'/numbers' => fn (HttpRequest $request) => $request->hasHeader('Authorization', 'Bearer ah_live_good_key_1234')
-            ? Http::response(['items' => [['phone_number_id' => '1098765', 'display_phone_number' => '+57 300 000 0000', 'verified_name' => 'Holanda Pets', 'crm_calls_enabled' => false]]])
+            // Shape seen on the Bridge sandbox (2026-12-16): the line name comes as `label`.
+            ? Http::response(['items' => [['phone_number_id' => '1098765', 'display_phone_number' => '+57 300 000 0000', 'label' => 'Holanda Pets', 'status' => 'active', 'crm_calls_enabled' => false]]])
             : Http::response(['message' => 'invalid key'], 401),
     ]);
 }

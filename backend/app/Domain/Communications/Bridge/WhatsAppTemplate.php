@@ -115,7 +115,8 @@ final class WhatsAppTemplate
             'language' => (string) ($item['language'] ?? ''),
             'category' => strtoupper((string) ($item['category'] ?? '')),
             'status' => strtoupper((string) ($item['status'] ?? 'PENDING')),
-            'rejected_reason' => self::text($item['rejected_reason'] ?? $item['rejection_reason'] ?? null),
+            // Bridge sends "NONE" when there is no rejection.
+            'rejected_reason' => in_array($reason = self::text($item['rejected_reason'] ?? $item['rejection_reason'] ?? null), [null, 'NONE'], true) ? null : $reason,
             'header' => $header === null ? ['format' => 'NONE', 'text' => null] : [
                 'format' => strtoupper((string) ($header['format'] ?? 'TEXT')),
                 'text' => self::text($header['text'] ?? null),

@@ -79,9 +79,13 @@ La forma exacta de la lista y de los trabajos de Bridge no está documentada en 
 
 Pruebas: `backend/tests/Feature/Crm/BridgeTemplatesTest.php`.
 
-## Estado del servidor real (16 de diciembre de 2026)
+## Sandbox y producción
 
-- `https://bridge.avantu.tech` responde 404 "Ruta no encontrada" en `/api/v1/smtp-profiles` y `/api/v1/campaigns`, incluso sin clave: esas rutas del OpenAPI 1.9.0 aún no están publicadas allí. `/numbers` y `/templates` sí existen.
+- Hay dos servidores: producción `https://bridge.avantu.tech` y sandbox `https://sandbox.bridge.avantu.tech`. Las claves son de uno u otro: una clave del sandbox responde `401 API_CREDENTIAL_INVALID` en producción.
+- Las claves de prueba se generan en el panel del sandbox (`https://sandbox.bridge.avantu.tech/#apiCredentials`).
+- Para desarrollo local usa `BRIDGE_BASE_URL=https://sandbox.bridge.avantu.tech` en `backend/.env`. Por defecto el CRM apunta a producción.
+- Probado contra el sandbox el 16 de diciembre de 2026, solo con lecturas: `/numbers`, `/smtp-profiles`, `/campaigns`, `/campaign-events`, `/meta-management-jobs` y `/templates` responden como se espera a través del CRM. Formas reales: las listas vienen en `items` con `page`, `pages`, `per_page` y `total`; las líneas traen su nombre en `label`; las plantillas traen `rejected_reason: "NONE"` cuando no hay rechazo y `sync` con el trabajo de sincronización. Los errores vienen como `{"error": {"code", "message", "requestId"}}`.
+- Producción respondía 404 en `/smtp-profiles` y `/campaigns` ese mismo día: esas rutas aún no estaban publicadas allí.
 
 ## Pendiente
 

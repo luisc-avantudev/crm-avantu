@@ -24,6 +24,11 @@ beforeEach(function () {
             ['type' => 'BUTTONS', 'buttons' => [['type' => 'QUICK_REPLY', 'text' => 'Sí, enviar'], ['type' => 'URL', 'text' => 'Ver tienda', 'url' => 'https://holanda.example/tienda']]],
         ],
     ];
+    $this->positional = [
+        'id' => '1149313958096204', 'name' => 'presentacion_avantu', 'language' => 'es_CO', 'status' => 'APPROVED', 'category' => 'MARKETING',
+        'components' => [['text' => 'Hola, somos Avantu. ¿Te gustaría ver una demo?', 'type' => 'BODY']],
+        'options' => ['parameter_format' => 'POSITIONAL'], 'rejected_reason' => 'NONE', 'synced_at' => '2026-12-15T13:39:05.058Z',
+    ];
     Http::fake([
         BRIDGE_API.'/numbers' => Http::response(['items' => [['phone_number_id' => '1098765']]]),
         BRIDGE_API.'/meta-management-jobs/*' => Http::response(['item' => ['id' => '6f1d2c3b-0000-4000-8000-000000000001', 'status' => 'succeeded', 'result' => ['id' => '1234567890']]]),
@@ -33,7 +38,8 @@ beforeEach(function () {
             : Http::response(['item' => ['id' => '6f1d2c3b-0000-4000-8000-000000000002', 'status' => 'queued']], 202),
         BRIDGE_API.'/templates*' => fn (HttpRequest $request) => $request->method() === 'POST'
             ? Http::response(['item' => ['id' => '6f1d2c3b-0000-4000-8000-000000000003', 'status' => 'queued']], 202)
-            : Http::response(['items' => [$this->meta], 'page' => 1, 'has_more' => false]),
+            // Shape seen on the Bridge sandbox (2026-12-16).
+            : Http::response(['items' => [$this->meta, $this->positional], 'cursor' => null, 'next' => null, 'total' => 2, 'page' => 1, 'pages' => 1, 'per_page' => 100, 'sync' => null]),
     ]);
     Sanctum::actingAs(User::factory()->superadmin()->create());
     $this->putJson("/api/admin/tenants/{$this->tenant->id}/bridge", ['api_key' => 'ah_live_good_key_1234'])->assertOk();
@@ -56,6 +62,10 @@ it('lists the templates of a line flattened for the screen', function () {
         ->assertJsonPath('data.0.buttons.1', ['type' => 'URL', 'text' => 'Ver tienda', 'value' => 'https://holanda.example/tienda'])
         ->assertJsonPath('data.0.variables', ['nombre', 'mascota'])
         ->assertJsonPath('data.0.examples.mascota', 'Toby');
+    ($this->api)()->getJson('/api/communications/bridge/templates?phone_number_id=1098765')
+        ->assertJsonPath('data.1.rejected_reason', null)
+        ->assertJsonPath('data.1.body', 'Hola, somos Avantu. ¿Te gustaría ver una demo?')
+        ->assertJsonPath('meta.has_more', false);
     Http::assertSent(fn (HttpRequest $request) => str_starts_with($request->url(), BRIDGE_API.'/templates?')
         && $request['phone_number_id'] === '1098765' && $request['refresh'] === 'false');
 

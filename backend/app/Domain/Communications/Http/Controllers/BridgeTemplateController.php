@@ -46,13 +46,13 @@ class BridgeTemplateController extends Controller
             'refresh' => ($data['refresh'] ?? false) ? 'true' : 'false',
         ]);
         $rows = $json['items'] ?? $json['data'] ?? $json['templates'] ?? (array_is_list($json) ? $json : []);
-        $job = $json['sync_job'] ?? $json['job'] ?? null;
+        $job = $json['sync'] ?? $json['sync_job'] ?? null;
 
         return response()->json([
             'data' => array_values(array_map(WhatsAppTemplate::present(...), array_filter(is_array($rows) ? $rows : [], 'is_array'))),
             'meta' => [
-                'page' => (int) ($json['page'] ?? $json['paging']['page'] ?? ($data['page'] ?? 1)),
-                'has_more' => (bool) ($json['has_more'] ?? $json['has_next'] ?? false),
+                'page' => (int) ($json['page'] ?? ($data['page'] ?? 1)),
+                'has_more' => isset($json['pages'], $json['page']) ? (int) $json['page'] < (int) $json['pages'] : (bool) ($json['has_more'] ?? false),
                 'sync_job' => is_array($job) ? WhatsAppTemplate::job($job) : null,
             ],
         ]);
