@@ -39,6 +39,7 @@ Todos bajo el módulo B2C. Leer requiere `accounts.view`; cambiar, `accounts.man
 ### Errores y reintentos
 
 - `BridgeClient` reintenta las lecturas ante errores de conexión y 5xx (esperas de 1, 3 y 8 s) y cualquier petición ante 429, respetando `Retry-After`. Las escrituras no se reintentan, para no crear un remitente dos veces.
+- Bridge responde los errores como `{"error": {"code", "message", "requestId"}}` (por ejemplo `API_CREDENTIAL_INVALID`, `NOT_FOUND`); el CRM muestra ese `message` junto al suyo.
 - Las respuestas de Bridge se traducen a mensajes en español: 401 (clave rechazada) y 403 (la clave no tiene el permiso, por ejemplo `smtp-profiles:write`) llegan como 422; 422 trae los errores de campo de Bridge en `errors`; sin respuesta o 5xx llegan como 502.
 
 ### Pantalla
@@ -46,6 +47,10 @@ Todos bajo el módulo B2C. Leer requiere `accounts.view`; cambiar, `accounts.man
 Comunicaciones → pestaña **Bridge y remitentes** (`?tab=bridge`): conectar o cambiar la clave, ver las líneas de WhatsApp autorizadas y administrar los remitentes de correo, con la leyenda de los estados de verificación.
 
 Pruebas: `backend/tests/Feature/Crm/BridgeTest.php` (respuestas de Bridge simuladas con `Http::fake`).
+
+## Estado del servidor real (16 de diciembre de 2026)
+
+- `https://bridge.avantu.tech` responde 404 "Ruta no encontrada" en `/api/v1/smtp-profiles` y `/api/v1/campaigns`, incluso sin clave: esas rutas del OpenAPI 1.9.0 aún no están publicadas allí. `/numbers` y `/templates` sí existen.
 
 ## Pendiente
 
