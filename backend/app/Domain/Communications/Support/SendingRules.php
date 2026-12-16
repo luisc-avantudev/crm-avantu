@@ -67,6 +67,18 @@ final class SendingRules
     }
 
     /**
+     * The same consent conditions as raw SQL over a preference aliased `p`,
+     * for bulk queries (campaign audiences).
+     *
+     * @return literal-string
+     */
+    public static function consentSql(): string
+    {
+        return "p.consent_status = 'granted' AND p.is_allowed = true AND p.consented_at IS NOT NULL"
+            .' AND p.consent_source IS NOT NULL AND p.legal_basis IS NOT NULL';
+    }
+
+    /**
      * @template TBuilder of Builder<ContactCommunicationPreference>
      *
      * @param  TBuilder  $preference

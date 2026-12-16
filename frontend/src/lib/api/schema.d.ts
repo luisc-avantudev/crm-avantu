@@ -2614,6 +2614,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/communications/audience/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quick filters and the values the custom filters can take */
+        get: operations["audience.options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/audience/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Counts, exclusion reasons and one page of recipients with their personal values */
+        post: operations["audience.preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/communications/audience/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The recipients file, as Bridge imports it. Personal data: needs the manage permission */
+        post: operations["audience.csv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3856,6 +3907,37 @@ export interface components {
                 value?: string | null;
             }[];
             examples?: (string | null)[];
+        };
+        /**
+         * AudienceRequest
+         * @description Filters of a campaign audience (preview and CSV).
+         */
+        AudienceRequest: {
+            /** @enum {string} */
+            channel: "email" | "sms" | "whatsapp";
+            quick?: ("dog_owners" | "cat_owners" | "puppies" | "seniors" | "top_probability" | "repurchase_soon" | "repurchase_overdue" | "churn_risk" | "inactive_60" | "one_purchase")[];
+            species?: string[];
+            life_stages?: string[];
+            categories?: string[];
+            brands?: string[];
+            segment_ids?: number[];
+            repurchase_within_days?: number | null;
+            /** Format: date */
+            last_purchase_from?: string | null;
+            /** Format: date */
+            last_purchase_to?: string | null;
+            rules: {
+                /** @enum {string} */
+                operator?: "and" | "or";
+                conditions?: {
+                    field: string;
+                    /** @enum {string} */
+                    operator: "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains" | "is_set" | "is_not_set";
+                    value?: string | null;
+                }[];
+            };
+            holdout_percent?: number;
+            page?: number;
         };
     };
     responses: {
@@ -14606,6 +14688,176 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "audience.options": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            quick: ({
+                                key: string;
+                            } & {
+                                [key: string]: unknown;
+                            })[];
+                            species: unknown[];
+                            life_stages: unknown[];
+                            categories: unknown[];
+                            brands: unknown[];
+                            segments: Record<string, never>[];
+                            reasons: {
+                                /** @constant */
+                                no_contact: "Sin contactos";
+                                /** @constant */
+                                no_consent: "Sin consentimiento para el canal";
+                                /** @constant */
+                                no_address: "Sin celular o correo";
+                                /** @constant */
+                                invalid_address: "Celular o correo inválido";
+                                /** @constant */
+                                weekly_cap: "Llegó al tope semanal de mensajes";
+                                /** @constant */
+                                duplicate: "Dato repetido en otra cuenta";
+                            };
+                            columns: unknown[];
+                            /** @constant */
+                            bridge_limit: 1000;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "audience.preview": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AudienceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            channel: string;
+                            /** @constant */
+                            matched: 0;
+                            recipients: number;
+                            holdout: number;
+                            excluded: unknown[];
+                            excluded_total: number;
+                            /** @constant */
+                            bridge_limit: 1000;
+                            sample: unknown[];
+                        };
+                        meta: {
+                            page: unknown;
+                            /** @constant */
+                            per_page: 25;
+                            total: number;
+                            last_page: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "audience.csv": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AudienceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Audience-Recipients"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=UTF-8": string;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {
                 headers: {

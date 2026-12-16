@@ -25478,6 +25478,393 @@
                     }
                 }
             }
+        },
+        "/communications/audience/options": {
+            "get": {
+                "operationId": "audience.options",
+                "summary": "Quick filters and the values the custom filters can take",
+                "tags": [
+                    "Comunicaciones",
+                    "Audience"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "quick": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key"
+                                                        ],
+                                                        "additionalProperties": {}
+                                                    }
+                                                },
+                                                "species": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "life_stages": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "categories": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "brands": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "segments": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object"
+                                                    }
+                                                },
+                                                "reasons": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "no_contact": {
+                                                            "type": "string",
+                                                            "const": "Sin contactos"
+                                                        },
+                                                        "no_consent": {
+                                                            "type": "string",
+                                                            "const": "Sin consentimiento para el canal"
+                                                        },
+                                                        "no_address": {
+                                                            "type": "string",
+                                                            "const": "Sin celular o correo"
+                                                        },
+                                                        "invalid_address": {
+                                                            "type": "string",
+                                                            "const": "Celular o correo inv\u00e1lido"
+                                                        },
+                                                        "weekly_cap": {
+                                                            "type": "string",
+                                                            "const": "Lleg\u00f3 al tope semanal de mensajes"
+                                                        },
+                                                        "duplicate": {
+                                                            "type": "string",
+                                                            "const": "Dato repetido en otra cuenta"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "no_contact",
+                                                        "no_consent",
+                                                        "no_address",
+                                                        "invalid_address",
+                                                        "weekly_cap",
+                                                        "duplicate"
+                                                    ]
+                                                },
+                                                "columns": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "bridge_limit": {
+                                                    "type": "integer",
+                                                    "const": 1000
+                                                }
+                                            },
+                                            "required": [
+                                                "quick",
+                                                "species",
+                                                "life_stages",
+                                                "categories",
+                                                "brands",
+                                                "segments",
+                                                "reasons",
+                                                "columns",
+                                                "bridge_limit"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/communications/audience/preview": {
+            "post": {
+                "operationId": "audience.preview",
+                "summary": "Counts, exclusion reasons and one page of recipients with their personal values",
+                "tags": [
+                    "Comunicaciones",
+                    "Audience"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AudienceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "channel": {
+                                                    "type": "string"
+                                                },
+                                                "matched": {
+                                                    "type": "integer",
+                                                    "const": 0
+                                                },
+                                                "recipients": {
+                                                    "type": "integer"
+                                                },
+                                                "holdout": {
+                                                    "type": "integer"
+                                                },
+                                                "excluded": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "excluded_total": {
+                                                    "type": "integer"
+                                                },
+                                                "bridge_limit": {
+                                                    "type": "integer",
+                                                    "const": 1000
+                                                },
+                                                "sample": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "channel",
+                                                "matched",
+                                                "recipients",
+                                                "holdout",
+                                                "excluded",
+                                                "excluded_total",
+                                                "bridge_limit",
+                                                "sample"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "page": {},
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "const": 25
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {}
+                                            },
+                                            "required": [
+                                                "page",
+                                                "per_page",
+                                                "total",
+                                                "last_page"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/communications/audience/csv": {
+            "post": {
+                "operationId": "audience.csv",
+                "summary": "The recipients file, as Bridge imports it. Personal data: needs the manage permission",
+                "tags": [
+                    "Comunicaciones",
+                    "Audience"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AudienceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Audience-Recipients": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "no-store"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -31149,6 +31536,164 @@
                     "body"
                 ],
                 "title": "BridgeTemplateRequest"
+            },
+            "AudienceRequest": {
+                "type": "object",
+                "description": "Filters of a campaign audience (preview and CSV).",
+                "properties": {
+                    "channel": {
+                        "type": "string",
+                        "enum": [
+                            "email",
+                            "sms",
+                            "whatsapp"
+                        ]
+                    },
+                    "quick": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "dog_owners",
+                                "cat_owners",
+                                "puppies",
+                                "seniors",
+                                "top_probability",
+                                "repurchase_soon",
+                                "repurchase_overdue",
+                                "churn_risk",
+                                "inactive_60",
+                                "one_purchase"
+                            ]
+                        },
+                        "maxItems": 10
+                    },
+                    "species": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 80
+                        },
+                        "maxItems": 20
+                    },
+                    "life_stages": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 80
+                        },
+                        "maxItems": 20
+                    },
+                    "categories": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 160
+                        },
+                        "maxItems": 50
+                    },
+                    "brands": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 160
+                        },
+                        "maxItems": 50
+                    },
+                    "segment_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "maxItems": 20
+                    },
+                    "repurchase_within_days": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 180
+                    },
+                    "last_purchase_from": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "last_purchase_to": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "rules": {
+                        "type": "object",
+                        "properties": {
+                            "operator": {
+                                "type": "string",
+                                "enum": [
+                                    "and",
+                                    "or"
+                                ]
+                            },
+                            "conditions": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "field": {
+                                            "type": "string",
+                                            "maxLength": 120
+                                        },
+                                        "operator": {
+                                            "type": "string",
+                                            "enum": [
+                                                "=",
+                                                "!=",
+                                                ">",
+                                                ">=",
+                                                "<",
+                                                "<=",
+                                                "contains",
+                                                "is_set",
+                                                "is_not_set"
+                                            ]
+                                        },
+                                        "value": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "maxLength": 255
+                                        }
+                                    },
+                                    "required": [
+                                        "field",
+                                        "operator"
+                                    ]
+                                },
+                                "maxItems": 30
+                            }
+                        }
+                    },
+                    "holdout_percent": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 50
+                    },
+                    "page": {
+                        "type": "integer",
+                        "minimum": 1
+                    }
+                },
+                "required": [
+                    "channel",
+                    "rules"
+                ],
+                "title": "AudienceRequest"
             }
         },
         "responses": {
