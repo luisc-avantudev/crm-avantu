@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, ContactRound, GitMerge, Pencil, Plus, Search, UserRoundPlus } from "lucide-react";
+import { ArrowLeft, Check, ContactRound, GitMerge, Pencil, Plus, Search, Trash2, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Fragment, Suspense, useCallback, useEffect, useState } from "react";
@@ -111,6 +111,10 @@ function AccountsScreen() {
   const [accountTab, setAccountTab] = useState("resumen");
   const [recordEditor, setRecordEditor] = useState<RecordEditor>(null);
   const recordAction = useAction();
+  const [recordToDelete, setRecordToDelete] = useState<{ object: LinkedObject; record: LinkedRecord; title: string } | null>(
+    null,
+  );
+  const deleteRecordAction = useAction();
   const [opening, setOpening] = useState(false);
   const [editingInline, setEditingInline] = useState(false);
   const router = useRouter();
@@ -234,6 +238,26 @@ function AccountsScreen() {
     );
     if (saved) {
       setRecordEditor(null);
+      const result = await requestApi<AccountOverview>(`/accounts/${selected.id}/overview`);
+      setLinkedObjects(result.linked_objects);
+    }
+  }
+
+  /** Removes a linked record (e.g. a pet). Purchases that named it are kept; they just lose the link. */
+  async function deleteRecord() {
+    if (!selected || !recordToDelete) return;
+    const { object, record, title } = recordToDelete;
+    const deleted = await deleteRecordAction.run(
+      async () => {
+        await requestApi(`/custom-objects/${object.key}/records/${record.id}`, { method: "DELETE" });
+      },
+      {
+        success: `Se eliminó ${title}.`,
+        fallback: `No se pudo eliminar ${object.object.toLowerCase()}.`,
+      },
+    );
+    if (deleted) {
+      setRecordToDelete(null);
       const result = await requestApi<AccountOverview>(`/accounts/${selected.id}/overview`);
       setLinkedObjects(result.linked_objects);
     }
@@ -912,14 +936,29 @@ function AccountsScreen() {
                               {titleField ? formatFieldValue(titleField, record.data[titleField.key], tenant) : `#${record.id}`}
                             </h3>
                             {canManage && (
-                              <button
-                                type="button"
-                                className="btn-secondary px-2 py-1"
-                                onClick={() => setRecordEditor({ object, record })}
-                                aria-label={`Editar ${String(titleField ? (record.data[titleField.key] ?? "") : record.id)}`}
-                              >
-                                <Pencil className="size-4" aria-hidden="true" />
-                              </button>
+                              <div className="flex shrink-0 gap-1">
+                                <button
+                                  type="button"
+                                  className="btn-secondary px-2 py-1"
+                                  onClick={() => setRecordEditor({ object, record })}
+                                  aria-label={`Editar ${recordTitle(titleField, record)}`}
+                                  title="Editar"
+                                >
+                                  <Pencil className="size-4" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-secondary px-2 py-1 text-red-700"
+                                  onClick={() => {
+                                    deleteRecordAction.clearError();
+                                    setRecordToDelete({ object, record, title: recordTitle(titleField, record) });
+                                  }}
+                                  aria-label={`Eliminar ${recordTitle(titleField, record)}`}
+                                  title="Eliminar"
+                                >
+                                  <Trash2 className="size-4" aria-hidden="true" />
+                                </button>
+                              </div>
                             )}
                           </header>
                           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -1017,6 +1056,49 @@ function AccountsScreen() {
           )}
         </Panel>
       )}
+
+      <Modal
+        open={recordToDelete !== null}
+        onClose={() => setRecordToDelete(null)}
+        busy={deleteRecordAction.pending}
+        title={recordToDelete ? `Eliminar ${recordToDelete.title}` : ""}
+        description={recordToDelete && selected ? `Se quita de ${selected.name} y no se puede deshacer.` : undefined}
+      >
+        {recordToDelete && (
+          <div className="space-y-4">
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+              <li>
+                Las compras se conservan, con sus ciclos de recompra; solo dejan de indicar para qué{" "}
+                {recordToDelete.object.object.toLowerCase()} eran.
+              </li>
+              <li>
+                Los recordatorios y mensajes dejan de usar sus datos; si la cuenta tiene más{" "}
+                {(recordToDelete.object.plural_label || recordToDelete.object.object).toLowerCase()}, usan una de ellas.
+              </li>
+              <li>Deja de contar en las audiencias que filtran por sus datos, por ejemplo especie o etapa de vida.</li>
+            </ul>
+            <ModalActions error={deleteRecordAction.error?.message}>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={deleteRecordAction.pending}
+                onClick={() => setRecordToDelete(null)}
+              >
+                Cancelar
+              </button>
+              <ActionButton
+                type="button"
+                className="btn-danger"
+                pending={deleteRecordAction.pending}
+                pendingLabel="Eliminando…"
+                onClick={() => void deleteRecord()}
+              >
+                Eliminar
+              </ActionButton>
+            </ModalActions>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={recordEditor !== null}
@@ -1303,6 +1385,12 @@ function AccountsScreen() {
       </Modal>
     </div>
   );
+}
+
+/** The record's display name: its title field (e.g. the pet's name), else its id. */
+function recordTitle(titleField: CustomField | undefined, record: LinkedRecord): string {
+  const value = titleField ? record.data[titleField.key] : null;
+  return value === null || value === undefined || value === "" ? `#${record.id}` : String(value);
 }
 
 export default function AccountsPage() {

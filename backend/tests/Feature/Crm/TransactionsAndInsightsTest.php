@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Identity\Permissions;
 use App\Domain\Insights\Models\AccountProductCycle;
 use Illuminate\Support\Carbon;
 
@@ -142,4 +143,31 @@ it('filters the cycles per account and product', function () {
         ->and($accounts('changed=1'))->toBe([]);
 
     ($this->api)()->getJson('/api/insights/cycles?pattern=regular')->assertJsonPath('data.0.standard_deviation_days', fn ($value) => $value !== null);
+});
+
+it('deletes a pet from an account but keeps the purchases that named it', function () {
+    $account = ($this->api)()->postJson('/api/accounts', ['type' => 'person', 'name' => 'Ana Pérez', 'document_type' => 'CC', 'document_number' => '1020300', 'email' => 'ana@example.com'])->json('data.id');
+    ($this->api)()->postJson('/api/custom-objects', [
+        'key' => 'mascota', 'label' => 'Mascota', 'plural_label' => 'Mascotas',
+        'fields' => [['key' => 'nombre', 'label' => 'Nombre', 'type' => 'text', 'required' => true]],
+    ])->assertCreated();
+    $pet = ($this->api)()->postJson('/api/custom-objects/mascota/records', ['account_id' => $account, 'data' => ['nombre' => 'Zeus']])->assertCreated()->json('id');
+    ($this->api)()->postJson('/api/custom-objects/mascota/records', ['account_id' => $account, 'data' => ['nombre' => 'Michi']])->assertCreated();
+
+    ($this->api)()->postJson('/api/integrations/orders/sync', ['source' => 'esuite', 'orders' => [
+        petOrder('O-1', '2026-10-01', [], ['pet_record_id' => $pet]),
+    ]])->assertOk()->assertJsonPath('meta.unmatched', 0);
+    $order = ($this->api)()->getJson('/api/orders')->assertJsonCount(1, 'data')->json('data.0.id');
+    ($this->api)()->getJson("/api/orders/{$order}")->assertJsonPath('data.items.0.pet_record_id', $pet);
+
+    $member = memberOf($this->tenant, Permissions::ROLE_MEMBER);
+    actingInTenant($member, $this->tenant)->deleteJson("/api/custom-objects/mascota/records/{$pet}")->assertForbidden();
+
+    ($this->api)()->deleteJson("/api/custom-objects/mascota/records/{$pet}")->assertNoContent();
+    ($this->api)()->deleteJson("/api/custom-objects/mascota/records/{$pet}")->assertNotFound();
+
+    ($this->api)()->getJson("/api/accounts/{$account}/overview")->assertOk()
+        ->assertJsonCount(1, 'linked_objects.0.records')->assertJsonPath('linked_objects.0.records.0.data.nombre', 'Michi');
+    ($this->api)()->getJson("/api/orders/{$order}")->assertOk()
+        ->assertJsonPath('data.items.0.product_name', 'Croquetas 8 kg')->assertJsonPath('data.items.0.pet_record_id', null);
 });
