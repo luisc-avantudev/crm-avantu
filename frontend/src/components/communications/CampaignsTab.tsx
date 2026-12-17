@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { AudienceBuilder, type AudienceFilters, EMPTY_AUDIENCE } from "@/components/communications/AudienceBuilder";
 import { EMAIL_LIMITS, EmailEditor, EmailFrame, emailSize } from "@/components/communications/EmailEditor";
 import { useTenantSession } from "@/components/session";
-import { ActionButton, LoadingOverlay } from "@/components/ui/feedback";
+import { ActionButton, FullScreenLoader, LoadingOverlay, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, Notice, Panel } from "@/components/ui/PageHeader";
 import { Pager } from "@/components/ui/Pager";
@@ -404,6 +404,7 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
             onChange={(status) => setFilters({ ...filters, status })}
           />
         </div>
+        <FullScreenLoader show={campaigns === null && !loadError} label="Consultando campañas en Bridge…" />
         <LoadingOverlay show={loading && campaigns !== null} />
         {loadError && (
           <div className="px-6 pt-4">
@@ -1004,7 +1005,11 @@ function CampaignDetail({
     <Modal open size="xl" busy={action.pending} onClose={onClose} title={campaign?.name ?? "Campaña"} description={status?.help}>
       {error && <Notice tone="error">{error}</Notice>}
       {!campaign ? (
-        !error && <p className="text-sm text-muted">Consultando Bridge…</p>
+        !error && (
+          <p className="flex items-center gap-2 text-sm text-brand-700">
+            <Spinner /> Consultando Bridge…
+          </p>
+        )
       ) : (
         <div className="space-y-5">
           {stale && (

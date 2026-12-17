@@ -5,7 +5,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useTenantSession } from "@/components/session";
-import { ActionButton, FieldError, LoadingOverlay } from "@/components/ui/feedback";
+import { ActionButton, FieldError, FullScreenLoader, LoadingOverlay } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, Notice, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
@@ -58,6 +58,7 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
   const [numbers, setNumbers] = useState<BridgeNumber[] | null>(null);
   const [profiles, setProfiles] = useState<SmtpProfile[] | null>(null);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [profile, setProfile] = useState<SmtpProfile | "new" | null>(null);
   const profileAction = useAction();
   const webhookAction = useAction();
@@ -87,6 +88,7 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
       setConnection(result);
       if (result.configured) await loadRemote();
     } catch (caught) {
+      setLoadFailed(true);
       toast.error(errorMessage(caught, "No se pudo cargar la conexión con Bridge."));
     }
   }, [loadRemote]);
@@ -161,6 +163,10 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="screen-fill flex min-h-0 flex-col gap-6 overflow-y-auto">
+      <FullScreenLoader
+        show={!loadFailed && (connection === null || (connection.configured && profiles === null))}
+        label="Consultando Bridge…"
+      />
       <Panel
         title="Conexión con Bridge"
         description="Bridge envía las campañas por WhatsApp, correo y SMS. La clave que identifica a esta empresa la configura el administrador de la plataforma; aquí solo se consulta."
