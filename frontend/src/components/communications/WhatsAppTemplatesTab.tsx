@@ -4,7 +4,7 @@ import { Eye, MessageCircle, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { ActionButton, FieldError, LoadingOverlay } from "@/components/ui/feedback";
+import { ActionButton, FieldError, FullScreenLoader, LoadingOverlay } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, Notice, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
@@ -117,6 +117,7 @@ export function WhatsAppTemplatesTab({ canManage }: { canManage: boolean }) {
   const [line, setLine] = useState("");
   const [templates, setTemplates] = useState<WhatsAppTemplate[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [connectionFailed, setConnectionFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<WhatsAppTemplate | "new" | null>(null);
@@ -135,6 +136,7 @@ export function WhatsAppTemplatesTab({ canManage }: { canManage: boolean }) {
         setLine(list[0]?.id ?? "");
       })
       .catch((caught: unknown) => {
+        setConnectionFailed(true);
         setNumbers([]);
         toast.error(errorMessage(caught, "No se pudo consultar Bridge."));
       });
@@ -303,6 +305,13 @@ export function WhatsAppTemplatesTab({ canManage }: { canManage: boolean }) {
         </label>
       </div>
       <div className="table-scroll relative min-h-0 flex-1">
+        <FullScreenLoader
+          show={
+            !connectionFailed &&
+            (connection === null || (connection.configured && (numbers === null || (line !== "" && templates === null))))
+          }
+          label="Consultando plantillas en Bridge…"
+        />
         <LoadingOverlay show={loading && templates !== null} />
         {numbers !== null && numbers.length === 0 ? (
           <p className="p-6 text-sm text-muted">La clave de Bridge de esta empresa no tiene líneas de WhatsApp autorizadas.</p>
