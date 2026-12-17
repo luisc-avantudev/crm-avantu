@@ -94,7 +94,12 @@ class TenantAdminController extends Controller
      */
     public function update(UpdateTenantRequest $request, Tenant $tenant, ChangeSubscriptionPlan $changePlan): AdminTenantResource
     {
-        $tenant->fill($request->validated())->save();
+        $data = $request->validated();
+        if (is_array($data['features'] ?? null)) {
+            // A module set to null goes back to what the plan says.
+            $data['features'] = array_filter($data['features'], fn (mixed $value): bool => $value !== null) ?: null;
+        }
+        $tenant->fill($data)->save();
         if ($tenant->wasChanged('plan')) {
             $changePlan->handle($tenant);
         }

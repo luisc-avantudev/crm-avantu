@@ -1,11 +1,11 @@
 "use client";
 
-import { Building2, CreditCard, PackagePlus, Plug, Plus, Trash2 } from "lucide-react";
+import { Blocks, Building2, CreditCard, PackagePlus, Plug, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { type Plan, REGIONAL, subscriptionOf, type Tenant, useAdminData } from "@/components/admin/data";
-import { ApplyPackModal, BillingModal, BridgeModal } from "@/components/admin/modals";
+import { ApplyPackModal, BillingModal, BridgeModal, ModulesModal } from "@/components/admin/modals";
 import { StatusBadge } from "@/components/saas/InvoiceTable";
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
@@ -37,6 +37,7 @@ function TenantsAdmin() {
   const [billingTenant, setBillingTenant] = useState<Tenant | null>(null);
   const [packTenant, setPackTenant] = useState<Tenant | null>(null);
   const [bridgeTenant, setBridgeTenant] = useState<Tenant | null>(null);
+  const [modulesTenant, setModulesTenant] = useState<Tenant | null>(null);
 
   function choosePack(key: string) {
     setNewPack(key);
@@ -243,6 +244,15 @@ function TenantsAdmin() {
                   <button type="button" className="btn-secondary mr-2 px-2.5 py-1.5" onClick={() => setBillingTenant(tenant)} aria-label={`Suscripción de ${tenant.name}`}>
                     <CreditCard className="size-4" aria-hidden="true" />
                   </button>
+                  <button
+                    type="button"
+                    className="btn-secondary mr-2 px-2.5 py-1.5"
+                    onClick={() => setModulesTenant(tenant)}
+                    aria-label={`Módulos de ${tenant.name}`}
+                    title="Módulos"
+                  >
+                    <Blocks className="size-4" aria-hidden="true" />
+                  </button>
                   <button type="button" className="btn-secondary mr-2 px-2.5 py-1.5" onClick={() => setBridgeTenant(tenant)} aria-label={`Bridge de ${tenant.name}`} title="Conexión con Bridge">
                     <Plug className="size-4" aria-hidden="true" />
                   </button>
@@ -369,6 +379,13 @@ function TenantsAdmin() {
       </Modal>
 
       <BridgeModal tenant={bridgeTenant} onClose={() => setBridgeTenant(null)} />
+      <ModulesModal
+        tenant={modulesTenant}
+        modules={plans?.modules ?? []}
+        plans={plans?.catalog ?? []}
+        onClose={() => setModulesTenant(null)}
+        onSaved={load}
+      />
       <BillingModal tenant={billingTenant} onClose={() => setBillingTenant(null)} onChanged={load} />
       <ApplyPackModal tenant={packTenant} packs={packs} plans={plans?.catalog ?? []} onClose={() => setPackTenant(null)} onApplied={load} />
 

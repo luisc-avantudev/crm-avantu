@@ -112,7 +112,17 @@ const STATUS: Record<string, { label: string; tone: string; help: string }> = {
   },
 };
 /** Values the CRM sends with each recipient; the message variables must use these names. */
-const VARIABLES = ["nombre", "apellido", "cuenta", "mascota", "producto_habitual", "proxima_recompra", "ultima_compra"];
+const ALL_VARIABLES = ["nombre", "apellido", "cuenta", "mascota", "producto_habitual", "proxima_recompra", "ultima_compra"];
+
+/** {{mascota}} only goes out when the company has the Mascotas module. */
+export function campaignVariables(features: Readonly<Record<string, boolean>>): string[] {
+  return features.mascotas === true ? ALL_VARIABLES : ALL_VARIABLES.filter((variable) => variable !== "mascota");
+}
+
+function useCampaignVariables() {
+  const { tenant } = useTenantSession();
+  return campaignVariables(tenant.features);
+}
 const SMS_MAX = 160;
 const GSM = /^[\n\r @£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/;
 
@@ -505,6 +515,7 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
  * the optional plain-text version for mail clients that do not show HTML.
  */
 function EmailDesign({ draft, update }: { draft: Draft; update: (patch: Partial<Draft>) => void }) {
+  const VARIABLES = useCampaignVariables();
   const [preview, setPreview] = useState<{
     html: string;
     images: EmailImage[];
@@ -584,6 +595,7 @@ function CampaignWizard({
   onClose: () => void;
   onSaved: (campaign: Campaign) => void;
 }) {
+  const VARIABLES = useCampaignVariables();
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(() =>
     campaign
@@ -941,6 +953,7 @@ function CampaignDetail({
   onChanged: () => void;
 }) {
   const { tenant } = useTenantSession();
+  const pets = tenant.features.mascotas === true;
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [stale, setStale] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -1103,7 +1116,7 @@ function CampaignDetail({
                     <th>Cuenta</th>
                     <th>{campaign.channel === "email" ? "Correo" : "Celular"}</th>
                     <th>Nombre</th>
-                    <th>Mascota</th>
+                    {pets && <th>Mascota</th>}
                     {campaign.sent_at && !holdout && <th>Estado</th>}
                   </tr>
                 </thead>
@@ -1113,7 +1126,7 @@ function CampaignDetail({
                       <td>{row.account_name ?? "—"}</td>
                       <td className="whitespace-nowrap">{row.address}</td>
                       <td>{row.values.nombre || "—"}</td>
-                      <td>{row.values.mascota || "—"}</td>
+                      {pets && <td>{row.values.mascota || "—"}</td>}
                       {campaign.sent_at && !holdout && (
                         <td>
                           <span className={`badge ${recipientTone(row.status)}`} title={row.provider_status ?? undefined}>

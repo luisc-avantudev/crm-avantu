@@ -70,6 +70,12 @@ it('changes plan, status, limits and modules', function () {
         ->assertJsonPath('data.modules.b2b', false);
 
     expect($tenant->fresh()?->limit('users'))->toBe(50);
+
+    // Per-company modules: on outside the plan, and null goes back to the plan.
+    $this->patchJson("/api/admin/tenants/{$tenant->id}", ['features' => ['mascotas' => true, 'b2b' => null]])->assertOk()
+        ->assertJsonPath('data.features', ['mascotas' => true])
+        ->assertJsonPath('data.modules.mascotas', true)
+        ->assertJsonPath('data.modules.b2b', true);
 });
 
 it('lists tenants with their user count', function () {

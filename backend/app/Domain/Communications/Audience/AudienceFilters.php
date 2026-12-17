@@ -2,6 +2,8 @@
 
 namespace App\Domain\Communications\Audience;
 
+use App\Domain\Accounts\Support\Pets;
+
 /**
  * Who a campaign goes to: a channel, quick filters (one-click chips) and custom
  * filters. Everything is combined with AND; the values inside one filter with OR.
@@ -41,12 +43,14 @@ final readonly class AudienceFilters
             fn (string $value): bool => $value !== '',
         )));
         $rules = is_array($input['rules'] ?? null) ? $input['rules'] : [];
+        // Species and life stage only count with the mascotas module.
+        $pets = Pets::enabled();
 
         return new self(
             channel: (string) $input['channel'],
-            quick: $strings('quick'),
-            species: $strings('species'),
-            lifeStages: $strings('life_stages'),
+            quick: array_values(array_filter($strings('quick'), QuickFilters::available(...))),
+            species: $pets ? $strings('species') : [],
+            lifeStages: $pets ? $strings('life_stages') : [],
             categories: $strings('categories'),
             brands: $strings('brands'),
             segmentIds: array_values(array_unique(array_map('intval', (array) ($input['segment_ids'] ?? [])))),

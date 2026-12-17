@@ -25,6 +25,7 @@ use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Laravel\Pennant\Feature;
 
 /**
  * Applies an industry pack to a tenant: fields, objects, price lists,
@@ -77,7 +78,9 @@ final readonly class ApplyIndustryPack
             $created['journeys'] = $this->journeys($pack['journeys'] ?? [], $templateIds, $segmentIds);
             $created['settings'] = $this->settings($tenant, $pack['settings'] ?? []);
 
+            $created['modules'] = $this->modules($tenant, $pack['enables_modules'] ?? []);
             $tenant->forceFill(['industry_pack' => $pack['key'], 'pack_applied_at' => Carbon::now()])->save();
+            Feature::flushCache();
 
             activity('tenancy')
                 ->performedOn($tenant)
@@ -87,6 +90,27 @@ final readonly class ApplyIndustryPack
 
             return $created;
         }));
+    }
+
+    /**
+     * Turns on the modules the pack brings (e.g. mascotas), as a tenant
+     * override. A module the superadmin turned off on purpose stays off.
+     *
+     * @param  list<string>  $modules
+     */
+    private function modules(Tenant $tenant, array $modules): int
+    {
+        $features = is_array($tenant->features) ? $tenant->features : [];
+        $created = 0;
+        foreach ($modules as $module) {
+            if (! array_key_exists($module, $features)) {
+                $features[$module] = true;
+                $created++;
+            }
+        }
+        $tenant->features = $features === [] ? null : $features;
+
+        return $created;
     }
 
     /** @param list<array<string, mixed>> $fields */

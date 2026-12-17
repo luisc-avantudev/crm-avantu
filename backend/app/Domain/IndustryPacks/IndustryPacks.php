@@ -67,6 +67,7 @@ final class IndustryPacks
             'description' => $pack['description'],
             'requires_modules' => $pack['requires_modules'],
             'optional_modules' => $pack['optional_modules'] ?? [],
+            'enables_modules' => $pack['enables_modules'] ?? [],
             'recommended_plan' => $pack['recommended_plan'],
             'highlights' => $pack['highlights'] ?? [],
             'counts' => [
@@ -101,6 +102,9 @@ final class IndustryPacks
             'requires_modules.*' => [Rule::in($modules)],
             'optional_modules' => ['sometimes', 'array'],
             'optional_modules.*' => [Rule::in($modules)],
+            // Modules the pack turns on for the tenant (outside its plan), e.g. mascotas.
+            'enables_modules' => ['sometimes', 'array'],
+            'enables_modules.*' => [Rule::in($modules)],
             'recommended_plan' => ['required', Rule::in($this->plans->names())],
             'highlights' => ['sometimes', 'array', 'max:8'],
             'highlights.*' => ['string', 'max:160'],
