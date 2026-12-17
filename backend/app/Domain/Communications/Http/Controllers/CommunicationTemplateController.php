@@ -112,10 +112,14 @@ class CommunicationTemplateController extends Controller
         }
         $bridge = $data['bridge'];
         $names = WhatsAppTemplate::variables(((string) ($bridge['header_text'] ?? '')).' '.$bridge['body']);
-        $mapping = array_map('strval', (array) ($bridge['variables'] ?? []));
+        $mapping = array_map(fn ($key): string => TemplateVariables::canonical((string) $key), (array) ($bridge['variables'] ?? []));
         $known = array_column($variables->catalog(), 'key');
         $errors = [];
         foreach ($names as $name) {
+            // A Bridge variable named like a CRM short name ({{nombre}}) fills itself.
+            if (! isset($mapping[$name]) && isset(TemplateVariables::SHORT_NAMES[$name])) {
+                $mapping[$name] = TemplateVariables::SHORT_NAMES[$name];
+            }
             if (! in_array($mapping[$name] ?? null, $known, true)) {
                 $errors["bridge.variables.{$name}"] = "Elige qué dato del CRM llena la variable {$name}.";
             }

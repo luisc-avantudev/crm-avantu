@@ -4,6 +4,7 @@ namespace App\Domain\Communications\Templates;
 
 use App\Domain\Accounts\Models\CustomObjectType;
 use App\Domain\Accounts\Models\FieldDefinition;
+use App\Domain\Accounts\Support\Pets;
 use App\Domain\Forms\Models\DataForm;
 
 /**
@@ -13,6 +14,10 @@ use App\Domain\Forms\Models\DataForm;
  * (account.fields.<key>) and the records linked to the account
  * (object.<object key>.<field key>, e.g. object.mascota.nombre) and the customer's
  * personal link to each active data form (form.<form key>.link).
+ *
+ * This is the one catalog for journeys and campaigns. Campaigns send their values
+ * as CSV columns with short names ({{nombre}}, see AudienceValues); each short
+ * name is an alias of a variable here, so both names work in both places.
  */
 final class TemplateVariables
 {
@@ -46,33 +51,51 @@ final class TemplateVariables
         'cross_sell.product' => 'Producto sugerido (venta cruzada)',
     ];
 
-    /** Earlier name kept so saved templates still render. */
-    public const ALIASES = ['next_purchase_date' => 'purchase.next_date'];
+    /** Only with the mascotas module: the pet the message is about. */
+    public const PET = ['pet.name' => 'Nombre de la mascota'];
 
-    /** @var list<array{key: string, label: string, group: string}>|null */
+    /**
+     * Short names of the campaign CSV columns (AudienceValues::COLUMNS) => the
+     * variable they hold. Meta only accepts names like these in WhatsApp templates.
+     */
+    public const SHORT_NAMES = [
+        'nombre' => 'contact.first_name',
+        'apellido' => 'contact.last_name',
+        'cuenta' => 'account.name',
+        'mascota' => 'pet.name',
+        'producto_habitual' => 'product.name',
+        'proxima_recompra' => 'purchase.next_date',
+        'ultima_compra' => 'purchase.last_date',
+    ];
+
+    /** Earlier names kept so saved templates still render, plus the short names. */
+    public const ALIASES = ['next_purchase_date' => 'purchase.next_date'] + self::SHORT_NAMES;
+
+    /** @var list<array{key: string, label: string, group: string, alias: string|null}>|null */
     private ?array $catalog = null;
 
-    /** @return list<array{key: string, label: string, group: string}> */
+    /** @return list<array{key: string, label: string, group: string, alias: string|null}> each variable with its short name, if it has one */
     public function catalog(): array
     {
         if ($this->catalog !== null) {
             return $this->catalog;
         }
         $catalog = [];
-        foreach (self::BASE as $key => $label) {
-            $catalog[] = ['key' => $key, 'label' => $label, 'group' => strtok($key, '.') ?: $key];
+        $short = array_flip(self::SHORT_NAMES);
+        foreach ([...self::BASE, ...(Pets::enabled() ? self::PET : [])] as $key => $label) {
+            $catalog[] = ['key' => $key, 'label' => $label, 'group' => strtok($key, '.') ?: $key, 'alias' => $short[$key] ?? null];
         }
         foreach (FieldDefinition::query()->where('entity_type', 'account')->where('is_active', true)->orderBy('position')->get() as $field) {
-            $catalog[] = ['key' => 'account.fields.'.$field->key, 'label' => $field->label, 'group' => 'account'];
+            $catalog[] = ['key' => 'account.fields.'.$field->key, 'label' => $field->label, 'group' => 'account', 'alias' => null];
         }
         foreach (CustomObjectType::query()->where('is_catalog', false)->orderBy('label')->get() as $type) {
             foreach ($type->fields as $field) {
-                $catalog[] = ['key' => "object.{$type->key}.{$field['key']}", 'label' => $type->label.': '.$field['label'], 'group' => 'object'];
+                $catalog[] = ['key' => "object.{$type->key}.{$field['key']}", 'label' => $type->label.': '.$field['label'], 'group' => 'object', 'alias' => null];
             }
         }
 
         foreach (DataForm::query()->where('is_active', true)->orderBy('name')->get(['key', 'name']) as $form) {
-            $catalog[] = ['key' => $form->variable(), 'label' => 'Enlace al formulario: '.$form->name, 'group' => 'form'];
+            $catalog[] = ['key' => $form->variable(), 'label' => 'Enlace al formulario: '.$form->name, 'group' => 'form', 'alias' => null];
         }
 
         return $this->catalog = $catalog;
@@ -88,6 +111,18 @@ final class TemplateVariables
             $matches[1],
             fn (string $name) => ! in_array(self::ALIASES[$name] ?? $name, $known, true),
         )));
+    }
+
+    /** The variable a name stands for: itself, or the one its alias points to. */
+    public static function canonical(string $name): string
+    {
+        return self::ALIASES[$name] ?? $name;
+    }
+
+    /** The text with every alias written as the variable it stands for. */
+    public static function expand(string $text): string
+    {
+        return preg_replace_callback(self::PATTERN, fn (array $match): string => '{{ '.self::canonical($match[1]).' }}', $text) ?? $text;
     }
 
     /** @return list<string> data form keys a text refers to */

@@ -5,6 +5,7 @@ namespace App\Domain\Communications\Templates;
 use App\Domain\Accounts\Models\CustomObjectType;
 use App\Domain\Accounts\Models\CustomRecord;
 use App\Domain\Accounts\Models\Product;
+use App\Domain\Accounts\Support\Pets;
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Forms\Actions\IssueFormLink;
 use App\Domain\Forms\Models\DataForm;
@@ -38,7 +39,7 @@ final class TemplateRenderer
     {
         return preg_replace_callback(
             TemplateVariables::PATTERN,
-            fn (array $match): string => $values[TemplateVariables::ALIASES[$match[1]] ?? $match[1]] ?? '',
+            fn (array $match): string => $values[TemplateVariables::canonical($match[1])] ?? '',
             (string) $text,
         ) ?? '';
     }
@@ -56,7 +57,8 @@ final class TemplateRenderer
         // A reminder whose product ran out offers the substitute chosen by the stock check.
         $substituteId = $message->metadata['substitute_product_id'] ?? null;
         $product = is_numeric($substituteId) ? (Product::query()->find((int) $substituteId) ?? $original) : $original;
-        $text = implode("\n", $texts);
+        // Aliases ({{nombre}}, {{mascota}}…) count as the variable they stand for.
+        $text = TemplateVariables::expand(implode("\n", $texts));
         $cycle = $message->product_id === null ? null : AccountProductCycle::query()
             ->where('account_id', $message->account_id)->where('product_id', $message->product_id)->first();
 
@@ -91,6 +93,9 @@ final class TemplateRenderer
         }
         if ($account !== null && str_contains($text, 'cross_sell.product')) {
             $values['cross_sell.product'] = $this->crossSell->forAccount($account->id, 1)[0]['name'] ?? '';
+        }
+        if ($account !== null && str_contains($text, 'pet.name') && Pets::enabled()) {
+            $values['pet.name'] = $this->petName($account->id, $message->product_id);
         }
         foreach ($account->custom_fields ?? [] as $key => $value) {
             $values['account.fields.'.$key] = is_scalar($value) ? (string) $value : '';
@@ -130,7 +135,7 @@ final class TemplateRenderer
             'product.price' => $this->money(81000), 'product.list_price' => $this->money(90000), 'product.promotion' => 'Promoción de ejemplo',
             'product.original_name' => 'Producto de prueba', 'delivery.conditions' => RepurchaseSettings::of($this->context->getOrFail())->deliveryFor(null) ?: 'Domicilio gratis en compras superiores a $100.000',
             'repurchase.link' => rtrim((string) config('app.url'), '/').'/r/ejemplo', 'repurchase.basket_link' => rtrim((string) config('app.url'), '/').'/r/ejemplo-canasta',
-            'cross_sell.product' => 'Producto sugerido de prueba',
+            'cross_sell.product' => 'Producto sugerido de prueba', 'pet.name' => 'Luna',
         ];
         foreach ($variables->catalog() as $variable) {
             if ($variable['group'] === 'form') {
@@ -160,6 +165,26 @@ final class TemplateRenderer
 
         return ($fromOrder !== null ? (clone $records)->whereKey($fromOrder)->first() : null)
             ?? $records->orderByDesc('updated_at')->first();
+    }
+
+    /**
+     * The pet's name: the pet on the last order line of the product, else the account's
+     * latest pet (a record with a name and a species), as campaigns fill {{mascota}}.
+     */
+    private function petName(int $accountId, ?int $productId): string
+    {
+        $pets = DB::table('custom_records')->where('account_id', $accountId)
+            ->whereRaw("jsonb_exists(data, 'especie') AND NULLIF(data ->> 'nombre', '') IS NOT NULL");
+        $fromOrder = $productId === null ? null : DB::table('order_items')
+            ->join('orders', fn ($join) => $join->on('orders.tenant_id', '=', 'order_items.tenant_id')->on('orders.id', '=', 'order_items.order_id'))
+            ->where('orders.account_id', $accountId)
+            ->where('order_items.product_id', $productId)
+            ->whereNotNull('order_items.pet_record_id')
+            ->orderByDesc('orders.occurred_at')
+            ->value('order_items.pet_record_id');
+        $name = $fromOrder !== null ? (clone $pets)->where('id', $fromOrder)->value('data->nombre') : null;
+
+        return (string) ($name ?? $pets->orderByDesc('updated_at')->value('data->nombre') ?? '');
     }
 
     /** @return array<string, string> current price, list price and promotion from the tenant's connector */

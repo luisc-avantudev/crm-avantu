@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Accounts\Models\CustomRecord;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Identity\Permissions;
@@ -10,6 +11,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
+use Laravel\Pennant\Feature;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
@@ -72,6 +74,25 @@ it('rejects unknown template variables and offers the tenant catalog', function 
     expect($keys)->toContain('object.mascota.nombre', 'product.presentation', 'purchase.next_date');
 });
 
+it('accepts the campaign short names as aliases of the catalog', function () {
+    // {{nombre}} and {{producto_habitual}} are the same data as in campaigns.
+    $id = ($this->api)()->postJson('/api/communications/templates', ['key' => 'corto', 'name' => 'Corto', 'channel' => 'sms',
+        'body' => 'Hola {{nombre}}, tu {{producto_habitual}} llega el {{proxima_recompra}}.'])->assertCreated()->json('data.id');
+    $journey = ($this->api)()->postJson('/api/communications/journeys', ['key' => 'corto', 'name' => 'Corto', 'template_id' => $id, 'anchor' => 'reminder_at', 'offset_days' => 0])
+        ->assertCreated()->json('data.id');
+    ($this->api)()->postJson("/api/communications/journeys/{$journey}/preview")->assertOk()
+        ->assertJsonPath('data.body', fn (string $body) => str_starts_with($body, 'Hola Andrea, tu Producto de prueba llega el '));
+    // {{mascota}} needs the mascotas module.
+    ($this->api)()->postJson('/api/communications/templates', ['key' => 'pet', 'name' => 'Pet', 'channel' => 'sms', 'body' => 'Hola {{mascota}}'])
+        ->assertUnprocessable()->assertJsonValidationErrors('body');
+
+    $catalog = collect(($this->api)()->getJson('/api/communications/variables')->assertOk()->json('data'))->keyBy('key');
+    expect($catalog['contact.first_name']['alias'])->toBe('nombre')
+        ->and($catalog['purchase.last_date']['alias'])->toBe('ultima_compra')
+        ->and($catalog['product.price']['alias'])->toBeNull()
+        ->and($catalog->has('pet.name'))->toBeFalse();
+});
+
 it('only schedules messages for contacts with documented consent', function () {
     asTenant($this->tenant, fn () => app(MaterializeDueJourneys::class)->handle());
     expect(messages($this)->pluck('suppression_reason')->all())->toBe(['no_consented_contact']);
@@ -96,6 +117,25 @@ it('sends through the relay with the rendered template, once', function () {
         && $request['to'] === '3001112233'
         && $request['body'] === 'Hola Ana, a Toby se le acaba Croquetas (8 kg) el 30 de noviembre de 2026.');
     expect(messages($this)->first()->status)->toBe('sent')->and(messages($this)->first()->provider_message_id)->toBe('wa-1');
+});
+
+it('fills the short names in a journey message, {{mascota}} included with the mascotas module', function () {
+    Http::fake(['relay.example.com/*' => Http::response(['message_id' => 'wa-2'])]);
+    Sanctum::actingAs(User::factory()->superadmin()->create());
+    $this->patchJson("/api/admin/tenants/{$this->tenant->id}", ['features' => ['mascotas' => true]])->assertOk();
+    // Each request starts with fresh module values; this test runs them in one process.
+    Feature::flushCache();
+    asTenant($this->tenant, fn () => CustomRecord::query()->where('account_id', $this->account)->firstOrFail()->update(['data' => ['nombre' => 'Toby', 'especie' => 'Perro']]));
+    ($this->api)()->patchJson("/api/communications/templates/{$this->template}", [
+        'key' => 'reposicion', 'name' => 'Reposición', 'channel' => 'whatsapp',
+        'body' => 'Hola {{nombre}}, a {{mascota}} se le acaba {{producto_habitual}} el {{proxima_recompra}}.',
+    ])->assertOk();
+    grantConsent($this);
+    goLive($this);
+
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk()->assertJsonPath('data.queued', 1);
+
+    Http::assertSent(fn (HttpRequest $request) => $request['body'] === 'Hola Ana, a Toby se le acaba Croquetas el 30 de noviembre de 2026.');
 });
 
 it('suppresses the reminder when the customer already bought', function () {
@@ -235,6 +275,16 @@ it('fails clearly when Bridge is connected but the WhatsApp template is not link
     $message = messages($this)->firstWhere('contact_id', $this->contact);
     expect($message->status)->toBe('failed')->and($message->error)->toContain('no está vinculada');
     Http::assertNotSent(fn (HttpRequest $request) => str_contains($request->url(), 'relay.example.com') || str_contains($request->url(), '/messages'));
+});
+
+it('fills a Bridge variable named like a short name by itself and stores aliases as catalog variables', function () {
+    Sleep::fake();
+    config(['services.bridge.base_url' => 'https://bridge.avantu.tech']);
+    Http::fake(['bridge.avantu.tech/api/v1/numbers' => Http::response(['items' => []])]);
+
+    linkBridge($this, ['mascota' => 'object.mascota.nombre', 'producto' => 'producto_habitual'])->assertOk()
+        ->assertJsonPath('data.bridge.variables', ['nombre' => 'contact.first_name', 'mascota' => 'object.mascota.nombre', 'producto' => 'product.name'])
+        ->assertJsonPath('data.body', 'Hola {{ contact.first_name }}, a {{ object.mascota.nombre }} se le acaba {{ product.name }}.');
 });
 
 it('validates the link to a Bridge template', function () {
