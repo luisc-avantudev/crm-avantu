@@ -75,6 +75,7 @@ Las campañas mandan los datos a Bridge como columnas del CSV con nombres cortos
 - En recorridos, `{{nombre}}` se llena igual que `{{ contact.first_name }}`. El catálogo (`GET /api/communications/variables`) trae el nombre corto de cada variable en `alias`.
 - En campañas, el CRM guarda el mensaje con los nombres cortos (las columnas que recibe Bridge), y `form.<formulario>.link` del formulario de la campaña pasa a `{{enlace}}`. Una variable que ninguna columna llena se rechaza al guardar.
 - Al vincular una plantilla de WhatsApp a Bridge, una variable de Meta con nombre corto (`{{nombre}}`) se llena sola con su variable del catálogo si no se elige otra.
+- Una campaña de correo o SMS puede **usar una plantilla** de Plantillas → Mensajes de recorridos del mismo canal: el editor copia asunto y texto con las variables como columnas, y la campaña guarda de cuál partió en `campaigns.message_template_id` (se vacía si se borra la plantilla). El texto copiado es de la campaña: cambiar la plantilla después no lo cambia.
 - Diferencia conocida: en campañas `nombre` usa el nombre de la cuenta cuando el contacto no tiene nombre; en recorridos queda vacío.
 
 Las claves que no existen para el tenant se rechazan al guardar la plantilla. Un dato faltante se renderiza vacío.

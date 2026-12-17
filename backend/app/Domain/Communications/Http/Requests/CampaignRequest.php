@@ -45,6 +45,9 @@ class CampaignRequest extends FormRequest
             'html' => [$html ? 'required' : 'prohibited', 'nullable', 'string', 'max:'.EmailHtml::MAX_LENGTH],
             // Data form whose personal link goes in the {{enlace}} column of each recipient.
             'form_id' => ['sometimes', 'nullable', 'integer', Rule::exists('data_forms', 'id')->where('tenant_id', app(TenantContext::class)->id())->where('is_active', true)],
+            // CRM template the email or SMS text was copied from (its channel must match).
+            'message_template_id' => [$channel === 'whatsapp' ? 'prohibited' : 'sometimes', 'nullable', 'integer',
+                Rule::exists('communication_templates', 'id')->where('tenant_id', app(TenantContext::class)->id())->where('channel', $channel)],
             'audience' => ['required', 'array'],
             ...AudienceRequest::filterRules('audience.'),
         ];
@@ -85,7 +88,7 @@ class CampaignRequest extends FormRequest
     {
         return [
             'name' => 'nombre', 'channel' => 'canal', 'phone_number_id' => 'línea', 'template_id' => 'plantilla',
-            'smtp_profile_id' => 'remitente', 'subject' => 'asunto', 'text' => 'texto', 'html' => 'diseño del correo', 'audience' => 'población', 'form_id' => 'formulario',
+            'smtp_profile_id' => 'remitente', 'subject' => 'asunto', 'text' => 'texto', 'html' => 'diseño del correo', 'audience' => 'población', 'form_id' => 'formulario', 'message_template_id' => 'plantilla',
         ];
     }
 
@@ -106,6 +109,7 @@ class CampaignRequest extends FormRequest
             'text_format' => $channel === 'email' ? ($this->validated('text_format') ?? 'plain') : null,
             'html' => $channel === 'email' && $this->validated('text_format') === 'html' ? AudienceValues::toColumns($this->validated('html'), $this->formKey()) : null,
             'form_id' => $this->validated('form_id'),
+            'message_template_id' => $channel === 'whatsapp' ? null : $this->validated('message_template_id'),
         ];
     }
 

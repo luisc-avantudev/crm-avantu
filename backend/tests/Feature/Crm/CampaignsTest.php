@@ -8,6 +8,7 @@ use App\Domain\Accounts\Models\Order;
 use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Models\Campaign;
 use App\Domain\Communications\Models\CampaignRecipient;
+use App\Domain\Communications\Models\CommunicationTemplate;
 use App\Domain\Forms\Models\DataForm;
 use App\Domain\Forms\Models\DataFormLink;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -174,6 +175,27 @@ it('accepts catalog variable names in the message and sends them as the CSV colu
         ->assertJsonPath('errors.text.0', fn (string $error) => str_contains($error, 'product.price, codigo'));
     // {{mascota}} only exists with the mascotas module.
     ($this->api)()->postJson('/api/communications/campaigns', [...$sms, 'text' => 'Hola {{mascota}}'])->assertUnprocessable()->assertJsonValidationErrors('text');
+});
+
+it('remembers the CRM template an SMS campaign started from, of the same channel only', function () {
+    fakeCampaignBridge($this);
+    [$sms, $email] = asTenant($this->tenant, fn () => [
+        CommunicationTemplate::query()->create(['key' => 'sms', 'name' => 'SMS', 'channel' => 'sms', 'body' => 'Hola {{nombre}}']),
+        CommunicationTemplate::query()->create(['key' => 'mail', 'name' => 'Correo', 'channel' => 'email', 'subject' => 'Hola', 'body' => 'Hola']),
+    ]);
+    $form = ['name' => 'SMS', 'channel' => 'sms', 'text' => 'Hola {{nombre}}', 'audience' => ['quick' => []]];
+
+    $id = ($this->api)()->postJson('/api/communications/campaigns', [...$form, 'message_template_id' => $sms->id])->assertCreated()
+        ->assertJsonPath('data.message_template_id', $sms->id)->json('data.id');
+    ($this->api)()->postJson('/api/communications/campaigns', [...$form, 'message_template_id' => $email->id])
+        ->assertUnprocessable()->assertJsonValidationErrors('message_template_id');
+    ($this->api)()->postJson('/api/communications/campaigns', [...$this->form, 'message_template_id' => $sms->id])
+        ->assertUnprocessable()->assertJsonValidationErrors('message_template_id');
+
+    // Deleting the template keeps the campaign and its text.
+    asTenant($this->tenant, fn () => $sms->delete());
+    $campaign = asTenant($this->tenant, fn () => Campaign::query()->findOrFail($id));
+    expect($campaign->message_template_id)->toBeNull()->and($campaign->text)->toBe('Hola {{nombre}}');
 });
 
 it('refuses an empty audience and does not create anything in Bridge', function () {
