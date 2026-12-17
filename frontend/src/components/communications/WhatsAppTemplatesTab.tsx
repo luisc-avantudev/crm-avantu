@@ -109,7 +109,7 @@ function draftOf(template: WhatsAppTemplate | null): Draft {
 
 /**
  * WhatsApp templates of the company's lines, created and reviewed in Meta
- * through Bridge. Used by the "Plantillas WhatsApp" tab of Comunicaciones.
+ * through Bridge. Used by the "WhatsApp aprobadas (Meta)" tab of Comunicaciones → Plantillas.
  */
 export function WhatsAppTemplatesTab({ canManage }: { canManage: boolean }) {
   const [connection, setConnection] = useState<Connection | null>(null);

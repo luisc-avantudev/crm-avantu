@@ -123,7 +123,7 @@ export function BridgeTemplateLink({
         <p className="font-medium text-ink">Plantilla aprobada en Bridge</p>
         <p className="text-sm text-muted">
           Los recordatorios de WhatsApp salen por Bridge. Meta solo deja iniciar la conversación con una plantilla aprobada, así
-          que eliges una de la pestaña Plantillas WhatsApp y qué dato del cliente llena cada variable.
+          que eliges una de Plantillas → WhatsApp aprobadas (Meta) y qué dato del cliente llena cada variable.
         </p>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
@@ -157,7 +157,7 @@ export function BridgeTemplateLink({
           />
           {templates?.length === 0 && (
             <span className="text-xs text-muted">
-              Esta línea no tiene plantillas aprobadas. Créalas en Campañas → Plantillas WhatsApp.
+              Esta línea no tiene plantillas aprobadas. Créalas en Plantillas → WhatsApp aprobadas (Meta).
             </span>
           )}
           {value && !chosen && templates !== null && (
