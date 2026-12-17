@@ -2,8 +2,10 @@
 
 namespace App\Domain\Communications\Http\Requests;
 
+use App\Domain\Communications\Audience\AudienceValues;
 use App\Domain\Communications\Campaigns\EmailHtml;
 use App\Domain\Communications\Models\Campaign;
+use App\Domain\Forms\Models\DataForm;
 use App\Domain\Identity\Permissions;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
@@ -57,6 +59,14 @@ class CampaignRequest extends FormRequest
                 $texts = implode("\n", array_map(fn ($value) => is_string($value) ? $value : '', [$this->input('subject'), $this->input('text'), $this->input('html')]));
                 if ($this->input('form_id') === null && preg_match('/{{\s*enlace\s*}}/', $texts) === 1) {
                     $validator->errors()->add('form_id', 'El mensaje usa {{enlace}}: elige el formulario al que lleva el enlace.');
+
+                    return;
+                }
+                // Short names ({{nombre}}) and catalog names ({{contact.first_name}}) both work.
+                $unknown = array_diff(AudienceValues::unknown($texts, $this->formKey()), [AudienceValues::LINK_COLUMN]);
+                if ($unknown !== []) {
+                    $field = $this->input('text_format') === 'html' ? 'html' : 'text';
+                    $validator->errors()->add($field, 'Variables no disponibles en campañas: '.implode(', ', $unknown).'.');
                 }
             },
             function (Validator $validator): void {
@@ -91,12 +101,20 @@ class CampaignRequest extends FormRequest
             'template_id' => $channel === 'whatsapp' ? $this->validated('template_id') : null,
             'template_name' => $channel === 'whatsapp' ? $this->validated('template_name') : null,
             'smtp_profile_id' => $channel === 'email' ? $this->validated('smtp_profile_id') : null,
-            'subject' => $channel === 'email' ? $this->validated('subject') : null,
-            'text' => $channel === 'whatsapp' ? null : ($this->validated('text') ?: null),
+            'subject' => $channel === 'email' ? AudienceValues::toColumns($this->validated('subject'), $this->formKey()) : null,
+            'text' => $channel === 'whatsapp' ? null : AudienceValues::toColumns($this->validated('text') ?: null, $this->formKey()),
             'text_format' => $channel === 'email' ? ($this->validated('text_format') ?? 'plain') : null,
-            'html' => $channel === 'email' && $this->validated('text_format') === 'html' ? $this->validated('html') : null,
+            'html' => $channel === 'email' && $this->validated('text_format') === 'html' ? AudienceValues::toColumns($this->validated('html'), $this->formKey()) : null,
             'form_id' => $this->validated('form_id'),
         ];
+    }
+
+    /** Key of the campaign's data form, whose link variable is the {{enlace}} column. */
+    private function formKey(): ?string
+    {
+        $id = $this->input('form_id');
+
+        return is_numeric($id) ? DataForm::query()->whereKey((int) $id)->value('key') : null;
     }
 
     /** @return array<string, mixed> */

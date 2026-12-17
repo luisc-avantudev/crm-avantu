@@ -56,6 +56,27 @@ El catálogo por tenant está en `GET /api/communications/variables` y la pantal
 - Compra: `purchase.last_date`, `purchase.next_date` (alias heredado `next_purchase_date`), `purchase.habitual_brand`, `purchase.habitual_presentation`. Las fechas salen en el idioma y zona horaria del tenant.
 - Objetos vinculados: `object.<tipo>.<campo>`. Se usa el registro vinculado al ítem de la orden y, si no hay, el más reciente de la cuenta.
 
+- Mascota (solo con el módulo `mascotas`): `pet.name`, la mascota del ítem de la orden o, si no hay, la más reciente de la cuenta.
+
+### Un solo catálogo para recorridos y campañas
+
+Las campañas mandan los datos a Bridge como columnas del CSV con nombres cortos. Cada nombre corto es un alias de una variable del catálogo (`TemplateVariables::SHORT_NAMES`), así que los dos nombres sirven en recorridos y en campañas:
+
+| Nombre corto | Variable del catálogo |
+| --- | --- |
+| `nombre` | `contact.first_name` |
+| `apellido` | `contact.last_name` |
+| `cuenta` | `account.name` |
+| `mascota` | `pet.name` |
+| `producto_habitual` | `product.name` |
+| `proxima_recompra` | `purchase.next_date` |
+| `ultima_compra` | `purchase.last_date` |
+
+- En recorridos, `{{nombre}}` se llena igual que `{{ contact.first_name }}`. El catálogo (`GET /api/communications/variables`) trae el nombre corto de cada variable en `alias`.
+- En campañas, el CRM guarda el mensaje con los nombres cortos (las columnas que recibe Bridge), y `form.<formulario>.link` del formulario de la campaña pasa a `{{enlace}}`. Una variable que ninguna columna llena se rechaza al guardar.
+- Al vincular una plantilla de WhatsApp a Bridge, una variable de Meta con nombre corto (`{{nombre}}`) se llena sola con su variable del catálogo si no se elige otra.
+- Diferencia conocida: en campañas `nombre` usa el nombre de la cuenta cuando el contacto no tiene nombre; en recorridos queda vacío.
+
 Las claves que no existen para el tenant se rechazan al guardar la plantilla. Un dato faltante se renderiza vacío.
 
 El gateway es un contrato HTTP neutral. Cada tenant debe disponer y configurar un relay compatible con su proveedor; las credenciales reales y el piloto de entrega siguen pendientes.

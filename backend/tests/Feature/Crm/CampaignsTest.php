@@ -159,6 +159,23 @@ it('explains which message variables the CRM cannot fill', function () {
         ->assertJsonPath('message', fn (string $message) => str_contains($message, 'codigo_descuento'));
 });
 
+it('accepts catalog variable names in the message and sends them as the CSV columns', function () {
+    fakeCampaignBridge($this);
+    $sms = ['name' => 'SMS', 'channel' => 'sms', 'audience' => ['quick' => []]];
+
+    $id = ($this->api)()->postJson('/api/communications/campaigns', [...$sms, 'text' => 'Hola {{ contact.first_name }}, de {{cuenta}}'])->assertCreated()->json('data.id');
+
+    expect(asTenant($this->tenant, fn () => Campaign::query()->findOrFail($id))->text)->toBe('Hola {{nombre}}, de {{cuenta}}');
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === CAMPAIGN_BRIDGE.'/campaigns' && $request['text'] === 'Hola {{nombre}}, de {{cuenta}}');
+
+    // A variable that no column fills is refused before anything reaches Bridge.
+    ($this->api)()->postJson('/api/communications/campaigns', [...$sms, 'text' => 'Precio {{product.price}} {{codigo}}'])
+        ->assertUnprocessable()->assertJsonValidationErrors('text')
+        ->assertJsonPath('errors.text.0', fn (string $error) => str_contains($error, 'product.price, codigo'));
+    // {{mascota}} only exists with the mascotas module.
+    ($this->api)()->postJson('/api/communications/campaigns', [...$sms, 'text' => 'Hola {{mascota}}'])->assertUnprocessable()->assertJsonValidationErrors('text');
+});
+
 it('refuses an empty audience and does not create anything in Bridge', function () {
     fakeCampaignBridge($this);
     ($this->api)()->postJson('/api/communications/campaigns', [...$this->form, 'audience' => ['quick' => ['one_purchase']]])

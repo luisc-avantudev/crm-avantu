@@ -3,6 +3,7 @@
 namespace App\Domain\Communications\Audience;
 
 use App\Domain\Accounts\Support\Pets;
+use App\Domain\Communications\Templates\TemplateVariables;
 use App\Domain\Forms\Actions\IssueFormLink;
 use App\Domain\Forms\Models\DataForm;
 use App\Domain\Tenancy\TenantContext;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class AudienceValues
 {
-    /** Column => label. */
+    /** Column => label. Each column is a short name of TemplateVariables::SHORT_NAMES. */
     public const COLUMNS = [
         'nombre' => 'Nombre del contacto',
         'apellido' => 'Apellido del contacto',
@@ -48,10 +49,45 @@ final class AudienceValues
         return $withLink ? [...$keys, self::LINK_COLUMN] : $keys;
     }
 
-    /** @return list<array{key: string, label: string}> */
+    /** @return list<array{key: string, label: string, variable: string|null}> each column with the catalog variable it holds */
     public static function columns(bool $withLink = false): array
     {
-        return array_map(fn (string $key): array => ['key' => $key, 'label' => self::COLUMNS[$key] ?? self::LINK_LABEL], self::keys($withLink));
+        return array_map(fn (string $key): array => [
+            'key' => $key,
+            'label' => self::COLUMNS[$key] ?? self::LINK_LABEL,
+            'variable' => TemplateVariables::SHORT_NAMES[$key] ?? null,
+        ], self::keys($withLink));
+    }
+
+    /**
+     * The campaign text with every variable written as its column, so a message can
+     * use either name ({{contact.first_name}} or {{nombre}}) and Bridge gets the column.
+     * With a form, its link variable (form.<key>.link) becomes {{enlace}}.
+     */
+    public static function toColumns(?string $text, ?string $formKey = null): ?string
+    {
+        if ($text === null) {
+            return null;
+        }
+        $columns = array_flip(TemplateVariables::SHORT_NAMES);
+
+        return preg_replace_callback(TemplateVariables::PATTERN, function (array $match) use ($columns, $formKey): string {
+            $variable = TemplateVariables::canonical($match[1]);
+            if ($formKey !== null && $variable === "form.{$formKey}.link") {
+                return '{{'.self::LINK_COLUMN.'}}';
+            }
+
+            return isset($columns[$variable]) ? '{{'.$columns[$variable].'}}' : $match[0];
+        }, $text) ?? $text;
+    }
+
+    /** @return list<string> variables of the text that no column of this campaign fills */
+    public static function unknown(string $text, ?string $formKey = null): array
+    {
+        $keys = self::keys($formKey !== null);
+        preg_match_all(TemplateVariables::PATTERN, (string) self::toColumns($text, $formKey), $matches);
+
+        return array_values(array_unique(array_filter($matches[1], fn (string $name): bool => ! in_array($name, $keys, true))));
     }
 
     /**
