@@ -53,7 +53,7 @@ final class EsuiteMapper
      * /providers row → account attributes. Null for rows without a document.
      *
      * @param  array<string, mixed>  $provider
-     * @return array{name: string, document_type: string|null, document_number: string, email: string|null, phone: string|null, zone: string|null}|null
+     * @return array{name: string, document_type: string|null, document_number: string, email: string|null, phone: string|null, zone: string|null, preferred_channel: string}|null
      */
     public function customer(array $provider): ?array
     {
@@ -70,6 +70,8 @@ final class EsuiteMapper
             'email' => $this->email($provider['contactoemail'] ?? $provider['correo'] ?? $provider['email'] ?? null),
             'phone' => $this->text($provider['telefonocelular'] ?? null) ?? $this->text($provider['celular'] ?? null) ?? $this->text($provider['telefono'] ?? null),
             'zone' => $this->text($provider['ciudad'] ?? null),
+            // eSuite does not expose the channel the customer picked: start with email.
+            'preferred_channel' => 'email',
         ];
     }
 

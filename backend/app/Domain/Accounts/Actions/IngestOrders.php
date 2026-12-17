@@ -40,6 +40,8 @@ final class IngestOrders
                         'document_number' => isset($accountInput['document_number']) ? mb_strtoupper(preg_replace('/[^[:alnum:]]/u', '', $accountInput['document_number']) ?? '') : null,
                         'email' => $accountInput['email'] ?? null,
                         'phone' => $accountInput['phone'] ?? null,
+                        // eSuite does not say how the customer prefers to be contacted: start with email.
+                        'preferred_channel' => $source === 'esuite' ? 'email' : null,
                     ]);
                 }
                 if ($account !== null) {
@@ -48,6 +50,7 @@ final class IngestOrders
                         'document_number' => $account->document_number ?: (isset($accountInput['document_number']) ? mb_strtoupper(preg_replace('/[^[:alnum:]]/u', '', $accountInput['document_number']) ?? '') : null),
                         'email' => $account->email ?: ($accountInput['email'] ?? null),
                         'phone' => $account->phone ?: ($accountInput['phone'] ?? null),
+                        'preferred_channel' => $account->preferred_channel ?: ($source === 'esuite' ? 'email' : null),
                     ], fn ($value) => $value !== null));
                 }
                 if ($account === null) {
