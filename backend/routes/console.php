@@ -5,6 +5,9 @@ use App\Domain\Accounts\Actions\RecalculateCustomRecords;
 use App\Domain\Analytics\Jobs\RefreshAnalyticsJob;
 use App\Domain\Billing\Actions\RunBilling;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
+use App\Domain\Communications\Bridge\BridgeClient;
+use App\Domain\Communications\Bridge\BridgeMessages;
+use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Campaigns\SyncCampaigns;
 use App\Domain\Demo\Actions\DeletePurchaseDemo;
 use App\Domain\Demo\Actions\LoadPurchaseDemo;
@@ -70,6 +73,15 @@ Artisan::command('campaigns:sync', function (SyncCampaigns $sync): void {
 })->purpose('Refresh the local copy of campaigns sent through Bridge (status and per-recipient results)');
 // Bridge owns campaign results; the webhook brings them sooner, this reconciles everything.
 Schedule::command('tenants:run campaigns:sync')->everyFiveMinutes()->withoutOverlapping(30)->onOneServer();
+
+Artisan::command('communications:bridge-sync', function (TenantContext $context): void {
+    $settings = BridgeSettings::of($context->getOrFail());
+    if (Feature::active('b2c') && $settings->configured()) {
+        $result = (new BridgeMessages(BridgeClient::forSettings($settings)))->syncStatuses();
+        $this->info("Journey messages through Bridge: {$result['checked']} checked, {$result['changed']} changed.");
+    }
+})->purpose('Refresh the delivery status of journey WhatsApp messages sent through Bridge');
+Schedule::command('tenants:run communications:bridge-sync')->everyFiveMinutes()->withoutOverlapping(30)->onOneServer();
 
 Artisan::command('integrations:check-stock', function (CheckStockAlerts $check): void {
     if (Feature::active('b2c')) {

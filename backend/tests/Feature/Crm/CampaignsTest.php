@@ -169,7 +169,9 @@ it('rewrites a draft: empties the recipients, sends the full draft and uploads t
     fakeCampaignBridge($this);
     $id = ($this->api)()->postJson('/api/communications/campaigns', $this->form)->assertCreated()->json('data.id');
 
-    ($this->api)()->putJson("/api/communications/campaigns/{$id}", [...$this->form, 'name' => 'Recompra navidad', 'audience' => ['holdout_percent' => 50]])->assertOk()
+    // No control group: with two accounts, which ones a 50 % control group takes depends on their ids,
+    // and it can take both, which leaves the campaign without recipients.
+    ($this->api)()->putJson("/api/communications/campaigns/{$id}", [...$this->form, 'name' => 'Recompra navidad', 'audience' => ['holdout_percent' => 0]])->assertOk()
         ->assertJsonPath('data.name', 'Recompra navidad');
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/recipients') && $request['items'] === []);
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PATCH' && $request['name'] === 'Recompra navidad');

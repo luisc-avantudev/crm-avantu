@@ -3,10 +3,14 @@
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Identity\Permissions;
+use App\Models\User;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-01 12:00:00');
@@ -167,4 +171,80 @@ it('previews with fictitious data and keeps communications to managers', functio
     actingInTenant($member, $this->tenant)->getJson('/api/communications/messages')->assertOk();
     actingInTenant($member, $this->tenant)->putJson('/api/communications/settings', ['enabled' => true, 'test_mode' => true, 'weekly_frequency_cap' => 3])->assertForbidden();
     actingInTenant($member, $this->tenant)->postJson('/api/communications/dispatch-due')->assertForbidden();
+});
+
+/** Connects Bridge (sandbox-like base URL) and links the journey template to an approved WhatsApp template. */
+function linkBridge(object $test, array $variables = ['nombre' => 'contact.first_name', 'mascota' => 'object.mascota.nombre', 'producto' => 'product.name']): TestResponse
+{
+    Sanctum::actingAs(User::factory()->superadmin()->create());
+    $test->putJson("/api/admin/tenants/{$test->tenant->id}/bridge", ['api_key' => 'ah_live_good_key_1234'])->assertOk();
+
+    return ($test->api)()->patchJson("/api/communications/templates/{$test->template}", ['bridge' => [
+        'phone_number_id' => '1098765', 'template_id' => '1234567890', 'template_name' => 'recompra_croquetas', 'language' => 'es_CO',
+        'header_text' => null, 'body' => 'Hola {{nombre}}, a {{mascota}} se le acaba {{producto}}.', 'variables' => $variables,
+    ]]);
+}
+
+it('sends journey WhatsApp messages through Bridge with the approved template', function () {
+    Sleep::fake();
+    config(['services.bridge.base_url' => 'https://bridge.avantu.tech']);
+    Http::fake([
+        'bridge.avantu.tech/api/v1/numbers' => Http::response(['items' => [['phone_number_id' => '1098765']]]),
+        'bridge.avantu.tech/api/v1/messages' => Http::response(['item' => ['id' => 'msg-1', 'status' => 'queued']], 202),
+        'bridge.avantu.tech/api/v1/messages/msg-1' => Http::response(['item' => ['id' => 'msg-1', 'status' => 'read']]),
+    ]);
+    linkBridge($this)->assertOk()
+        ->assertJsonPath('data.bridge.template_name', 'recompra_croquetas')
+        ->assertJsonPath('data.body', 'Hola {{ contact.first_name }}, a {{ object.mascota.nombre }} se le acaba {{ product.name }}.');
+    grantConsent($this);
+    // No relay configured: Bridge is enough to go live.
+    ($this->api)()->putJson('/api/communications/settings', ['enabled' => true, 'test_mode' => false, 'weekly_frequency_cap' => 3])->assertOk();
+
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk()->assertJsonPath('data.queued', 1);
+
+    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && $request->url() === 'https://bridge.avantu.tech/api/v1/messages'
+        && $request->hasHeader('Authorization', 'Bearer ah_live_good_key_1234')
+        && $request['phone_number_id'] === '1098765' && $request['to'] === '573001112233'
+        && $request['message']['template']['name'] === 'recompra_croquetas'
+        && $request['message']['template']['language'] === ['code' => 'es_CO']
+        && $request['message']['template']['components'] === [['type' => 'body', 'parameters' => [
+            ['type' => 'text', 'parameter_name' => 'nombre', 'text' => 'Ana'],
+            ['type' => 'text', 'parameter_name' => 'mascota', 'text' => 'Toby'],
+            ['type' => 'text', 'parameter_name' => 'producto', 'text' => 'Croquetas'],
+        ]]]);
+    $message = messages($this)->firstWhere('contact_id', $this->contact);
+    expect($message->status)->toBe('sent')->and($message->provider_message_id)->toBe('msg-1')
+        ->and($message->metadata['provider'])->toBe('bridge')
+        ->and($message->metadata['rendered']['body'])->toBe('Hola Ana, a Toby se le acaba Croquetas.');
+
+    $this->artisan('tenants:run communications:bridge-sync')->assertSuccessful();
+    expect(messages($this)->firstWhere('contact_id', $this->contact)->status)->toBe('delivered');
+});
+
+it('fails clearly when Bridge is connected but the WhatsApp template is not linked', function () {
+    Sleep::fake();
+    config(['services.bridge.base_url' => 'https://bridge.avantu.tech']);
+    Http::fake(['bridge.avantu.tech/api/v1/numbers' => Http::response(['items' => []]), '*' => Http::response(['message_id' => 'x'])]);
+    Sanctum::actingAs(User::factory()->superadmin()->create());
+    $this->putJson("/api/admin/tenants/{$this->tenant->id}/bridge", ['api_key' => 'ah_live_good_key_1234'])->assertOk();
+    grantConsent($this);
+    goLive($this);
+
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk();
+
+    $message = messages($this)->firstWhere('contact_id', $this->contact);
+    expect($message->status)->toBe('failed')->and($message->error)->toContain('no está vinculada');
+    Http::assertNotSent(fn (HttpRequest $request) => str_contains($request->url(), 'relay.example.com') || str_contains($request->url(), '/messages'));
+});
+
+it('validates the link to a Bridge template', function () {
+    Sleep::fake();
+    config(['services.bridge.base_url' => 'https://bridge.avantu.tech']);
+    Http::fake(['bridge.avantu.tech/api/v1/numbers' => Http::response(['items' => []])]);
+    linkBridge($this, ['nombre' => 'contact.first_name', 'mascota' => 'account.password'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['bridge.variables.mascota', 'bridge.variables.producto']);
+
+    ($this->api)()->postJson('/api/communications/templates', ['key' => 'sms', 'name' => 'SMS', 'channel' => 'sms', 'bridge' => [
+        'phone_number_id' => '1098765', 'template_name' => 'x', 'language' => 'es_CO', 'body' => 'Hola',
+    ]])->assertUnprocessable()->assertJsonValidationErrors('bridge');
 });

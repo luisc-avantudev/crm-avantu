@@ -14,15 +14,16 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $subject
  * @property string $body
  * @property bool $is_active
+ * @property array{phone_number_id: string, template_id: string|null, template_name: string, language: string, header_text: string|null, body: string, variables: array<string, string>}|null $bridge WhatsApp only: the approved Bridge template it sends, see BridgeMessages
  */
 class CommunicationTemplate extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['key', 'name', 'channel', 'subject', 'body', 'is_active'];
+    protected $fillable = ['key', 'name', 'channel', 'subject', 'body', 'is_active', 'bridge'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'bridge' => 'array'];
     }
 }

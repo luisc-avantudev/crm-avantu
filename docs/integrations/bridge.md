@@ -206,6 +206,18 @@ Bridge acepta desde el 16 de diciembre de 2026 correos con `text_format: "html"`
 - **Detalle de la campaña**: muestra el correo de ejemplo que arma Bridge con el primer destinatario (`sample.html` y `email_images` de la vista previa) o, si no hay vista previa, el diseño guardado.
 - **Almacenamiento**: `campaigns.html` (longText) guarda el diseño con sus imágenes; solo se devuelve al consultar una campaña, no en el listado. El CRM siempre envía a Bridge el HTML con data URI (los `cid:` de la limpieza solo valen para el mismo borrador).
 
+## Fase 6: recordatorios de WhatsApp por Bridge (construida)
+
+Los recordatorios de los recorridos con canal WhatsApp salen por Bridge cuando la empresa lo tiene conectado, uno por uno con `POST /api/v1/messages` (`dispatch_to_integrations: false`). Meta solo deja iniciar una conversación con una plantilla aprobada, así que el texto libre ya no sirve para WhatsApp:
+
+- Cada plantilla de WhatsApp del CRM (Comunicaciones → Recorridos automáticos → Plantillas) se vincula a una plantilla aprobada de Bridge: línea, nombre e idioma, y qué variable del CRM llena cada variable de Bridge (`communication_templates.bridge`). El texto del CRM se arma con el de Bridge, cambiando cada `{{variable}}` por la variable del CRM que la llena, para que la vista previa y el Historial de mensajes muestren lo que recibe el cliente.
+- El envío arma los `components` de Meta con parámetros con nombre para el encabezado de texto y el cuerpo. Plantillas con imagen, video o documento en el encabezado no se pueden elegir todavía; los botones con enlace variable salen con el enlace base.
+- Si al cliente le falta un dato de una variable, el mensaje queda **fallido** con el motivo (Meta no acepta parámetros vacíos). Si Bridge está conectado y la plantilla no está vinculada, también queda fallido con un mensaje claro, y no se usa el gateway genérico.
+- Un error de Bridge deja el mensaje fallido sin reintento automático (Bridge pudo haberlo tomado y un segundo envío llegaría dos veces); se reintenta desde el Historial.
+- Estado de entrega: `communications:bridge-sync` cada 5 minutos consulta `GET /messages/{id}` de los mensajes enviados en los últimos 3 días (`delivered` y `read` → entregado; `failed`, `undelivered`, `rejected`, `error`, `expired` → fallido). Los nombres de estado de Bridge no están documentados: se leen de forma tolerante.
+- Correo y SMS de recorridos siguen por el gateway genérico de Ajustes de envío: Bridge no tiene envío individual para esos canales, solo campañas.
+- El modo de prueba, el consentimiento, el tope semanal y la supresión por compra aplican igual que antes.
+
 ## Sandbox y producción
 
 - Hay dos servidores: producción `https://bridge.avantu.tech` y sandbox `https://sandbox.bridge.avantu.tech`. Las claves son de uno u otro: una clave del sandbox responde `401 API_CREDENTIAL_INVALID` en producción.
@@ -216,4 +228,4 @@ Bridge acepta desde el 16 de diciembre de 2026 correos con `text_format: "html"`
 
 ## Pendiente
 
-- Confirmar con Bridge los nombres de los estados por destinatario y la forma de `data` en los eventos (se aplican de forma tolerante).
+- Confirmar con Bridge los nombres de los estados por destinatario y la forma de `data` en los eventos (se aplican de forma tolerante), y los estados de `GET /messages/{id}`.

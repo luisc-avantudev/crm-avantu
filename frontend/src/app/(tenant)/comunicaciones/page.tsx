@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { AudienceBuilder } from "@/components/communications/AudienceBuilder";
 import { BridgeTab } from "@/components/communications/BridgeTab";
+import { type BridgeLink, BridgeTemplateLink, useBridgeConnected } from "@/components/communications/BridgeTemplateLink";
 import { CampaignsTab } from "@/components/communications/CampaignsTab";
 import { WhatsAppTemplatesTab } from "@/components/communications/WhatsAppTemplatesTab";
 import { RequirePermission } from "@/components/RequirePermission";
@@ -28,6 +29,7 @@ type Template = {
   subject: string | null;
   body: string;
   is_active: boolean;
+  bridge: BridgeLink | null;
 };
 type Journey = {
   id: number;
@@ -170,6 +172,7 @@ function Communications() {
     router.replace(next === DEFAULT_TAB ? pathname : `${pathname}?tab=${next}`, { scroll: false });
   const { tenant } = useTenantSession();
   const canManage = useCan("accounts.manage");
+  const bridgeConnected = useBridgeConnected();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [templates, setTemplates] = useState<Template[] | null>(null);
   const [journeys, setJourneys] = useState<Journey[] | null>(null);
@@ -300,12 +303,14 @@ function Communications() {
   async function saveTemplate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const bridge = form.get("bridge") ? (JSON.parse(String(form.get("bridge"))) as BridgeLink) : null;
     const body = {
       key: String(form.get("key") ?? ""),
       name: String(form.get("name") ?? ""),
       channel: String(form.get("channel") ?? ""),
       subject: String(form.get("subject") ?? "") || null,
-      body: String(form.get("body") ?? ""),
+      // A WhatsApp template linked to Bridge gets its text from Bridge.
+      ...(bridge ? { bridge } : { body: String(form.get("body") ?? ""), bridge: null }),
     };
     const editing = template !== "new" && template !== null;
     const ok = await templateAction.run(
@@ -525,6 +530,16 @@ function Communications() {
                       )}
                     </p>
                     <p className="mt-0.5 line-clamp-2 text-sm text-muted">{item.body}</p>
+                    {item.bridge && (
+                      <p className="mt-0.5 text-xs text-muted">
+                        Se envía por Bridge con la plantilla aprobada {item.bridge.template_name} ({item.bridge.language})
+                      </p>
+                    )}
+                    {!item.bridge && item.channel === "whatsapp" && bridgeConnected && (
+                      <p className="mt-0.5 text-xs text-amber-700">
+                        Sin plantilla de Bridge: sus mensajes fallarán hasta que la vincules en Editar.
+                      </p>
+                    )}
                   </div>
                   {canManage && (
                     <div className="flex shrink-0 gap-2">
@@ -1056,6 +1071,10 @@ function TemplateForm({
 }) {
   const body = useRef<HTMLTextAreaElement>(null);
   const [channel, setChannel] = useState(template?.channel ?? "whatsapp");
+  const bridgeConnected = useBridgeConnected();
+  const [bridge, setBridge] = useState<BridgeLink | null>(template?.bridge ?? null);
+  // With Bridge connected, WhatsApp reminders go out through it with an approved template.
+  const throughBridge = channel === "whatsapp" && bridgeConnected === true;
   const [variable, setVariable] = useState("");
   const options = useMemo(
     () => variables.map((item) => ({ value: item.key, label: `${GROUPS[item.group] ?? item.group} · ${item.label}` })),
@@ -1105,39 +1124,61 @@ function TemplateForm({
           <FieldError message={action.error?.field("subject")} />
         </label>
       )}
-      <label className="field sm:col-span-2">
-        Insertar variable
-        <Select
-          aria-label="Insertar variable"
-          options={[{ value: "", label: "Elige una variable…" }, ...options]}
-          value={variable}
-          onChange={insert}
-        />
-        <span className="text-xs text-muted">
-          Se inserta donde está el cursor. Si el cliente no tiene el dato, la variable queda vacía.
-        </span>
-      </label>
-      <label className="field sm:col-span-2">
-        Mensaje
-        <textarea
-          ref={body}
-          className="input min-h-40 font-mono text-sm"
-          name="body"
-          required
-          maxLength={20000}
-          defaultValue={
-            template?.body ??
-            "Hola {{ contact.first_name }}, se acerca la fecha de reponer {{ product.name }} ({{ purchase.next_date }})."
-          }
-        />
-        <FieldError message={action.error?.field("body")} />
-      </label>
+      {throughBridge && (
+        <>
+          <input type="hidden" name="bridge" value={bridge ? JSON.stringify(bridge) : ""} />
+          <BridgeTemplateLink
+            value={bridge}
+            onChange={setBridge}
+            variables={options}
+            errors={(field) => action.error?.field(field)}
+          />
+        </>
+      )}
+      {channel === "whatsapp" && bridgeConnected === null && (
+        <p className="text-sm text-muted sm:col-span-2">Consultando Bridge…</p>
+      )}
+      {!throughBridge && bridgeConnected !== null && (
+        <>
+          <label className="field sm:col-span-2">
+            Insertar variable
+            <Select
+              aria-label="Insertar variable"
+              options={[{ value: "", label: "Elige una variable…" }, ...options]}
+              value={variable}
+              onChange={insert}
+            />
+            <span className="text-xs text-muted">
+              Se inserta donde está el cursor. Si el cliente no tiene el dato, la variable queda vacía.
+            </span>
+          </label>
+          <label className="field sm:col-span-2">
+            Mensaje
+            <textarea
+              ref={body}
+              className="input min-h-40 font-mono text-sm"
+              name="body"
+              required
+              maxLength={20000}
+              defaultValue={
+                template?.body ??
+                "Hola {{ contact.first_name }}, se acerca la fecha de reponer {{ product.name }} ({{ purchase.next_date }})."
+              }
+            />
+            <FieldError message={action.error?.field("body")} />
+          </label>
+        </>
+      )}
       <div className="sm:col-span-2">
         <ModalActions error={action.error && !Object.keys(action.error.errors).length ? action.error.message : undefined}>
           <button type="button" className="btn-secondary" onClick={onCancel} disabled={action.pending}>
             Cancelar
           </button>
-          <ActionButton pending={action.pending} pendingLabel="Guardando…">
+          <ActionButton
+            pending={action.pending}
+            pendingLabel="Guardando…"
+            disabled={throughBridge && (!bridge || Object.values(bridge.variables).some((key) => !key))}
+          >
             Guardar
           </ActionButton>
         </ModalActions>

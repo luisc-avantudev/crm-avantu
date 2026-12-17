@@ -2,7 +2,13 @@
 
 namespace App\Domain\Communications\Jobs;
 
+use App\Domain\Communications\Audience\Addresses;
+use App\Domain\Communications\Bridge\BridgeClient;
+use App\Domain\Communications\Bridge\BridgeError;
+use App\Domain\Communications\Bridge\BridgeMessages;
+use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Models\CommunicationMessage;
+use App\Domain\Communications\Models\CommunicationTemplate;
 use App\Domain\Communications\Support\CommunicationSettings;
 use App\Domain\Communications\Support\SendingRules;
 use App\Domain\Communications\Templates\TemplateRenderer;
@@ -19,7 +25,8 @@ use Laravel\Pennant\Feature;
 use Throwable;
 
 /**
- * Delivers one message through the tenant's HTTP relay. Every rule is checked
+ * Delivers one message: WhatsApp through Bridge when the company has it connected
+ * (an approved template, see BridgeMessages), otherwise through the tenant's HTTP relay. Every rule is checked
  * again right before sending, because consent or purchases may have changed
  * since the message was scheduled. The tenant context comes from the job payload.
  */
@@ -43,19 +50,22 @@ class DeliverCommunicationMessage implements ShouldQueue
         if ($message === null || in_array($message->status, CommunicationMessage::FINAL, true)) {
             return;
         }
-        $settings = CommunicationSettings::of($context->getOrFail());
+        $tenant = $context->getOrFail();
+        $settings = CommunicationSettings::of($tenant);
+        $bridge = $message->channel === 'whatsapp' ? BridgeSettings::of($tenant) : null;
+        $bridge = $bridge?->configured() ? $bridge : null;
 
         // One delivery at a time per contact and channel, so two messages can't both slip under the frequency cap.
         Cache::lock("communications:{$message->tenant_id}:{$message->contact_id}:{$message->channel}", 60)
-            ->block(30, fn () => $this->deliver($message->refresh(), $settings, $rules, $renderer, $stock));
+            ->block(30, fn () => $this->deliver($message->refresh(), $settings, $rules, $renderer, $stock, $bridge));
     }
 
-    private function deliver(CommunicationMessage $message, CommunicationSettings $settings, SendingRules $rules, TemplateRenderer $renderer, StockGate $stock): void
+    private function deliver(CommunicationMessage $message, CommunicationSettings $settings, SendingRules $rules, TemplateRenderer $renderer, StockGate $stock, ?BridgeSettings $bridge): void
     {
         if (in_array($message->status, CommunicationMessage::FINAL, true)) {
             return;
         }
-        $outcome = $this->check($message, $settings, $rules);
+        $outcome = $this->check($message, $settings, $rules, $bridge);
         if ($outcome !== null) {
             $message->update($outcome);
 
@@ -77,6 +87,12 @@ class DeliverCommunicationMessage implements ShouldQueue
         $values = $renderer->valuesFor($message, [(string) $template?->subject, (string) $template?->body]);
         $subject = $renderer->render($template?->subject, $values);
         $body = $renderer->render($template?->body, $values);
+
+        if ($bridge !== null && $template !== null) {
+            $this->sendThroughBridge($message, $bridge, $template, (string) $recipient, $renderer, $values, $body);
+
+            return;
+        }
 
         try {
             $response = Http::withToken((string) ($settings->gateway['token'] ?? ''))
@@ -107,6 +123,53 @@ class DeliverCommunicationMessage implements ShouldQueue
         ]);
     }
 
+    /** @param  array<string, string>  $values */
+    private function sendThroughBridge(CommunicationMessage $message, BridgeSettings $bridge, CommunicationTemplate $template, string $recipient, TemplateRenderer $renderer, array $values, string $body): void
+    {
+        $phone = Addresses::phone($recipient);
+        if ($phone === null) {
+            $message->update(['status' => 'suppressed', 'suppression_reason' => 'missing_destination']);
+
+            return;
+        }
+        $parameters = [];
+        $missing = [];
+        foreach ((array) ($template->bridge['variables'] ?? []) as $name => $key) {
+            $parameters[$name] = trim($renderer->render('{{ '.$key.' }}', $values));
+            if ($parameters[$name] === '') {
+                $missing[] = $name;
+            }
+        }
+        // Meta rejects empty parameters: better a clear failure the team can fix than a garbled message.
+        if ($missing !== []) {
+            $message->update(['status' => 'failed', 'error' => 'El cliente no tiene datos para la variable '.implode(', ', $missing).' de la plantilla de Bridge.']);
+
+            return;
+        }
+
+        try {
+            $id = (new BridgeMessages(BridgeClient::forSettings($bridge)))->send($template, $phone, $parameters);
+        } catch (BridgeError $error) {
+            // Not retried on its own: Bridge may have taken a message whose answer was lost, and a
+            // second send would reach the customer twice. The team retries it from the history.
+            $message->update(['status' => 'failed', 'error' => mb_substr($error->getMessage(), 0, 2000)]);
+
+            return;
+        } catch (Throwable $error) {
+            $message->update(['status' => 'failed', 'error' => mb_substr($error->getMessage(), 0, 2000)]);
+
+            throw $error;
+        }
+
+        $message->update([
+            'status' => 'sent',
+            'sent_at' => now(),
+            'provider_message_id' => $id,
+            'error' => null,
+            'metadata' => [...$message->metadata, 'provider' => 'bridge', 'rendered' => ['subject' => null, 'body' => $body]],
+        ]);
+    }
+
     public function failed(?Throwable $error): void
     {
         CommunicationMessage::query()->whereKey($this->messageId)->whereNotIn('status', CommunicationMessage::FINAL)
@@ -114,7 +177,7 @@ class DeliverCommunicationMessage implements ShouldQueue
     }
 
     /** @return array<string, mixed>|null the update that stops the delivery, or null to send */
-    private function check(CommunicationMessage $message, CommunicationSettings $settings, SendingRules $rules): ?array
+    private function check(CommunicationMessage $message, CommunicationSettings $settings, SendingRules $rules, ?BridgeSettings $bridge): ?array
     {
         if ($message->journey !== null && (! $message->journey->is_active || ! $message->template?->is_active)) {
             return ['status' => 'suppressed', 'suppression_reason' => 'journey_or_template_paused'];
@@ -133,6 +196,11 @@ class DeliverCommunicationMessage implements ShouldQueue
         }
         if ($rules->recentCount($message->contact_id, $message->channel, except: $message->id, statuses: ['sent', 'delivered', 'replied']) >= $settings->weeklyCap) {
             return ['status' => 'suppressed', 'suppression_reason' => 'frequency_cap'];
+        }
+        if ($bridge !== null) {
+            return $message->template === null || empty($message->template->bridge)
+                ? ['status' => 'failed', 'error' => 'La plantilla de WhatsApp no está vinculada a una plantilla aprobada de Bridge. Edítala en Comunicaciones → Plantillas.']
+                : null;
         }
         if (! $settings->gatewayConfigured()) {
             return ['status' => 'failed', 'error' => 'Falta configurar el gateway de comunicaciones del tenant.'];
