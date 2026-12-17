@@ -5,6 +5,7 @@ namespace App\Domain\Communications\Http\Requests;
 use App\Domain\Communications\Campaigns\EmailHtml;
 use App\Domain\Communications\Models\Campaign;
 use App\Domain\Identity\Permissions;
+use App\Domain\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -40,6 +41,8 @@ class CampaignRequest extends FormRequest
             'text_format' => [$channel === 'email' ? 'sometimes' : 'prohibited', 'nullable', Rule::in(['plain', 'html'])],
             'text' => [$channel === 'whatsapp' ? 'prohibited' : ($html ? 'nullable' : 'required'), 'nullable', 'string', 'max:'.($channel === 'sms' ? self::SMS_MAX : 30000)],
             'html' => [$html ? 'required' : 'prohibited', 'nullable', 'string', 'max:'.EmailHtml::MAX_LENGTH],
+            // Data form whose personal link goes in the {{enlace}} column of each recipient.
+            'form_id' => ['sometimes', 'nullable', 'integer', Rule::exists('data_forms', 'id')->where('tenant_id', app(TenantContext::class)->id())->where('is_active', true)],
             'audience' => ['required', 'array'],
             ...AudienceRequest::filterRules('audience.'),
         ];
@@ -50,6 +53,12 @@ class CampaignRequest extends FormRequest
     {
         return [
             fn (Validator $validator) => AudienceRequest::checkConditions($validator, (array) $this->input('audience.rules.conditions', []), 'audience.'),
+            function (Validator $validator): void {
+                $texts = implode("\n", array_map(fn ($value) => is_string($value) ? $value : '', [$this->input('subject'), $this->input('text'), $this->input('html')]));
+                if ($this->input('form_id') === null && preg_match('/{{\s*enlace\s*}}/', $texts) === 1) {
+                    $validator->errors()->add('form_id', 'El mensaje usa {{enlace}}: elige el formulario al que lleva el enlace.');
+                }
+            },
             function (Validator $validator): void {
                 $html = $this->input('html');
                 if (is_string($html) && ! $validator->errors()->has('html')) {
@@ -66,7 +75,7 @@ class CampaignRequest extends FormRequest
     {
         return [
             'name' => 'nombre', 'channel' => 'canal', 'phone_number_id' => 'línea', 'template_id' => 'plantilla',
-            'smtp_profile_id' => 'remitente', 'subject' => 'asunto', 'text' => 'texto', 'html' => 'diseño del correo', 'audience' => 'población',
+            'smtp_profile_id' => 'remitente', 'subject' => 'asunto', 'text' => 'texto', 'html' => 'diseño del correo', 'audience' => 'población', 'form_id' => 'formulario',
         ];
     }
 
@@ -86,6 +95,7 @@ class CampaignRequest extends FormRequest
             'text' => $channel === 'whatsapp' ? null : ($this->validated('text') ?: null),
             'text_format' => $channel === 'email' ? ($this->validated('text_format') ?? 'plain') : null,
             'html' => $channel === 'email' && $this->validated('text_format') === 'html' ? $this->validated('html') : null,
+            'form_id' => $this->validated('form_id'),
         ];
     }
 

@@ -8,6 +8,8 @@ use App\Domain\Accounts\Models\Order;
 use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Models\Campaign;
 use App\Domain\Communications\Models\CampaignRecipient;
+use App\Domain\Forms\Models\DataForm;
+use App\Domain\Forms\Models\DataFormLink;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
@@ -116,6 +118,37 @@ it('creates the draft in Bridge, uploads the recipients and keeps the audience s
 
     ($this->api)()->getJson("/api/communications/campaigns/{$id}/recipients")->assertOk()->assertJsonPath('meta.total', 2);
     ($this->api)()->getJson('/api/communications/campaigns?channel=whatsapp')->assertOk()->assertJsonPath('data.0.id', $id);
+});
+
+it('gives each recipient their own form link in the {{enlace}} column', function () {
+    config(['app.tenant_front_url' => 'https://{tenant}.rayo.test']);
+    $this->fields[] = ['key' => 'value:enlace', 'label' => 'enlace', 'kind' => 'variable', 'required' => true];
+    fakeCampaignBridge($this);
+    $form = asTenant($this->tenant, fn () => DataForm::query()->create([
+        'key' => 'mascotas', 'name' => 'Mascotas', 'title' => 'Tus mascotas', 'account_fields' => ['email'], 'verification' => 'document_last4', 'link_days' => 15,
+    ]));
+
+    $id = ($this->api)()->postJson('/api/communications/campaigns', [...$this->form, 'form_id' => $form->id])->assertCreated()
+        ->assertJsonPath('data.form_id', $form->id)->json('data.id');
+
+    Http::assertSent(fn (HttpRequest $request) => multipartField($request, 'mode') === 'replace'
+        && json_decode((string) multipartField($request, 'mapping'), true) === ['phone_number' => 0, 'value:nombre' => 1, 'value:enlace' => 7]);
+    $links = asTenant($this->tenant, fn () => DataFormLink::query()->orderBy('account_id')->get());
+    expect($links)->toHaveCount(2)
+        ->and($links->pluck('campaign_id')->unique()->all())->toBe([$id])
+        ->and($links[0]->token)->not->toBe($links[1]->token);
+    $snapshot = asTenant($this->tenant, fn () => CampaignRecipient::query()->orderBy('row_number')->get());
+    expect($snapshot->first()->values['enlace'])->toBe('https://pets.rayo.test/f/'.$links[0]->token);
+    $campaign = asTenant($this->tenant, fn () => Campaign::query()->findOrFail($id));
+    expect(Storage::disk('local')->get((string) $campaign->csv_path))->toContain('https://pets.rayo.test/f/'.$links[1]->token);
+
+    // Saving again keeps the same personal links.
+    ($this->api)()->putJson("/api/communications/campaigns/{$id}", [...$this->form, 'form_id' => $form->id])->assertOk();
+    expect(asTenant($this->tenant, fn () => DataFormLink::query()->count()))->toBe(2);
+
+    // {{enlace}} needs a form.
+    ($this->api)()->postJson('/api/communications/campaigns', ['name' => 'SMS', 'channel' => 'sms', 'text' => 'Registra tu mascota: {{enlace}}', 'audience' => ['quick' => []]])
+        ->assertUnprocessable()->assertJsonValidationErrors('form_id');
 });
 
 it('explains which message variables the CRM cannot fill', function () {

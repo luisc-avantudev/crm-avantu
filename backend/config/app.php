@@ -55,6 +55,12 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+    | Address of a tenant's front, with {tenant} in place of its slug. Personal
+    | links sent to customers (data forms) open there. See docs/formularios.md.
+    */
+    'tenant_front_url' => env('FRONTEND_TENANT_URL', 'http://{tenant}.'.env('FRONTEND_ROOT_DOMAIN', 'localhost').':3000'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

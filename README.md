@@ -353,6 +353,7 @@ Cada módulo se activa por plan o por tenant con Pennant. El superadmin puede ac
 - **Objetos personalizados** (Mascota, Vehículo, Paciente…).
 - **Automatizaciones y journeys** con reglas.
 - **Plantillas** de mensajes.
+- **Formularios con enlace personal** ("enlaces mágicos"): el cliente completa los datos que faltan (por ejemplo sus mascotas) y se guardan en su cuenta. Ver `docs/formularios.md`.
 - **API pública y webhooks.**
 
 ### Módulo B2C / Retail y recurrencia
@@ -467,6 +468,8 @@ Puntajes, primera versión por reglas (configurables por tenant):
 | `journey_enrollments` | `journey_id`, `account_id`, `contact_id`, `state`, `next_run_at` |
 | `message_log` | `contact_id`, `channel`, `template_id`, `status`, `sent_at`, `delivered_at`, `replied_at` |
 | `engagement_outcomes` | `account_id`, `user_id`, `result` (compró, aplazó, compró en otro lugar, no lo necesita, rechazó), `notes` |
+| `data_forms` | `key`, `name`, `title`, `account_fields JSONB`, `object_type_id`, `object_fields JSONB`, `verification`, `link_days`, `is_active` |
+| `data_form_links` | `form_id`, `account_id`, `token`, `source`, `campaign_id`, `message_id`, `expires_at`, `opened_at`, `submitted_at`, `failed_attempts`, `locked_at`, `revoked_at` |
 
 ### Integraciones
 

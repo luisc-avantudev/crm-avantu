@@ -3,6 +3,8 @@
 namespace App\Domain\Communications\Audience;
 
 use App\Domain\Accounts\Support\Pets;
+use App\Domain\Forms\Actions\IssueFormLink;
+use App\Domain\Forms\Models\DataForm;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -24,30 +26,40 @@ final class AudienceValues
         'ultima_compra' => 'Fecha de la última compra',
     ];
 
-    public function __construct(private readonly TenantContext $context) {}
+    /**
+     * Column with each recipient's personal link to the campaign's data form. Only
+     * present when the campaign has a form; the link identifies the account.
+     */
+    public const LINK_COLUMN = 'enlace';
+
+    public const LINK_LABEL = 'Enlace personal al formulario de la campaña';
+
+    public function __construct(private readonly TenantContext $context, private readonly IssueFormLink $links) {}
 
     /** Columns that need the mascotas module. */
     public const PET_COLUMNS = ['mascota'];
 
-    /** @return list<string> the columns of the tenant in context */
-    public static function keys(): array
+    /** @return list<string> the columns of the tenant in context (plus the form link when there is a form) */
+    public static function keys(bool $withLink = false): array
     {
         $pets = Pets::enabled();
+        $keys = array_values(array_filter(array_keys(self::COLUMNS), fn (string $key): bool => $pets || ! in_array($key, self::PET_COLUMNS, true)));
 
-        return array_values(array_filter(array_keys(self::COLUMNS), fn (string $key): bool => $pets || ! in_array($key, self::PET_COLUMNS, true)));
+        return $withLink ? [...$keys, self::LINK_COLUMN] : $keys;
     }
 
     /** @return list<array{key: string, label: string}> */
-    public static function columns(): array
+    public static function columns(bool $withLink = false): array
     {
-        return array_map(fn (string $key): array => ['key' => $key, 'label' => self::COLUMNS[$key]], self::keys());
+        return array_map(fn (string $key): array => ['key' => $key, 'label' => self::COLUMNS[$key] ?? self::LINK_LABEL], self::keys($withLink));
     }
 
     /**
      * @param  list<array{account_id: int, account_name: string, contact_id: int, contact_name: string, address: string}>  $rows
+     * @param  DataForm|null  $form  the campaign's data form: adds each account's personal link (made if needed)
      * @return list<array<string, string>> values for each row, in the same order
      */
-    public function for(array $rows): array
+    public function for(array $rows, ?DataForm $form = null, ?int $campaignId = null): array
     {
         if ($rows === []) {
             return [];
@@ -76,9 +88,17 @@ final class AudienceValues
             ->selectRaw('DISTINCT ON (account_product_cycles.account_id) account_product_cycles.account_id, products.name, account_product_cycles.next_estimated_at')
             ->get()->keyBy('account_id');
 
-        $keys = self::keys();
+        $keys = self::keys($form !== null);
+        $links = [];
+        if ($form !== null) {
+            $owners = [];
+            foreach ($rows as $row) {
+                $owners[$row['account_id']] ??= $row['contact_id'];
+            }
+            $links = $this->links->many($form, $owners, 'campaign', $campaignId);
+        }
 
-        return array_map(function (array $row) use ($contacts, $lastOrders, $pets, $cycles, $keys): array {
+        return array_map(function (array $row) use ($contacts, $lastOrders, $pets, $cycles, $keys, $links): array {
             $contact = $contacts->get($row['contact_id']);
             $cycle = $cycles->get($row['account_id']);
 
@@ -90,6 +110,7 @@ final class AudienceValues
                 'producto_habitual' => (string) ($cycle->name ?? ''),
                 'proxima_recompra' => $this->date($cycle->next_estimated_at ?? null),
                 'ultima_compra' => $this->date($lastOrders->get($row['account_id'])),
+                self::LINK_COLUMN => $links[$row['account_id']] ?? '',
             ];
 
             return array_intersect_key($values, array_flip($keys));
