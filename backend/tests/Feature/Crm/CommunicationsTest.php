@@ -287,6 +287,34 @@ it('fills a Bridge variable named like a short name by itself and stores aliases
         ->assertJsonPath('data.body', 'Hola {{ contact.first_name }}, a {{ object.mascota.nombre }} se le acaba {{ product.name }}.');
 });
 
+it('saves the variables once per Bridge template and reuses them in the next journey', function () {
+    Sleep::fake();
+    config(['services.bridge.base_url' => 'https://bridge.avantu.tech']);
+    Http::fake(['bridge.avantu.tech/api/v1/numbers' => Http::response(['items' => []])]);
+    linkBridge($this)->assertOk();
+
+    ($this->api)()->getJson('/api/communications/bridge/templates/1234567890/variables')->assertOk()
+        ->assertJsonPath('data.variables', ['nombre' => 'contact.first_name', 'mascota' => 'object.mascota.nombre', 'producto' => 'product.name']);
+
+    // Another journey message linking the same template needs no variables.
+    $other = ($this->api)()->postJson('/api/communications/templates', ['key' => 'otra', 'name' => 'Otra', 'channel' => 'whatsapp', 'body' => 'x'])->json('data.id');
+    ($this->api)()->patchJson("/api/communications/templates/{$other}", ['bridge' => [
+        'phone_number_id' => '1098765', 'template_id' => '1234567890', 'template_name' => 'recompra_croquetas', 'language' => 'es_CO',
+        'header_text' => null, 'body' => 'Hola {{nombre}}, a {{mascota}} se le acaba {{producto}}.', 'variables' => [],
+    ]])->assertOk()->assertJsonPath('data.bridge.variables.producto', 'product.name');
+
+    // Saved from Plantillas, with catalog names or aliases; unknown data is refused.
+    $save = fn (array $variables) => ($this->api)()->putJson('/api/communications/bridge/templates/1234567890/variables', [
+        'phone_number_id' => '1098765', 'template_name' => 'recompra_croquetas', 'language' => 'es_CO', 'variables' => $variables,
+    ]);
+    $save(['producto' => 'ultima_compra'])->assertOk()->assertJsonPath('data.variables.producto', 'purchase.last_date')
+        ->assertJsonPath('data.variables.nombre', 'contact.first_name');
+    $save(['producto' => 'account.password'])->assertUnprocessable()->assertJsonValidationErrors('variables.producto');
+    actingInTenant(memberOf($this->tenant), $this->tenant)->putJson('/api/communications/bridge/templates/1234567890/variables', [
+        'phone_number_id' => '1098765', 'template_name' => 'x', 'language' => 'es', 'variables' => [],
+    ])->assertForbidden();
+});
+
 it('validates the link to a Bridge template', function () {
     Sleep::fake();
     config(['services.bridge.base_url' => 'https://bridge.avantu.tech']);

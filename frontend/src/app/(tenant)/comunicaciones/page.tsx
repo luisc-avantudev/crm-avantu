@@ -65,7 +65,7 @@ type Settings = {
   from: string | null;
   webhook_configured: boolean;
 };
-type Variable = { key: string; label: string; group: string };
+type Variable = { key: string; label: string; group: string; alias?: string | null };
 type Preview = { channel: string; subject: string | null; body: string };
 type Named = { id: number; name: string };
 type Option = { value: string; label: string };
@@ -1162,6 +1162,7 @@ function TemplateForm({
             value={bridge}
             onChange={setBridge}
             variables={options}
+            aliases={Object.fromEntries(variables.filter((item) => item.alias).map((item) => [item.alias as string, item.key]))}
             errors={(field) => action.error?.field(field)}
           />
         </>

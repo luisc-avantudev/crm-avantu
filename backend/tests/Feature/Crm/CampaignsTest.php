@@ -9,6 +9,7 @@ use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Models\Campaign;
 use App\Domain\Communications\Models\CampaignRecipient;
 use App\Domain\Communications\Models\CommunicationTemplate;
+use App\Domain\Communications\Models\WhatsAppTemplateVariables;
 use App\Domain\Forms\Models\DataForm;
 use App\Domain\Forms\Models\DataFormLink;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -196,6 +197,20 @@ it('remembers the CRM template an SMS campaign started from, of the same channel
     asTenant($this->tenant, fn () => $sms->delete());
     $campaign = asTenant($this->tenant, fn () => Campaign::query()->findOrFail($id));
     expect($campaign->message_template_id)->toBeNull()->and($campaign->text)->toBe('Hola {{nombre}}');
+});
+
+it('fills a WhatsApp variable named otherwise with the CRM variable saved for the template', function () {
+    $this->fields[] = ['key' => 'value:cliente', 'label' => 'cliente', 'kind' => 'variable', 'required' => true];
+    fakeCampaignBridge($this);
+    asTenant($this->tenant, fn () => WhatsAppTemplateVariables::remember(
+        ['phone_number_id' => '1098765', 'template_id' => '5551234', 'template_name' => 'recompra_navidad', 'language' => 'es_CO'],
+        ['cliente' => 'account.name'],
+    ));
+    ($this->api)()->postJson('/api/communications/campaigns', $this->form)->assertCreated();
+
+    // {{cliente}} goes in the `cuenta` column (the fourth of the file).
+    Http::assertSent(fn (HttpRequest $request) => multipartField($request, 'mode') === 'replace'
+        && json_decode((string) multipartField($request, 'mapping'), true) === ['phone_number' => 0, 'value:nombre' => 1, 'value:cliente' => 3]);
 });
 
 it('refuses an empty audience and does not create anything in Bridge', function () {

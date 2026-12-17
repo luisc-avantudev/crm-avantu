@@ -7,11 +7,14 @@ use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Bridge\WhatsAppTemplate;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Http\Requests\BridgeTemplateRequest;
+use App\Domain\Communications\Models\WhatsAppTemplateVariables;
+use App\Domain\Communications\Templates\TemplateVariables;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * WhatsApp templates of the company's lines, managed in Meta through Bridge.
@@ -114,6 +117,46 @@ class BridgeTemplateController extends Controller
         ], (string) $file->get(), $file->getClientOriginalName());
 
         return response()->json(['data' => ['handle' => (string) ($json['handle'] ?? '')]]);
+    }
+
+    /** Which CRM variable fills each variable of the template, as saved for journeys and campaigns. */
+    public function variables(string $template): JsonResponse
+    {
+        $this->guard();
+        $saved = WhatsAppTemplateVariables::query()->where('template_id', $template)->first();
+
+        return response()->json(['data' => ['template_id' => $template, 'variables' => (object) ($saved->variables ?? [])]]);
+    }
+
+    /**
+     * Saves which CRM variable fills each variable of the template. Journeys that link it
+     * start from these, and campaigns that send it fill each one from its CSV column.
+     */
+    public function saveVariables(Request $request, TemplateVariables $catalog, string $template): JsonResponse
+    {
+        $this->guard(manage: true);
+        $data = $request->validate([
+            'phone_number_id' => self::LINE,
+            'template_name' => ['required', 'string', 'max:255'],
+            'language' => ['required', 'string', 'max:20'],
+            'variables' => ['present', 'array'],
+            'variables.*' => ['nullable', 'string', 'max:120'],
+        ]);
+        $known = array_column($catalog->catalog(), 'key');
+        foreach ((array) $data['variables'] as $name => $key) {
+            if (! is_string($name) || preg_match('/^[a-z][a-z0-9_]*$/', $name) !== 1) {
+                throw ValidationException::withMessages(['variables' => "La variable {$name} no es una variable de Meta válida."]);
+            }
+            if (filled($key) && ! in_array(TemplateVariables::canonical((string) $key), $known, true)) {
+                throw ValidationException::withMessages(["variables.{$name}" => "Elige qué dato del CRM llena la variable {$name}."]);
+            }
+        }
+        $saved = WhatsAppTemplateVariables::remember(
+            ['phone_number_id' => $data['phone_number_id'], 'template_id' => $template, 'template_name' => $data['template_name'], 'language' => $data['language']],
+            array_map(fn ($key): string => (string) $key, (array) $data['variables']),
+        );
+
+        return response()->json(['data' => ['template_id' => $template, 'variables' => (object) $saved->variables]]);
     }
 
     /** State of a Bridge job (template create, edit, delete or sync). */

@@ -6,6 +6,7 @@ use App\Domain\Communications\Bridge\BridgeMessages;
 use App\Domain\Communications\Bridge\WhatsAppTemplate;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Models\CommunicationTemplate;
+use App\Domain\Communications\Models\WhatsAppTemplateVariables;
 use App\Domain\Communications\Support\CommunicationSettings;
 use App\Domain\Communications\Templates\TemplateVariables;
 use App\Domain\Tenancy\TenantContext;
@@ -112,7 +113,10 @@ class CommunicationTemplateController extends Controller
         }
         $bridge = $data['bridge'];
         $names = WhatsAppTemplate::variables(((string) ($bridge['header_text'] ?? '')).' '.$bridge['body']);
-        $mapping = array_map(fn ($key): string => TemplateVariables::canonical((string) $key), (array) ($bridge['variables'] ?? []));
+        $mapping = array_filter(array_map(fn ($key): string => TemplateVariables::canonical((string) $key), (array) ($bridge['variables'] ?? [])), fn (string $key): bool => $key !== '');
+        $templateId = isset($bridge['template_id']) ? (string) $bridge['template_id'] : null;
+        // What was saved for this template (by another journey or a campaign) fills the rest.
+        $mapping += WhatsAppTemplateVariables::of($templateId);
         $known = array_column($variables->catalog(), 'key');
         $errors = [];
         foreach ($names as $name) {
@@ -137,6 +141,12 @@ class CommunicationTemplateController extends Controller
             'body' => (string) $bridge['body'],
             'variables' => $mapping,
         ];
+        if ($templateId !== null) {
+            WhatsAppTemplateVariables::remember(
+                ['phone_number_id' => $data['bridge']['phone_number_id'], 'template_id' => $templateId, 'template_name' => $data['bridge']['template_name'], 'language' => $data['bridge']['language']],
+                $mapping,
+            );
+        }
         $header = $data['bridge']['header_text'];
         $data['body'] = ($header !== null ? BridgeMessages::crmBody($header, $mapping)."\n\n" : '').BridgeMessages::crmBody($data['bridge']['body'], $mapping);
         $data['subject'] = null;

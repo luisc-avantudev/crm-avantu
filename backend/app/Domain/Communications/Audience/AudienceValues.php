@@ -81,6 +81,14 @@ final class AudienceValues
         }, $text) ?? $text;
     }
 
+    /** The column that carries a catalog variable (or its alias), if any. */
+    public static function column(string $variable, ?string $formKey = null): ?string
+    {
+        $text = (string) self::toColumns('{{'.$variable.'}}', $formKey);
+
+        return preg_match('/^{{([a-z0-9_]+)}}$/', $text, $match) === 1 && in_array($match[1], [...array_keys(self::COLUMNS), self::LINK_COLUMN], true) ? $match[1] : null;
+    }
+
     /** @return list<string> variables of the text that no column of this campaign fills */
     public static function unknown(string $text, ?string $formKey = null): array
     {
