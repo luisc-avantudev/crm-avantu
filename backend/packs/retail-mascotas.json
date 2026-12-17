@@ -5,6 +5,7 @@
     "version": 1,
     "requires_modules": ["b2c"],
     "optional_modules": ["b2b", "analytics"],
+    "enables_modules": ["mascotas"],
     "recommended_plan": "growth",
     "highlights": [
         "Objeto Mascota con especie, raza, tamaño, nacimiento, edad, etapa de vida calculada y necesidades",

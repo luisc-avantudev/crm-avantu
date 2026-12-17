@@ -331,7 +331,7 @@ Con eso, cada motor se escribe una sola vez y sirve para ambos modelos:
 
 ## 8. Módulos
 
-Cada módulo se activa por plan o por tenant con Pennant.
+Cada módulo se activa por plan o por tenant con Pennant. El superadmin puede activar o desactivar cualquier módulo para una empresa en **Empresas → Módulos** («Según el plan», «Activado» o «Desactivado»; queda en `tenants.features`). El módulo **Mascotas** (`mascotas`) no está en ningún plan: lo prende el paquete Retail mascotas y trae los filtros de especie y etapa de vida, los filtros rápidos de perro, gato, cachorros y mayores y la variable `{{mascota}}` de Comunicaciones. Apagar un módulo oculta sus funciones, no borra datos.
 
 ### Plataforma (siempre activa)
 - **Tenants:** plan, estado (activo, suspendido, prueba), límites, configuración regional (moneda, zona horaria, idioma).

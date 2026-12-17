@@ -2,6 +2,8 @@
 
 namespace App\Domain\Communications\Audience;
 
+use App\Domain\Accounts\Support\Pets;
+
 /**
  * One-click audience filters. Chips of the same group are combined with OR
  * (dog or cat owners), different groups with AND.
@@ -46,12 +48,24 @@ final class QuickFilters
 
     public const LIFE_STAGES = ['puppies' => 'Cachorro', 'seniors' => 'Senior'];
 
+    /** Groups that need the mascotas module. */
+    public const PET_GROUPS = ['species', 'life_stage'];
+
+    /** Whether the chip is available to the tenant in context. */
+    public static function available(string $key): bool
+    {
+        return isset(self::DEFINITIONS[$key])
+            && (! in_array(self::DEFINITIONS[$key]['group'], self::PET_GROUPS, true) || Pets::enabled());
+    }
+
     /** @return list<array{key: string, label: string, description: string, group: string}> */
     public static function catalog(): array
     {
         $catalog = [];
         foreach (self::DEFINITIONS as $key => $definition) {
-            $catalog[] = ['key' => $key, ...$definition];
+            if (self::available($key)) {
+                $catalog[] = ['key' => $key, ...$definition];
+            }
         }
 
         return $catalog;
@@ -65,7 +79,7 @@ final class QuickFilters
     {
         $groups = [];
         foreach ($keys as $key) {
-            if (isset(self::DEFINITIONS[$key])) {
+            if (self::available($key)) {
                 $groups[self::DEFINITIONS[$key]['group']][] = $key;
             }
         }

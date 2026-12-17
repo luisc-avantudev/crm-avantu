@@ -12349,7 +12349,8 @@
                                 "enum": [
                                     "b2c",
                                     "b2b",
-                                    "analytics"
+                                    "analytics",
+                                    "mascotas"
                                 ]
                             }
                         }
@@ -12364,7 +12365,8 @@
                                 "enum": [
                                     "b2c",
                                     "b2b",
-                                    "analytics"
+                                    "analytics",
+                                    "mascotas"
                                 ]
                             }
                         }
@@ -18418,7 +18420,8 @@
                                 "enum": [
                                     "b2c",
                                     "b2b",
-                                    "analytics"
+                                    "analytics",
+                                    "mascotas"
                                 ]
                             }
                         }
@@ -18433,7 +18436,8 @@
                                 "enum": [
                                     "b2c",
                                     "b2b",
-                                    "analytics"
+                                    "analytics",
+                                    "mascotas"
                                 ]
                             }
                         }
@@ -25550,6 +25554,10 @@
                                         "data": {
                                             "type": "object",
                                             "properties": {
+                                                "pets": {
+                                                    "type": "boolean",
+                                                    "description": "Whether the tenant has the mascotas module (species, life stage, {{mascota}})."
+                                                },
                                                 "quick": {
                                                     "type": "array",
                                                     "items": {
@@ -25634,6 +25642,7 @@
                                                 }
                                             },
                                             "required": [
+                                                "pets",
                                                 "quick",
                                                 "species",
                                                 "life_stages",
@@ -29320,7 +29329,8 @@
                             "enum": [
                                 "b2c",
                                 "b2b",
-                                "analytics"
+                                "analytics",
+                                "mascotas"
                             ]
                         }
                     },
@@ -29331,7 +29341,8 @@
                             "enum": [
                                 "b2c",
                                 "b2b",
-                                "analytics"
+                                "analytics",
+                                "mascotas"
                             ]
                         }
                     },
@@ -33073,6 +33084,12 @@
                                 ]
                             },
                             "analytics": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "mascotas": {
                                 "type": [
                                     "boolean",
                                     "null"

@@ -108,7 +108,7 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = { open: "Pen
 
 export const CYCLE_LABELS: Record<BillingCycle, string> = { monthly: "Mensual", yearly: "Anual" };
 
-export const MODULE_LABELS: Record<string, string> = { b2c: "B2C", b2b: "B2B", analytics: "Analítica" };
+export const MODULE_LABELS: Record<string, string> = { b2c: "B2C", b2b: "B2B", analytics: "Analítica", mascotas: "Mascotas" };
 
 /** Label and tone of an invoice, where an open invoice past its due date shows as overdue. */
 export function invoiceBadge(invoice: Pick<Invoice, "status" | "overdue">): { label: string; tone: string } {

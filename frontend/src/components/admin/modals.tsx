@@ -9,7 +9,16 @@ import { Modal, ModalActions } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
 import { formatDate, formatMoney } from "@/lib/format";
-import { type Billing, calendarDate, CYCLE_LABELS, type Invoice, type PackSummary, type PlanCatalogEntry, plansForPack } from "@/lib/saas";
+import {
+  type Billing,
+  calendarDate,
+  CYCLE_LABELS,
+  type Invoice,
+  MODULE_LABELS,
+  type PackSummary,
+  type PlanCatalogEntry,
+  plansForPack,
+} from "@/lib/saas";
 import { useAction } from "@/lib/useAction";
 
 import { REGIONAL, type Tenant } from "./data";
@@ -364,5 +373,151 @@ export function BridgeModal({ tenant, onClose }: { tenant: Tenant | null; onClos
         </div>
       )}
     </Modal>
+  );
+}
+
+type ModuleChoice = "plan" | "on" | "off";
+
+const MODULE_HELP: Record<string, string> = {
+  b2c: "Recompra, inteligencia de compra, segmentos, comunicaciones y bandeja comercial.",
+  b2b: "Ventas: oportunidades, leads, cotizaciones y listas de precio.",
+  analytics: "Analítica, grupos de control y reporte incremental.",
+  mascotas: "Filtros de especie y etapa de vida, filtros rápidos de perro, gato, cachorros y mayores, y la variable {{mascota}} en las campañas.",
+};
+
+const CHOICES: { value: ModuleChoice; label: string }[] = [
+  { value: "plan", label: "Según el plan" },
+  { value: "on", label: "Activado" },
+  { value: "off", label: "Desactivado" },
+];
+
+/**
+ * A company's modules: each follows its plan unless the platform administrator
+ * turns it on or off for this company (the `features` override).
+ */
+export function ModulesModal({
+  tenant,
+  modules,
+  plans,
+  onClose,
+  onSaved,
+}: {
+  tenant: Tenant | null;
+  modules: string[];
+  plans: PlanCatalogEntry[];
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const saving = useAction();
+
+  return (
+    <Modal
+      open={tenant !== null}
+      onClose={() => {
+        onClose();
+        saving.clearError();
+      }}
+      busy={saving.pending}
+      title={tenant ? `Módulos de ${tenant.name}` : "Módulos"}
+      description="Cada módulo sigue lo que incluye el plan, salvo que lo actives o desactives solo para esta empresa. Desactivar un módulo oculta sus funciones; no borra datos."
+    >
+      {tenant && (
+        <ModulesForm key={tenant.id} tenant={tenant} modules={modules} plans={plans} saving={saving} onClose={onClose} onSaved={onSaved} />
+      )}
+    </Modal>
+  );
+}
+
+function ModulesForm({
+  tenant,
+  modules,
+  plans,
+  saving,
+  onClose,
+  onSaved,
+}: {
+  tenant: Tenant;
+  modules: string[];
+  plans: PlanCatalogEntry[];
+  saving: ReturnType<typeof useAction>;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [choices, setChoices] = useState<Record<string, ModuleChoice>>(() => {
+    const features = tenant.features ?? {};
+    return Object.fromEntries(modules.map((module) => [module, module in features ? (features[module] ? "on" : "off") : "plan"]));
+  });
+  const planModules = plans.find((plan) => plan.key === tenant.plan)?.modules ?? [];
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const features = Object.fromEntries(
+      Object.entries(choices)
+        .filter(([, choice]) => choice !== "plan")
+        .map(([module, choice]) => [module, choice === "on"]),
+    );
+    const ok = await saving.run(
+      async () => {
+        await requestApi(`/admin/tenants/${tenant.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ features: Object.keys(features).length > 0 ? features : null }),
+        });
+      },
+      { success: `Módulos de ${tenant.name} actualizados.`, fallback: "No se pudieron guardar los módulos." },
+    );
+    if (ok) {
+      onClose();
+      await onSaved();
+    }
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={save}>
+      <ul className="divide-y divide-line rounded-lg border border-line">
+        {modules.map((module) => {
+          const inPlan = planModules.includes(module);
+          const choice = choices[module] ?? "plan";
+          const active = choice === "plan" ? inPlan : choice === "on";
+          return (
+            <li key={module} className="space-y-2 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium text-ink">{MODULE_LABELS[module] ?? module}</p>
+                  <p className="text-xs text-muted">{MODULE_HELP[module] ?? ""}</p>
+                </div>
+                <span className={`badge shrink-0 ${active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                  {active ? "Activo" : "Inactivo"}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Módulo ${MODULE_LABELS[module] ?? module}`}>
+                {CHOICES.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={choice === option.value}
+                    disabled={saving.pending}
+                    onClick={() => setChoices((current) => ({ ...current, [module]: option.value }))}
+                    className={`rounded-full border px-3 py-1 text-sm transition ${
+                      choice === option.value ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-ink hover:border-brand-300"
+                    }`}
+                  >
+                    {option.value === "plan" ? `${option.label} (${inPlan ? "incluido" : "no incluido"})` : option.label}
+                  </button>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <ModalActions error={saving.error?.message ?? null}>
+        <button type="button" className="btn-secondary" disabled={saving.pending} onClick={onClose}>
+          Cancelar
+        </button>
+        <ActionButton type="submit" pending={saving.pending} pendingLabel="Guardando…">
+          Guardar módulos
+        </ActionButton>
+      </ModalActions>
+    </form>
   );
 }

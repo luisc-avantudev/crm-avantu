@@ -23,10 +23,11 @@ final class AudienceCsv
         if ($stream === false) {
             throw new \RuntimeException('No se pudo generar el CSV.');
         }
-        fputcsv($stream, [self::addressColumn($result->channel), ...array_keys(AudienceValues::COLUMNS)], escape: '');
+        $columns = AudienceValues::keys();
+        fputcsv($stream, [self::addressColumn($result->channel), ...$columns], escape: '');
         foreach (array_chunk($result->recipients, 1000) as $chunk) {
             foreach ($this->values->for($chunk) as $index => $values) {
-                fputcsv($stream, [$chunk[$index]['address'], ...array_map(fn (string $key): string => $this->safe($values[$key] ?? ''), array_keys(AudienceValues::COLUMNS))], escape: '');
+                fputcsv($stream, [$chunk[$index]['address'], ...array_map(fn (string $key): string => $this->safe($values[$key] ?? ''), $columns)], escape: '');
             }
         }
         rewind($stream);

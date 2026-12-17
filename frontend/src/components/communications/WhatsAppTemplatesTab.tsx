@@ -587,7 +587,7 @@ function TemplateForm({
             maxLength={1024}
             value={draft.body}
             onChange={(event) => set("body", event.target.value)}
-            placeholder="Hola {{nombre}}, a {{mascota}} se le está acabando el alimento. ¿Te lo enviamos?"
+            placeholder="Hola {{nombre}}, ya casi se te acaba {{producto_habitual}}. ¿Te lo enviamos?"
           />
           <span className="text-xs text-muted">{draft.body.length} / 1024 caracteres</span>
           <FieldError message={field("body")} />

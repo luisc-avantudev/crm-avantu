@@ -16,7 +16,7 @@ use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-01 12:00:00');
-    $this->tenant = createTenant(['slug' => 'pets', 'plan' => 'growth']);
+    $this->tenant = createTenant(['slug' => 'pets', 'plan' => 'growth', 'features' => ['mascotas' => true]]);
     $this->owner = ownerOf($this->tenant);
     $this->api = fn () => actingInTenant($this->owner, $this->tenant);
 
@@ -164,4 +164,27 @@ it('never mixes in accounts from another company', function () {
     $data = audience($this)->assertOk()->json('data');
     expect($data['matched'])->toBe(9)->and(collect($data['sample'])->pluck('account_name'))->not->toContain('Ajena');
     expect(($this->api)()->getJson('/api/communications/audience/options')->assertOk()->json('data.species'))->toBe(['Gato', 'Perro']);
+});
+
+it('leaves out the pets filters and the mascota column without the mascotas module', function () {
+    $this->tenant->update(['features' => null]);
+    $names = fn (array $filters): array => collect(audience($this, $filters)->assertOk()->json('data.sample'))->pluck('account_name')->sort()->values()->all();
+    $all = $names([]);
+
+    $options = ($this->api)()->getJson('/api/communications/audience/options')->assertOk()->json('data');
+    expect($options['pets'])->toBeFalse()
+        ->and($options['species'])->toBe([])
+        ->and($options['life_stages'])->toBe([])
+        ->and(collect($options['quick'])->pluck('key')->all())->not->toContain('dog_owners', 'cat_owners', 'puppies', 'seniors')
+        ->and(collect($options['columns'])->pluck('key')->all())->not->toContain('mascota');
+
+    // Species, life stage and pet chips are ignored instead of filtering everyone out.
+    expect($names(['quick' => ['dog_owners'], 'species' => ['Perro'], 'life_stages' => ['Cachorro']]))->toBe($all);
+
+    $ana = collect(audience($this)->json('data.sample'))->firstWhere('account_name', 'Ana completa');
+    expect($ana['values'])->not->toHaveKey('mascota');
+
+    $csv = ($this->api)()->post('/api/communications/audience/csv', ['channel' => 'whatsapp'])->assertOk()->getContent();
+    expect(str_getcsv(explode("\n", (string) $csv)[0], escape: ''))
+        ->toBe(['phone_number', 'nombre', 'apellido', 'cuenta', 'producto_habitual', 'proxima_recompra', 'ultima_compra']);
 });

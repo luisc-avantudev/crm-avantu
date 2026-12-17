@@ -28,6 +28,8 @@ export type AudienceFilters = {
 };
 type QuickFilter = { key: string; label: string; description: string; group: string };
 type Options = {
+  /** The company has the Mascotas module: species, life stage and {{mascota}}. */
+  pets: boolean;
   quick: QuickFilter[];
   species: string[];
   life_stages: string[];
@@ -258,6 +260,7 @@ export function AudienceBuilder({
     });
   const toOptions = (values: string[]) => values.map((item) => ({ value: item, label: item }));
   const addressLabel = filters.channel === "email" ? "Correo" : "Celular";
+  const pets = options?.pets === true;
   const columns =
     options?.columns.filter((column) => column.key !== "nombre" && column.key !== "apellido" && column.key !== "cuenta") ?? [];
 
@@ -296,8 +299,9 @@ export function AudienceBuilder({
       <div>
         <dt className="font-medium text-ink">El CSV</dt>
         <dd>
-          Trae el {addressLabel.toLowerCase()} y una columna por dato personal (nombre, mascota, producto, fechas) para las
-          variables del mensaje. El grupo de control no va en el archivo.
+          Trae el {addressLabel.toLowerCase()} y una columna por dato personal (
+          {pets ? "nombre, mascota, producto, fechas" : "nombre, producto, fechas"}) para las variables del mensaje. El grupo de
+          control no va en el archivo.
         </dd>
       </div>
     </dl>
@@ -328,7 +332,10 @@ export function AudienceBuilder({
 
           <div>
             <p className="text-sm font-medium text-ink">Filtros rápidos</p>
-            <p className="text-xs text-muted">Los del mismo tipo suman (perro o gato); los de tipos distintos se cruzan.</p>
+            <p className="text-xs text-muted">
+              Los del mismo tipo suman ({options?.pets ? "perro o gato" : "recompra próxima o vencida"}); los de tipos distintos
+              se cruzan.
+            </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {options?.quick.map((quick) => {
                 const active = filters.quick.includes(quick.key);
@@ -351,20 +358,24 @@ export function AudienceBuilder({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-            <MultiPick
-              label="Especie"
-              options={toOptions(options?.species ?? [])}
-              values={filters.species}
-              onChange={(species) => update({ species })}
-              empty="Sin especies registradas"
-            />
-            <MultiPick
-              label="Etapa de vida"
-              options={toOptions(options?.life_stages ?? [])}
-              values={filters.life_stages}
-              onChange={(life_stages) => update({ life_stages })}
-              empty="Sin mascotas con etapa"
-            />
+            {options?.pets && (
+              <>
+                <MultiPick
+                  label="Especie"
+                  options={toOptions(options.species)}
+                  values={filters.species}
+                  onChange={(species) => update({ species })}
+                  empty="Sin especies registradas"
+                />
+                <MultiPick
+                  label="Etapa de vida"
+                  options={toOptions(options.life_stages)}
+                  values={filters.life_stages}
+                  onChange={(life_stages) => update({ life_stages })}
+                  empty="Sin mascotas con etapa"
+                />
+              </>
+            )}
             <MultiPick
               label="Categoría comprada"
               options={toOptions(options?.categories ?? [])}

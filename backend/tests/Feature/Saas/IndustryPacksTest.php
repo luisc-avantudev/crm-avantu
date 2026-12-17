@@ -65,6 +65,21 @@ it('creates the pet pack objects, paused journeys and settings', function () {
     });
 });
 
+it('turns on the mascotas module with the pet pack, unless it was turned off on purpose', function () {
+    $tenant = createTenant(['plan' => 'growth']);
+    expect($tenant->hasModule('mascotas'))->toBeFalse();
+    app(ApplyIndustryPack::class)->handle($tenant, 'retail-mascotas');
+    expect($tenant->fresh()?->hasModule('mascotas'))->toBeTrue();
+
+    $off = createTenant(['plan' => 'growth', 'features' => ['mascotas' => false]]);
+    app(ApplyIndustryPack::class)->handle($off, 'retail-mascotas');
+    expect($off->fresh()?->hasModule('mascotas'))->toBeFalse();
+
+    $general = createTenant(['plan' => 'growth']);
+    app(ApplyIndustryPack::class)->handle($general, 'retail-general');
+    expect($general->fresh()?->hasModule('mascotas'))->toBeFalse();
+});
+
 it('calculates the pet life stage and brings older pet objects up to date', function () {
     $tenant = createTenant(['plan' => 'growth']);
     asTenant($tenant, function () {

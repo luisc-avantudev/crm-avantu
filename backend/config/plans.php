@@ -20,7 +20,10 @@ return [
     'default' => env('TENANCY_DEFAULT_PLAN', 'starter'),
 
     // Optional modules. The CRM base and the platform are always on.
-    'modules' => ['b2c', 'b2b', 'analytics'],
+    // `mascotas` (pets: the Mascota object's filters, variables and columns
+    // in Comunicaciones) is in no plan: the Retail mascotas pack turns it on
+    // per tenant, and the superadmin can turn it on or off in Empresas.
+    'modules' => ['b2c', 'b2b', 'analytics', 'mascotas'],
 
     'plans' => [
         'starter' => [

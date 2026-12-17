@@ -3242,8 +3242,8 @@ export interface components {
             name: string;
             description: string;
             version: number;
-            requires_modules: ("b2c" | "b2b" | "analytics")[];
-            optional_modules?: ("b2c" | "b2b" | "analytics")[];
+            requires_modules: ("b2c" | "b2b" | "analytics" | "mascotas")[];
+            optional_modules?: ("b2c" | "b2b" | "analytics" | "mascotas")[];
             /** @enum {string} */
             recommended_plan: "starter" | "growth" | "enterprise";
             highlights?: string[];
@@ -4025,6 +4025,7 @@ export interface components {
                 b2c?: boolean | null;
                 b2b?: boolean | null;
                 analytics?: boolean | null;
+                mascotas?: boolean | null;
             };
         };
         /** UpdateTenantSettingsRequest */
@@ -9607,8 +9608,8 @@ export interface operations {
                 name: string;
                 description: string;
                 version: number;
-                "requires_modules[]"?: ("b2c" | "b2b" | "analytics")[];
-                "optional_modules[]"?: ("b2c" | "b2b" | "analytics")[];
+                "requires_modules[]"?: ("b2c" | "b2b" | "analytics" | "mascotas")[];
+                "optional_modules[]"?: ("b2c" | "b2b" | "analytics" | "mascotas")[];
                 recommended_plan: "starter" | "growth" | "enterprise";
                 "highlights[]"?: string[];
                 account_fields?: {
@@ -11978,8 +11979,8 @@ export interface operations {
                 name: string;
                 description: string;
                 version: number;
-                "requires_modules[]"?: ("b2c" | "b2b" | "analytics")[];
-                "optional_modules[]"?: ("b2c" | "b2b" | "analytics")[];
+                "requires_modules[]"?: ("b2c" | "b2b" | "analytics" | "mascotas")[];
+                "optional_modules[]"?: ("b2c" | "b2b" | "analytics" | "mascotas")[];
                 recommended_plan: "starter" | "growth" | "enterprise";
                 "highlights[]"?: string[];
                 account_fields?: {
@@ -15029,6 +15030,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            /** @description Whether the tenant has the mascotas module (species, life stage, {{mascota}}). */
+                            pets: boolean;
                             quick: ({
                                 key: string;
                             } & {

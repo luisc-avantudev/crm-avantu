@@ -2,6 +2,7 @@
 
 namespace App\Domain\Communications\Audience;
 
+use App\Domain\Accounts\Support\Pets;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -25,10 +26,21 @@ final class AudienceValues
 
     public function __construct(private readonly TenantContext $context) {}
 
+    /** Columns that need the mascotas module. */
+    public const PET_COLUMNS = ['mascota'];
+
+    /** @return list<string> the columns of the tenant in context */
+    public static function keys(): array
+    {
+        $pets = Pets::enabled();
+
+        return array_values(array_filter(array_keys(self::COLUMNS), fn (string $key): bool => $pets || ! in_array($key, self::PET_COLUMNS, true)));
+    }
+
     /** @return list<array{key: string, label: string}> */
     public static function columns(): array
     {
-        return array_map(fn (string $key, string $label): array => ['key' => $key, 'label' => $label], array_keys(self::COLUMNS), self::COLUMNS);
+        return array_map(fn (string $key): array => ['key' => $key, 'label' => self::COLUMNS[$key]], self::keys());
     }
 
     /**
@@ -46,7 +58,7 @@ final class AudienceValues
         $contacts = DB::table('contacts')->whereIn('id', $contactIds)->get(['id', 'first_name', 'last_name'])->keyBy('id');
         $lastOrders = DB::table('account_scores')->whereIn('account_id', $accountIds)->pluck('last_order_at', 'account_id');
         // Latest pet (any record with a name and a species) per account.
-        $pets = DB::table('custom_records')
+        $pets = ! Pets::enabled() ? collect() : DB::table('custom_records')
             ->whereIn('account_id', $accountIds)
             ->whereRaw("jsonb_exists(data, 'especie') AND NULLIF(data ->> 'nombre', '') IS NOT NULL")
             ->orderBy('account_id')->orderByDesc('updated_at')
@@ -64,11 +76,13 @@ final class AudienceValues
             ->selectRaw('DISTINCT ON (account_product_cycles.account_id) account_product_cycles.account_id, products.name, account_product_cycles.next_estimated_at')
             ->get()->keyBy('account_id');
 
-        return array_map(function (array $row) use ($contacts, $lastOrders, $pets, $cycles): array {
+        $keys = self::keys();
+
+        return array_map(function (array $row) use ($contacts, $lastOrders, $pets, $cycles, $keys): array {
             $contact = $contacts->get($row['contact_id']);
             $cycle = $cycles->get($row['account_id']);
 
-            return [
+            $values = [
                 'nombre' => trim((string) ($contact->first_name ?? '')) ?: $row['account_name'],
                 'apellido' => trim((string) ($contact->last_name ?? '')),
                 'cuenta' => $row['account_name'],
@@ -77,6 +91,8 @@ final class AudienceValues
                 'proxima_recompra' => $this->date($cycle->next_estimated_at ?? null),
                 'ultima_compra' => $this->date($lastOrders->get($row['account_id'])),
             ];
+
+            return array_intersect_key($values, array_flip($keys));
         }, $rows);
     }
 
