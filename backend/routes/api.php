@@ -217,6 +217,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('communications/bridge/templates/{template}', [BridgeTemplateController::class, 'show'])->where('template', '[0-9]{1,40}');
         Route::patch('communications/bridge/templates/{template}', [BridgeTemplateController::class, 'update'])->where('template', '[0-9]{1,40}');
         Route::delete('communications/bridge/templates/{template}', [BridgeTemplateController::class, 'destroy'])->where('template', '[0-9]{1,40}');
+        Route::get('communications/bridge/templates/{template}/variables', [BridgeTemplateController::class, 'variables'])->where('template', '[0-9]{1,40}');
+        Route::put('communications/bridge/templates/{template}/variables', [BridgeTemplateController::class, 'saveVariables'])->where('template', '[0-9]{1,40}');
         Route::get('communications/bridge/jobs/{job}', [BridgeTemplateController::class, 'job'])->whereUuid('job');
         Route::get('communications/bridge/smtp-profiles', [BridgeSmtpProfileController::class, 'index']);
         Route::post('communications/bridge/smtp-profiles', [BridgeSmtpProfileController::class, 'store']);

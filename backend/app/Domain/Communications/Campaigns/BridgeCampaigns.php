@@ -3,10 +3,13 @@
 namespace App\Domain\Communications\Campaigns;
 
 use App\Domain\Communications\Audience\AudienceCsv;
+use App\Domain\Communications\Audience\AudienceValues;
 use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeError;
 use App\Domain\Communications\Models\Campaign;
 use App\Domain\Communications\Models\CampaignRecipient;
+use App\Domain\Communications\Models\WhatsAppTemplateVariables;
+use App\Domain\Forms\Models\DataForm;
 use Illuminate\Support\Carbon;
 
 /**
@@ -229,12 +232,19 @@ final class BridgeCampaigns
         $address = AudienceCsv::addressColumn($campaign->channel);
         $mapping = [];
         $missing = [];
+        // A WhatsApp variable named otherwise ({{producto}}) uses the CRM variable saved for
+        // the template in Plantillas, sent in that variable's column.
+        $saved = $campaign->channel === 'whatsapp' ? WhatsAppTemplateVariables::of($campaign->template_id) : [];
+        $formKey = $campaign->form_id === null ? null : DataForm::query()->whereKey($campaign->form_id)->value('key');
         foreach ((array) ($inspection['fields'] ?? []) as $field) {
             if (! is_array($field) || ! is_string($field['key'] ?? null)) {
                 continue;
             }
             $key = $field['key'];
             $column = $key === $address ? $address : (str_starts_with($key, 'value:') ? mb_strtolower(substr($key, 6)) : $key);
+            if (! isset($index[$column]) && isset($saved[$column])) {
+                $column = AudienceValues::column($saved[$column], $formKey) ?? $column;
+            }
             if (isset($index[$column])) {
                 $mapping[$key] = $index[$column];
             } elseif ((bool) ($field['required'] ?? false)) {

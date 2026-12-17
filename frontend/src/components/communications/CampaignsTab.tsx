@@ -94,7 +94,7 @@ type Results = {
   recipients_synced_at: string | null;
 };
 type Line = { id: string; phone: string | null; name: string | null };
-type Template = { id: string; name: string; status: string; body: string; variables: string[] };
+type Template = { id: string; name: string; language: string; status: string; body: string; variables: string[] };
 type SmtpProfile = { id: string; name: string; from_email: string; active: boolean; verification_status: string | null };
 
 const CHANNEL_LABEL: Record<Channel, string> = { whatsapp: "WhatsApp", email: "Correo", sms: "SMS" };
@@ -638,6 +638,8 @@ function CampaignWizard({
   const [profiles, setProfiles] = useState<SmtpProfile[]>([]);
   const [messageTemplates, setMessageTemplates] = useState<MessageTemplate[]>([]);
   const [catalog, setCatalog] = useState<CatalogVariable[]>([]);
+  const [saved, setSaved] = useState<{ template: string; variables: Record<string, string> } | null>(null);
+  const [chosenColumns, setChosenColumns] = useState<Record<string, string>>({});
   const [sourceError, setSourceError] = useState("");
   const saving = useAction();
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -680,10 +682,27 @@ function CampaignWizard({
       .catch((caught) => setSourceError(errorMessage(caught, "No se pudieron cargar las plantillas.")));
   }, [draft.channel, draft.phone_number_id]);
 
+  useEffect(() => {
+    if (draft.channel !== "whatsapp" || !draft.template_id) return;
+    const id = draft.template_id;
+    requestApi<{ data: { variables: Record<string, string> } }>(`/communications/bridge/templates/${id}/variables`)
+      .then((result) => setSaved({ template: id, variables: result.data.variables }))
+      .catch(() => setSaved({ template: id, variables: {} }));
+  }, [draft.channel, draft.template_id]);
+
   // Templates of the chosen line; null while they load.
   const templates = loadedTemplates?.line === draft.phone_number_id ? loadedTemplates.items : null;
   const template = templates?.find((item) => item.id === draft.template_id) ?? null;
-  const unknownVariables = (template?.variables ?? []).filter((variable) => !VARIABLES.includes(variable));
+  // Columns of the catalog variables ({{ contact.first_name }} → nombre) and back.
+  const columnOf = (key: string | undefined) => {
+    const alias = catalog.find((item) => item.key === key)?.alias;
+    return alias && VARIABLES.includes(alias) ? alias : undefined;
+  };
+  const savedFor = saved?.template === draft.template_id ? saved.variables : {};
+  // A Meta variable named otherwise ({{producto}}) is filled from the column of the CRM variable saved for the template.
+  const columnFor = (variable: string) => chosenColumns[variable] || columnOf(savedFor[variable]);
+  const otherVariables = (template?.variables ?? []).filter((variable) => !VARIABLES.includes(variable));
+  const unknownVariables = otherVariables.filter((variable) => !columnFor(variable));
   const visual = draft.channel === "email" && draft.format === "html";
   const textVariables = Array.from(
     `${draft.text} ${draft.channel === "email" ? draft.subject : ""} ${visual ? draft.html : ""}`.matchAll(
@@ -742,6 +761,20 @@ function CampaignWizard({
     };
     await saving.run(
       async () => {
+        // Columns chosen here are saved for the template, for the next campaigns and journeys.
+        const picked = Object.entries(chosenColumns).filter(([name]) => template?.variables.includes(name));
+        if (draft.channel === "whatsapp" && template && picked.length > 0) {
+          const keyOf = (column: string) => catalog.find((item) => item.alias === column)?.key ?? column;
+          await requestApi(`/communications/bridge/templates/${template.id}/variables`, {
+            method: "PUT",
+            body: JSON.stringify({
+              phone_number_id: draft.phone_number_id,
+              template_name: template.name,
+              language: template.language,
+              variables: Object.fromEntries(picked.map(([name, column]) => [name, keyOf(column)])),
+            }),
+          });
+        }
         const result = await requestApi<{ data: Campaign }>(
           campaign ? `/communications/campaigns/${campaign.id}` : "/communications/campaigns",
           { method: campaign ? "PUT" : "POST", body: JSON.stringify(body) },
@@ -861,9 +894,31 @@ function CampaignWizard({
                 {template.body}
               </div>
             )}
+            {otherVariables.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {otherVariables.map((variable) => (
+                  <label key={variable} className="field">
+                    Variable {`{{${variable}}}`}
+                    <Select
+                      aria-label={`Dato para ${variable}`}
+                      options={VARIABLES.filter((column) => column !== "enlace").map((column) => ({
+                        value: column,
+                        label: `{{${column}}}`,
+                      }))}
+                      value={columnFor(variable) ?? ""}
+                      placeholder="Elige el dato del cliente"
+                      onChange={(column) => setChosenColumns((previous) => ({ ...previous, [variable]: column }))}
+                    />
+                  </label>
+                ))}
+                <p className="text-xs text-muted sm:col-span-2">
+                  Se guarda para esta plantilla: los recorridos y las próximas campañas que la usen la llenan igual.
+                </p>
+              </div>
+            )}
             {unknownVariables.length > 0 && (
               <Notice tone="error">
-                La plantilla usa variables que el CRM no envía: {unknownVariables.join(", ")}. Usa plantillas con estas variables:{" "}
+                Elige qué dato del cliente llena {unknownVariables.join(", ")}. Las variables con estos nombres se llenan solas:{" "}
                 {VARIABLES.join(", ")}.
               </Notice>
             )}

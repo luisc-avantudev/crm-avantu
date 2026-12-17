@@ -52,11 +52,14 @@ export function BridgeTemplateLink({
   value,
   onChange,
   variables,
+  aliases = {},
   errors,
 }: {
   value: BridgeLink | null;
   onChange: (value: BridgeLink | null) => void;
   variables: Option[];
+  /** Short names ({{nombre}}) => catalog variable: a Meta variable with that name fills itself. */
+  aliases?: Record<string, string>;
   errors: (field: string) => string | undefined;
 }) {
   const [lines, setLines] = useState<Line[] | null>(null);
@@ -88,11 +91,17 @@ export function BridgeTemplateLink({
   const chosen = templates?.find((item) => item.name === value?.template_name && item.language === value?.language) ?? null;
   const urlVariable = chosen?.buttons.some((button) => button.type === "URL" && /{{/.test(button.value ?? ""));
 
-  function choose(id: string) {
+  async function choose(id: string) {
     const template = templates?.find((item) => item.id === id);
     setMediaPicked(template && !["NONE", "TEXT"].includes(template.header.format) ? template.name : null);
     if (!template || !["NONE", "TEXT"].includes(template.header.format)) return onChange(null);
     const names = [...new Set([...`${template.header.text ?? ""} ${template.body}`.matchAll(VARIABLE)].map((match) => match[1]))];
+    // What was saved for this template (by a journey or from Plantillas) comes first; a short name fills itself.
+    const saved = await requestApi<{ data: { variables: Record<string, string> } }>(
+      `/communications/bridge/templates/${template.id}/variables`,
+    )
+      .then((result) => result.data.variables)
+      .catch(() => ({}) as Record<string, string>);
     onChange({
       phone_number_id: line,
       template_id: template.id,
@@ -100,8 +109,7 @@ export function BridgeTemplateLink({
       language: template.language,
       header_text: template.header.format === "TEXT" ? template.header.text : null,
       body: template.body,
-      // Keeps what was already chosen for variables with the same name.
-      variables: Object.fromEntries(names.map((name) => [name, value?.variables[name] ?? ""])),
+      variables: Object.fromEntries(names.map((name) => [name, value?.variables[name] || saved[name] || aliases[name] || ""])),
     });
   }
 
@@ -153,7 +161,7 @@ export function BridgeTemplateLink({
             disabled={!line}
             loading={line !== "" && templates === null}
             placeholder={line ? "Elige la plantilla" : "Primero elige la línea"}
-            onChange={choose}
+            onChange={(id) => void choose(id)}
           />
           {templates?.length === 0 && (
             <span className="text-xs text-muted">
@@ -181,6 +189,9 @@ export function BridgeTemplateLink({
       )}
       {value && Object.keys(value.variables).length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
+          <p className="text-xs text-muted sm:col-span-2">
+            Se guarda para esta plantilla: otros recorridos y las campañas que la usen la llenan igual.
+          </p>
           {Object.keys(value.variables).map((name) => (
             <label key={name} className="field">
               Variable {`{{${name}}}`}
