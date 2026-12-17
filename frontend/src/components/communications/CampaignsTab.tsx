@@ -13,6 +13,7 @@ import { EmptyState, Notice, Panel } from "@/components/ui/PageHeader";
 import { Pager } from "@/components/ui/Pager";
 import { Select } from "@/components/ui/Select";
 import { downloadApi, errorMessage, requestApi } from "@/lib/api/client";
+import { type CatalogVariable, toCampaignVariables } from "@/lib/campaignVariables";
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
@@ -33,6 +34,8 @@ type Campaign = {
   html?: string | null;
   /** Data form whose personal link goes in {{enlace}}. */
   form_id?: number | null;
+  /** CRM template (Comunicaciones → Plantillas) the email or SMS text was copied from. */
+  message_template_id?: number | null;
   audience: Partial<AudienceFilters> | null;
   recipient_count: number;
   holdout_count: number;
@@ -142,8 +145,12 @@ type Draft = {
   html: string;
   /** Data form whose personal link each recipient gets in {{enlace}} ("" = none). */
   form_id: string;
+  /** Email/SMS: CRM template the text was copied from ("" = written here). */
+  message_template_id: string;
   audience: AudienceFilters;
 };
+/** A CRM message template (Comunicaciones → Plantillas → Mensajes de recorridos). */
+type MessageTemplate = { id: number; name: string; channel: Channel; subject: string | null; body: string; is_active: boolean };
 const emptyDraft = (): Draft => ({
   name: "",
   channel: "whatsapp",
@@ -156,6 +163,7 @@ const emptyDraft = (): Draft => ({
   format: "html",
   html: "",
   form_id: "",
+  message_template_id: "",
   audience: { ...EMPTY_AUDIENCE },
 });
 const STEPS = ["Canal y nombre", "Contenido", "Población"];
@@ -617,6 +625,7 @@ function CampaignWizard({
           format: campaign.text_format === "html" ? "html" : "plain",
           html: campaign.html ?? "",
           form_id: campaign.form_id ? String(campaign.form_id) : "",
+          message_template_id: campaign.message_template_id ? String(campaign.message_template_id) : "",
           audience: { ...EMPTY_AUDIENCE, ...(campaign.audience ?? {}), channel: campaign.channel },
         }
       : emptyDraft(),
@@ -627,6 +636,8 @@ function CampaignWizard({
   const [lines, setLines] = useState<Line[]>([]);
   const [loadedTemplates, setLoadedTemplates] = useState<{ line: string; items: Template[] } | null>(null);
   const [profiles, setProfiles] = useState<SmtpProfile[]>([]);
+  const [messageTemplates, setMessageTemplates] = useState<MessageTemplate[]>([]);
+  const [catalog, setCatalog] = useState<CatalogVariable[]>([]);
   const [sourceError, setSourceError] = useState("");
   const saving = useAction();
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -636,6 +647,16 @@ function CampaignWizard({
     requestApi<{ data: { id: number; name: string }[] }>("/data-forms?active=1&per_page=100")
       .then((result) => setForms(result.data))
       .catch(() => setForms([]));
+    // The shared template library; without it the text is simply written here.
+    Promise.all([
+      requestApi<{ data: MessageTemplate[] }>("/communications/templates"),
+      requestApi<{ data: CatalogVariable[] }>("/communications/variables"),
+    ])
+      .then(([templateList, variableList]) => {
+        setMessageTemplates(templateList.data);
+        setCatalog(variableList.data);
+      })
+      .catch(() => setMessageTemplates([]));
   }, []);
 
   useEffect(() => {
@@ -666,7 +687,7 @@ function CampaignWizard({
   const visual = draft.channel === "email" && draft.format === "html";
   const textVariables = Array.from(
     `${draft.text} ${draft.channel === "email" ? draft.subject : ""} ${visual ? draft.html : ""}`.matchAll(
-      /{{\s*([a-z0-9_]+)\s*}}/g,
+      /{{\s*([a-z0-9_.]+)\s*}}/g,
     ),
   ).map((match) => match[1]);
   const size = emailSize(draft.html);
@@ -714,6 +735,9 @@ function CampaignWizard({
           : { text: draft.text }),
       ...(draft.channel === "email" ? { smtp_profile_id: draft.smtp_profile_id, subject: draft.subject } : {}),
       form_id: draft.form_id ? Number(draft.form_id) : null,
+      ...(draft.channel === "whatsapp"
+        ? {}
+        : { message_template_id: draft.message_template_id ? Number(draft.message_template_id) : null }),
       audience: { ...draft.audience, channel: undefined },
     };
     await saving.run(
@@ -851,6 +875,34 @@ function CampaignWizard({
 
         {step === 1 && draft.channel !== "whatsapp" && (
           <div className="space-y-4">
+            <div className="field">
+              Usar plantilla
+              <Select
+                aria-label="Usar plantilla"
+                options={[
+                  { value: "", label: "Escribir el mensaje aquí" },
+                  ...messageTemplates
+                    .filter((item) => item.is_active && item.channel === draft.channel)
+                    .map((item) => ({ value: String(item.id), label: item.name })),
+                ]}
+                value={draft.message_template_id}
+                onChange={(value) => {
+                  const chosen = messageTemplates.find((item) => String(item.id) === value);
+                  if (!chosen) return update({ message_template_id: "" });
+                  update({
+                    message_template_id: value,
+                    text: toCampaignVariables(chosen.body, catalog),
+                    // CRM templates are plain text: an email starts in plain text and can be redesigned.
+                    ...(draft.channel === "email"
+                      ? { format: "plain", subject: toCampaignVariables(chosen.subject ?? "", catalog) }
+                      : {}),
+                  });
+                }}
+              />
+              <span className="text-xs text-muted">
+                Copia el texto de una plantilla de Plantillas → Mensajes de recorridos. Lo puedes ajustar solo para esta campaña.
+              </span>
+            </div>
             {draft.channel === "email" && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="field">

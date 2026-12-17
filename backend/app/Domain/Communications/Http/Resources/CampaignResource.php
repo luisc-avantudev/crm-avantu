@@ -29,6 +29,7 @@ class CampaignResource extends JsonResource
             // The HTML (with its images) is heavy: only when one campaign is shown.
             'html' => $this->when($request->route('campaign') !== null, fn () => $this->html),
             'form_id' => $this->form_id,
+            'message_template_id' => $this->message_template_id,
             'audience' => $this->audience_filters,
             'holdout_percent' => $this->holdout_percent,
             'recipient_count' => $this->recipient_count,
