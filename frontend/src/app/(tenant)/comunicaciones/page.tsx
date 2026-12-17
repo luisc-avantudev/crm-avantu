@@ -99,6 +99,7 @@ const GROUPS: Record<string, string> = {
   repurchase: "Recompra",
   cross_sell: "Venta cruzada",
   object: "Objetos personalizados",
+  form: "Formularios",
 };
 const REASONS: Record<string, string> = {
   purchase_after_anchor: "Ya compró",

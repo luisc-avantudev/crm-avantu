@@ -39,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $sms_budget
  * @property string|null $pause_reason
  * @property string|null $csv_path
+ * @property int|null $form_id data form whose personal links go in the {{enlace}} column
  * @property int|null $created_by
  * @property int|null $sent_by
  * @property Carbon|null $sent_at
@@ -66,7 +67,7 @@ class Campaign extends Model
         'bridge_campaign_id', 'channel', 'name', 'status', 'bridge_revision', 'phone_number_id', 'template_id', 'template_name',
         'smtp_profile_id', 'subject', 'text', 'text_format', 'html', 'audience_filters', 'holdout_percent', 'recipient_count', 'holdout_count',
         'excluded_count', 'sent_count', 'failed_count', 'estimated_cost', 'charged_cost', 'currency', 'sms_budget', 'pause_reason',
-        'csv_path', 'created_by', 'sent_by', 'sent_at', 'completed_at', 'last_synced_at', 'recipients_synced_at',
+        'csv_path', 'form_id', 'created_by', 'sent_by', 'sent_at', 'completed_at', 'last_synced_at', 'recipients_synced_at',
     ];
 
     protected function casts(): array

@@ -84,7 +84,9 @@ class DeliverCommunicationMessage implements ShouldQueue
             return;
         }
         $template = $message->template;
-        $values = $renderer->valuesFor($message, [(string) $template?->subject, (string) $template?->body]);
+        // The variables mapped to a Bridge template count too (a form link is made only when used).
+        $mapped = array_map(fn ($key) => '{{ '.$key.' }}', array_values((array) ($template?->bridge['variables'] ?? [])));
+        $values = $renderer->valuesFor($message, [(string) $template?->subject, (string) $template?->body, ...$mapped]);
         $subject = $renderer->render($template?->subject, $values);
         $body = $renderer->render($template?->body, $values);
 

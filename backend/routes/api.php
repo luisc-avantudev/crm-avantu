@@ -38,6 +38,8 @@ use App\Domain\Communications\Http\Controllers\CommunicationMessageController;
 use App\Domain\Communications\Http\Controllers\CommunicationSettingsController;
 use App\Domain\Communications\Http\Controllers\CommunicationTemplateController;
 use App\Domain\Communications\Http\Controllers\CommunicationWebhookController;
+use App\Domain\Forms\Http\Controllers\DataFormController;
+use App\Domain\Forms\Http\Controllers\PublicDataFormController;
 use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Identity\Http\Controllers\MeController;
 use App\Domain\Identity\Http\Controllers\RoleController;
@@ -91,6 +93,13 @@ Route::post('webhooks/billing', BillingWebhookController::class)->middleware('th
 
 // Web-to-lead form of the tenant's website (token in X-Form-Token). See docs/sales.md.
 Route::post('forms/leads/{tenantSlug}', LeadCaptureController::class)->middleware('throttle:lead-forms')->where('tenantSlug', '[a-z0-9-]+');
+
+// Personal data-form links sent to customers (no login: the token identifies the account). See docs/formularios.md.
+Route::prefix('forms/data/{tenantSlug}/{token}')->where(['tenantSlug' => '[a-z0-9-]+', 'token' => '[A-Za-z0-9]{1,64}'])->middleware('throttle:data-forms')->group(function () {
+    Route::get('/', [PublicDataFormController::class, 'show']);
+    Route::post('verify', [PublicDataFormController::class, 'verify']);
+    Route::post('submit', [PublicDataFormController::class, 'submit']);
+});
 
 /*
 | Public API v1: authenticated with a tenant API key (Authorization: Bearer crm_…),
@@ -186,6 +195,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('commercial/inbox-settings', [CommercialInboxController::class, 'settings']);
         Route::put('commercial/inbox-settings', [CommercialInboxController::class, 'settings']);
         Route::post('commercial/activities/{activity}/outcome', [CommercialInboxController::class, 'outcome'])->whereNumber('activity');
+        Route::get('data-forms', [DataFormController::class, 'index']);
+        Route::get('data-forms/options', [DataFormController::class, 'options']);
+        Route::post('data-forms', [DataFormController::class, 'store']);
+        Route::get('data-forms/{form}', [DataFormController::class, 'show'])->whereNumber('form');
+        Route::put('data-forms/{form}', [DataFormController::class, 'update'])->whereNumber('form');
+        Route::delete('data-forms/{form}', [DataFormController::class, 'destroy'])->whereNumber('form');
+        Route::get('data-forms/{form}/links', [DataFormController::class, 'links'])->whereNumber('form');
+        Route::post('data-forms/{form}/links', [DataFormController::class, 'issue'])->whereNumber('form')->middleware('throttle:60,1');
+        Route::post('data-forms/{form}/links/{link}/revoke', [DataFormController::class, 'revoke'])->whereNumber('form')->whereNumber('link');
         Route::get('communications/settings', [CommunicationSettingsController::class, 'show']);
         Route::put('communications/settings', [CommunicationSettingsController::class, 'update']);
         Route::post('communications/settings/rotate-webhook-secret', [CommunicationSettingsController::class, 'rotateWebhookSecret']);

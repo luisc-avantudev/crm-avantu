@@ -31,6 +31,8 @@ type Campaign = {
   text: string | null;
   text_format: "plain" | "html" | null;
   html?: string | null;
+  /** Data form whose personal link goes in {{enlace}}. */
+  form_id?: number | null;
   audience: Partial<AudienceFilters> | null;
   recipient_count: number;
   holdout_count: number;
@@ -138,6 +140,8 @@ type Draft = {
   /** Email only: designed in the visual editor (html) or plain text. */
   format: "plain" | "html";
   html: string;
+  /** Data form whose personal link each recipient gets in {{enlace}} ("" = none). */
+  form_id: string;
   audience: AudienceFilters;
 };
 const emptyDraft = (): Draft => ({
@@ -151,6 +155,7 @@ const emptyDraft = (): Draft => ({
   text: "",
   format: "html",
   html: "",
+  form_id: "",
   audience: { ...EMPTY_AUDIENCE },
 });
 const STEPS = ["Canal y nombre", "Contenido", "Población"];
@@ -515,7 +520,8 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
  * the optional plain-text version for mail clients that do not show HTML.
  */
 function EmailDesign({ draft, update }: { draft: Draft; update: (patch: Partial<Draft>) => void }) {
-  const VARIABLES = useCampaignVariables();
+  const base = useCampaignVariables();
+  const VARIABLES = draft.form_id ? [...base, "enlace"] : base;
   const [preview, setPreview] = useState<{
     html: string;
     images: EmailImage[];
@@ -595,7 +601,7 @@ function CampaignWizard({
   onClose: () => void;
   onSaved: (campaign: Campaign) => void;
 }) {
-  const VARIABLES = useCampaignVariables();
+  const baseVariables = useCampaignVariables();
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(() =>
     campaign
@@ -610,10 +616,14 @@ function CampaignWizard({
           text: campaign.text ?? "",
           format: campaign.text_format === "html" ? "html" : "plain",
           html: campaign.html ?? "",
+          form_id: campaign.form_id ? String(campaign.form_id) : "",
           audience: { ...EMPTY_AUDIENCE, ...(campaign.audience ?? {}), channel: campaign.channel },
         }
       : emptyDraft(),
   );
+  // {{enlace}} exists only when the campaign carries a data form.
+  const VARIABLES = draft.form_id ? [...baseVariables, "enlace"] : baseVariables;
+  const [forms, setForms] = useState<{ id: number; name: string }[] | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [loadedTemplates, setLoadedTemplates] = useState<{ line: string; items: Template[] } | null>(null);
   const [profiles, setProfiles] = useState<SmtpProfile[]>([]);
@@ -621,6 +631,12 @@ function CampaignWizard({
   const saving = useAction();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const update = (patch: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...patch }));
+
+  useEffect(() => {
+    requestApi<{ data: { id: number; name: string }[] }>("/data-forms?active=1&per_page=100")
+      .then((result) => setForms(result.data))
+      .catch(() => setForms([]));
+  }, []);
 
   useEffect(() => {
     if (draft.channel === "whatsapp") {
@@ -697,6 +713,7 @@ function CampaignWizard({
           ? { text_format: "html", html: draft.html, text: draft.text.trim() || null }
           : { text: draft.text }),
       ...(draft.channel === "email" ? { smtp_profile_id: draft.smtp_profile_id, subject: draft.subject } : {}),
+      form_id: draft.form_id ? Number(draft.form_id) : null,
       audience: { ...draft.audience, channel: undefined },
     };
     await saving.run(
@@ -765,6 +782,24 @@ function CampaignWizard({
                   update({ channel: channel as Channel, audience: { ...draft.audience, channel: channel as Channel } })
                 }
               />
+            </label>
+            <label className="field sm:col-span-2">
+              Formulario para completar datos (opcional)
+              <Select
+                aria-label="Formulario"
+                loading={forms === null}
+                options={[
+                  { value: "", label: "Sin formulario" },
+                  ...(forms ?? []).map((form) => ({ value: String(form.id), label: form.name })),
+                ]}
+                value={draft.form_id}
+                onChange={(form_id) => update({ form_id })}
+              />
+              <span className="text-xs text-muted">
+                Cada destinatario recibe su propio enlace en la variable {"{{enlace}}"}: lo que responda se guarda en su cuenta,
+                sin tener que identificarlo a mano. En WhatsApp, usa una plantilla con la variable enlace. Los formularios se
+                crean en el menú Formularios.
+              </span>
             </label>
           </div>
         )}

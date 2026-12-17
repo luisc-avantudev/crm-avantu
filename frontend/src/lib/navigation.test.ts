@@ -28,7 +28,7 @@ describe("groupNavItems", () => {
     const sections = groupNavItems(visibleNavItems(TENANT_NAV, { permissions: ["users.view", "accounts.view"], features: { b2b: true } }));
 
     expect(sections.map((section) => [section.title, section.items.map((item) => item.label)])).toEqual([
-      ["Trabajo", ["Inicio", "Cuentas", "Objetos y catálogos", "Catálogo y precios", "Órdenes"]],
+      ["Trabajo", ["Inicio", "Cuentas", "Objetos y catálogos", "Catálogo y precios", "Órdenes", "Formularios"]],
       ["Ventas B2B", ["Oportunidades", "Leads", "Cotizaciones", "Reportes de ventas"]],
       ["Administración", ["Usuarios"]],
       ["Mi cuenta", ["Mi seguridad"]],

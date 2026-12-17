@@ -4,13 +4,15 @@ namespace App\Domain\Communications\Templates;
 
 use App\Domain\Accounts\Models\CustomObjectType;
 use App\Domain\Accounts\Models\FieldDefinition;
+use App\Domain\Forms\Models\DataForm;
 
 /**
  * The variables a message template can use, written as {{ name }}:
  * account, contact, product and purchase data, prices and promotions, delivery
  * conditions, repurchase links, a cross-sell suggestion, the account's custom fields
  * (account.fields.<key>) and the records linked to the account
- * (object.<object key>.<field key>, e.g. object.mascota.nombre).
+ * (object.<object key>.<field key>, e.g. object.mascota.nombre) and the customer's
+ * personal link to each active data form (form.<form key>.link).
  */
 final class TemplateVariables
 {
@@ -69,6 +71,10 @@ final class TemplateVariables
             }
         }
 
+        foreach (DataForm::query()->where('is_active', true)->orderBy('name')->get(['key', 'name']) as $form) {
+            $catalog[] = ['key' => $form->variable(), 'label' => 'Enlace al formulario: '.$form->name, 'group' => 'form'];
+        }
+
         return $this->catalog = $catalog;
     }
 
@@ -82,6 +88,14 @@ final class TemplateVariables
             $matches[1],
             fn (string $name) => ! in_array(self::ALIASES[$name] ?? $name, $known, true),
         )));
+    }
+
+    /** @return list<string> data form keys a text refers to */
+    public static function forms(string $text): array
+    {
+        preg_match_all('/{{\s*form\.([a-z0-9_]+)\.link\s*}}/', $text, $matches);
+
+        return array_values(array_unique($matches[1]));
     }
 
     /** @return list<string> object type keys a text refers to */

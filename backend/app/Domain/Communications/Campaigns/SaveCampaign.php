@@ -11,6 +11,7 @@ use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeError;
 use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Models\Campaign;
+use App\Domain\Forms\Models\DataForm;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -80,11 +81,12 @@ final class SaveCampaign
             throw $error;
         }
 
-        $contents = $this->csv->build($result);
+        $form = $campaign->form_id === null ? null : DataForm::query()->find($campaign->form_id);
+        $contents = $this->csv->build($result, $form, $campaign->id);
         $filename = 'campana-'.$campaign->id.'.csv';
         $path = 'campaigns/'.$campaign->tenant_id.'/'.$filename;
         Storage::disk('local')->put($path, $contents);
-        $this->snapshot($campaign, $result);
+        $this->snapshot($campaign, $result, $form);
         $campaign->forceFill([
             'csv_path' => $path,
             'recipient_count' => $total,
@@ -103,13 +105,13 @@ final class SaveCampaign
     }
 
     /** Who is in the audience now: recipients in file order, then the control group. */
-    private function snapshot(Campaign $campaign, AudienceResult $result): void
+    private function snapshot(Campaign $campaign, AudienceResult $result, ?DataForm $form): void
     {
-        DB::transaction(function () use ($campaign, $result): void {
+        DB::transaction(function () use ($campaign, $result, $form): void {
             $campaign->recipients()->delete();
             $now = now();
             $rows = [];
-            $values = $this->values->for($result->recipients);
+            $values = $this->values->for($result->recipients, $form, $campaign->id);
             foreach ($result->recipients as $index => $recipient) {
                 $rows[] = $this->row($campaign, $recipient, false, $index + 1, $values[$index] ?? [], $now);
             }

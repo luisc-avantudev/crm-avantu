@@ -2,6 +2,8 @@
 
 namespace App\Domain\Communications\Audience;
 
+use App\Domain\Forms\Models\DataForm;
+
 /**
  * The recipients file Bridge imports: UTF-8, comma separated, headers in the
  * first row. The address column is `phone_number` (WhatsApp, SMS) or `email`,
@@ -17,16 +19,17 @@ final class AudienceCsv
         return $channel === 'email' ? 'email' : 'phone_number';
     }
 
-    public function build(AudienceResult $result): string
+    /** With a data form, each row also carries the account's personal link (column `enlace`). */
+    public function build(AudienceResult $result, ?DataForm $form = null, ?int $campaignId = null): string
     {
         $stream = fopen('php://temp', 'w+');
         if ($stream === false) {
             throw new \RuntimeException('No se pudo generar el CSV.');
         }
-        $columns = AudienceValues::keys();
+        $columns = AudienceValues::keys($form !== null);
         fputcsv($stream, [self::addressColumn($result->channel), ...$columns], escape: '');
         foreach (array_chunk($result->recipients, 1000) as $chunk) {
-            foreach ($this->values->for($chunk) as $index => $values) {
+            foreach ($this->values->for($chunk, $form, $campaignId) as $index => $values) {
                 fputcsv($stream, [$chunk[$index]['address'], ...array_map(fn (string $key): string => $this->safe($values[$key] ?? ''), $columns)], escape: '');
             }
         }

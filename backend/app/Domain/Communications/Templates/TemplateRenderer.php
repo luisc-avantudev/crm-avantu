@@ -6,6 +6,8 @@ use App\Domain\Accounts\Models\CustomObjectType;
 use App\Domain\Accounts\Models\CustomRecord;
 use App\Domain\Accounts\Models\Product;
 use App\Domain\Communications\Models\CommunicationMessage;
+use App\Domain\Forms\Actions\IssueFormLink;
+use App\Domain\Forms\Models\DataForm;
 use App\Domain\Insights\Models\AccountProductCycle;
 use App\Domain\Integrations\Connectors\ConnectorManager;
 use App\Domain\Integrations\Support\ConnectorUnavailable;
@@ -28,6 +30,7 @@ final class TemplateRenderer
         private readonly ConnectorManager $connectors,
         private readonly BuildRepurchaseLink $links,
         private readonly SuggestCrossSell $crossSell,
+        private readonly IssueFormLink $formLinks,
     ) {}
 
     /** @param array<string, string> $values */
@@ -93,6 +96,14 @@ final class TemplateRenderer
             $values['account.fields.'.$key] = is_scalar($value) ? (string) $value : '';
         }
 
+        $formKeys = TemplateVariables::forms($text);
+        if ($formKeys !== [] && $account !== null) {
+            foreach (DataForm::query()->whereIn('key', $formKeys)->where('is_active', true)->get() as $form) {
+                $link = $this->formLinks->handle($form, $account->id, $message->contact_id, 'journey', null, $message->id);
+                $values[$form->variable()] = IssueFormLink::url($link->token);
+            }
+        }
+
         $objectKeys = TemplateVariables::objectTypes($text);
         if ($objectKeys !== [] && $account !== null) {
             foreach (CustomObjectType::query()->whereIn('key', $objectKeys)->get() as $type) {
@@ -122,6 +133,9 @@ final class TemplateRenderer
             'cross_sell.product' => 'Producto sugerido de prueba',
         ];
         foreach ($variables->catalog() as $variable) {
+            if ($variable['group'] === 'form') {
+                $values[$variable['key']] ??= IssueFormLink::url('ejemplo');
+            }
             $values[$variable['key']] ??= '['.$variable['label'].']';
         }
 
