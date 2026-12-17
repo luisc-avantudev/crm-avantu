@@ -704,12 +704,13 @@ function CampaignWizard({
     <Modal
       open
       size="full"
+      fill={step === 2}
       busy={saving.pending}
       onClose={onClose}
       title={campaign ? "Editar campaña" : "Nueva campaña"}
       description="Se guarda como borrador en Bridge con sus destinatarios. El envío se confirma después."
     >
-      <ol className="mb-5 flex flex-wrap gap-2 text-sm">
+      <ol className="mb-5 flex shrink-0 flex-wrap gap-2 text-sm">
         {STEPS.map((label, index) => (
           <li key={label}>
             <button
@@ -723,7 +724,10 @@ function CampaignWizard({
           </li>
         ))}
       </ol>
-      <form onSubmit={(event) => void submit(event)} className="space-y-4">
+      <form
+        onSubmit={(event) => void submit(event)}
+        className={`space-y-4 ${step === 2 ? "xl:flex xl:min-h-0 xl:flex-1 xl:flex-col" : ""}`}
+      >
         {sourceError && <Notice tone="error">{sourceError}</Notice>}
         {step === 0 && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -896,7 +900,13 @@ function CampaignWizard({
         )}
 
         {step === 2 && (
-          <AudienceBuilder canManage={false} lockChannel value={draft.audience} onChange={(audience) => update({ audience })} />
+          <AudienceBuilder
+            canManage={false}
+            lockChannel
+            fill
+            value={draft.audience}
+            onChange={(audience) => update({ audience })}
+          />
         )}
 
         <ModalActions error={saving.error?.message}>

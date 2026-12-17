@@ -156,12 +156,19 @@ export function AudienceBuilder({
   value,
   onChange,
   lockChannel = false,
+  fill = false,
 }: {
   canManage: boolean;
   value?: AudienceFilters;
   onChange?: (filters: AudienceFilters) => void;
   /** Inside a campaign the channel is chosen in an earlier step. */
   lockChannel?: boolean;
+  /**
+   * Inside a `fill` Modal: from xl up both panels take the whole height, the
+   * filters scroll on their own and the recipients table is the only other
+   * scroll (sticky header, pager always visible below it).
+   */
+  fill?: boolean;
 }) {
   const [own, setOwn] = useState<AudienceFilters>(EMPTY_AUDIENCE);
   const filters = value ?? own;
@@ -266,9 +273,48 @@ export function AudienceBuilder({
 
   if (optionsError) return <Notice tone="error">{optionsError}</Notice>;
 
+  const notesList = (
+    <dl className={`grid gap-2 ${fill ? "" : "border-t border-line"} px-6 py-4 text-xs text-muted sm:grid-cols-2`}>
+      <div>
+        <dt className="font-medium text-ink">Quién entra</dt>
+        <dd>
+          Por cada cuenta se elige un contacto con consentimiento documentado para el canal (primero el principal) y con celular o
+          correo válido, el suyo o el de la cuenta.
+        </dd>
+      </div>
+      <div>
+        <dt className="font-medium text-ink">Celulares</dt>
+        <dd>Se envían en formato internacional (+57 si no traen indicativo). Los fijos no sirven para WhatsApp ni SMS.</dd>
+      </div>
+      <div>
+        <dt className="font-medium text-ink">Quién queda fuera</dt>
+        <dd>
+          Sin contacto, sin consentimiento, sin dato o con dato inválido, quien llegó al tope semanal de mensajes y los datos
+          repetidos en otra cuenta.
+        </dd>
+      </div>
+      <div>
+        <dt className="font-medium text-ink">El CSV</dt>
+        <dd>
+          Trae el {addressLabel.toLowerCase()} y una columna por dato personal (nombre, mascota, producto, fechas) para las
+          variables del mensaje. El grupo de control no va en el archivo.
+        </dd>
+      </div>
+    </dl>
+  );
+
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-      <Panel title="Filtros" description="Los filtros se combinan entre sí: la cuenta debe cumplirlos todos.">
+    <div
+      className={`grid gap-6 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] ${
+        fill ? "xl:min-h-0 xl:flex-1 xl:grid-rows-[minmax(0,1fr)]" : ""
+      }`}
+    >
+      <Panel
+        title="Filtros"
+        description="Los filtros se combinan entre sí: la cuenta debe cumplirlos todos."
+        className={fill ? "xl:flex xl:min-h-0 xl:flex-col" : ""}
+        bodyClassName={fill ? "p-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto" : "p-6"}
+      >
         <div className="space-y-5">
           <label className={lockChannel ? "hidden" : "field"}>
             Canal
@@ -473,8 +519,8 @@ export function AudienceBuilder({
       <Panel
         title="Población"
         description="Se recalcula al cambiar los filtros."
-        className="relative"
-        bodyClassName=""
+        className={`relative ${fill ? "xl:flex xl:min-h-0 xl:flex-col" : ""}`}
+        bodyClassName={fill ? "xl:flex xl:min-h-0 xl:flex-1 xl:flex-col" : ""}
         actions={
           canManage && (
             <ActionButton
@@ -543,7 +589,7 @@ export function AudienceBuilder({
                 </EmptyState>
               </div>
             ) : (
-              <div className="table-scroll-capped">
+              <div className={`table-scroll-capped ${fill ? "xl:max-h-none xl:min-h-0 xl:flex-1" : ""}`}>
                 <table className="table">
                   <thead>
                     <tr>
@@ -583,35 +629,16 @@ export function AudienceBuilder({
                 onPage={(page) => void load(page)}
               />
             )}
-            <dl className="grid gap-2 border-t border-line px-6 py-4 text-xs text-muted sm:grid-cols-2">
-              <div>
-                <dt className="font-medium text-ink">Quién entra</dt>
-                <dd>
-                  Por cada cuenta se elige un contacto con consentimiento documentado para el canal (primero el principal) y con
-                  celular o correo válido, el suyo o el de la cuenta.
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium text-ink">Celulares</dt>
-                <dd>
-                  Se envían en formato internacional (+57 si no traen indicativo). Los fijos no sirven para WhatsApp ni SMS.
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium text-ink">Quién queda fuera</dt>
-                <dd>
-                  Sin contacto, sin consentimiento, sin dato o con dato inválido, quien llegó al tope semanal de mensajes y los
-                  datos repetidos en otra cuenta.
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium text-ink">El CSV</dt>
-                <dd>
-                  Trae el {addressLabel.toLowerCase()} y una columna por dato personal (nombre, mascota, producto, fechas) para
-                  las variables del mensaje. El grupo de control no va en el archivo.
-                </dd>
-              </div>
-            </dl>
+            {fill ? (
+              <details className="shrink-0 border-t border-line">
+                <summary className="cursor-pointer px-6 py-3 text-xs font-medium text-muted hover:text-ink">
+                  Quién entra, quién queda fuera y qué lleva el CSV
+                </summary>
+                {notesList}
+              </details>
+            ) : (
+              notesList
+            )}
           </>
         )}
       </Panel>

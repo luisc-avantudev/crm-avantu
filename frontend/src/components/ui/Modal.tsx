@@ -24,6 +24,11 @@ type Props = {
   /** While true (e.g. a request is running) the modal can't be closed. */
   busy?: boolean;
   size?: keyof typeof SIZES;
+  /**
+   * From xl up the dialog takes its full height and the body stops scrolling:
+   * the content (a flex column) decides which part scrolls, e.g. a long table.
+   */
+  fill?: boolean;
   children: ReactNode;
 };
 
@@ -35,7 +40,7 @@ type Props = {
  * the dialog, focuses the first field on open and gives focus back on close.
  * It is a plain fixed layer (not <dialog>) so toasts stay visible above it.
  */
-export function Modal({ open, onClose, title, description, busy = false, size = "md", children }: Props) {
+export function Modal({ open, onClose, title, description, busy = false, size = "md", fill = false, children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -111,7 +116,7 @@ export function Modal({ open, onClose, title, description, busy = false, size = 
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className={`card relative flex max-h-[92dvh] w-full ${SIZES[size]} flex-col rounded-b-none shadow-2xl sm:max-h-[88dvh] sm:rounded-b-2xl`}
+        className={`card relative flex max-h-[92dvh] w-full ${SIZES[size]} ${fill ? "xl:h-[88dvh]" : ""} flex-col rounded-b-none shadow-2xl sm:max-h-[88dvh] sm:rounded-b-2xl`}
       >
         <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
           <div>
@@ -134,7 +139,9 @@ export function Modal({ open, onClose, title, description, busy = false, size = 
             <X className="size-5" aria-hidden="true" />
           </button>
         </header>
-        <div className="overflow-y-auto px-6 py-5">{children}</div>
+        <div className={`overflow-y-auto px-6 py-5 ${fill ? "xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:overflow-hidden" : ""}`}>
+          {children}
+        </div>
       </div>
     </div>,
     document.body,
@@ -144,7 +151,7 @@ export function Modal({ open, onClose, title, description, busy = false, size = 
 /** Footer row for a form inside a Modal: general error on the left, buttons on the right. */
 export function ModalActions({ error, children }: { error?: ReactNode; children: ReactNode }) {
   return (
-    <div className="-mx-6 -mb-5 mt-6 flex flex-col-reverse gap-3 border-t border-line bg-canvas/60 px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
+    <div className="-mx-6 -mb-5 mt-6 flex shrink-0 flex-col-reverse gap-3 border-t border-line bg-canvas/60 px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
       {error && <p className="error-text sm:mr-auto">{error}</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row">{children}</div>
     </div>
