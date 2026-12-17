@@ -2,6 +2,8 @@
 
 Estas reglas aplican a todo el repositorio. Antes de hacer cambios, revisa el README y las instrucciones del directorio donde vas a trabajar. El README contiene la arquitectura y el alcance detallados; `frontend/AGENTS.md` añade reglas específicas del frontend.
 
+Mapa rápido: README §4 tiene la estructura real del repositorio y la tabla de documentación por función (`docs/`); §5 el entorno Docker, variables y tareas programadas; §12 el estado actual; §15 lo pendiente. Lee el documento de `docs/` del módulo que vas a tocar antes de cambiarlo.
+
 ## Principios
 
 - Mantén un solo producto multi-tenant: las diferencias entre clientes se resuelven con configuración, módulos o paquetes, nunca con lógica especial para un cliente.

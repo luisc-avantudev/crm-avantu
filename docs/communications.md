@@ -2,6 +2,16 @@
 
 La función B2C gestiona plantillas, journeys, mensajes, credenciales cifradas y webhooks. Un journey usa `next_estimated_at` o `reminder_at` y aplica un desplazamiento en días. El comando `communications:dispatch-due` corre diariamente a las 06:30; también puede ejecutarse manualmente desde la pantalla.
 
+## Pantalla
+
+`/comunicaciones` tiene tres secciones, cada una con sus pestañas (`?tab=`):
+
+- **Recorridos automáticos:** Recorridos, Plantillas e Historial de mensajes.
+- **Campañas:** Campañas, Población y Plantillas de WhatsApp (por Bridge, ver [integrations/bridge.md](integrations/bridge.md)).
+- **Configuración:** conexión con Bridge (y remitentes de correo) y Ajustes de envío.
+
+Los recordatorios de WhatsApp de los recorridos salen por Bridge con una plantilla aprobada; correo y SMS siguen el contrato del relay de abajo.
+
 ## Seguridad de envío
 
 - El modo de prueba está activo por defecto. En este modo se crean registros `simulated` y las vistas previas usan únicamente datos ficticios.

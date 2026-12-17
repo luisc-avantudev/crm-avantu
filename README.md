@@ -93,48 +93,70 @@ Las versiones son de referencia: confirmar las últimas estables al arrancar.
 
 ## 4. Estructura del repositorio
 
+Estructura real de `develop` (diciembre de 2026):
+
 ```
-crm/
+crm-avantu/
+├── AGENTS.md                    # reglas para agentes de código y trabajo en equipo
 ├── backend/                     # Laravel
 │   ├── app/
-│   │   ├── Domain/              # Un módulo por dominio
-│   │   │   ├── Tenancy/         # tenants, contexto, configuración regional
-│   │   │   ├── Billing/         # suscripciones de los tenants
+│   │   ├── Domain/              # un dominio por carpeta
+│   │   │   ├── Tenancy/         # tenants, contexto, RLS (Database/TenantRls.php), planes, comandos tenants:*
 │   │   │   ├── Identity/        # usuarios, roles, permisos, 2FA
-│   │   │   ├── Customization/   # campos (incluidos calculados) y objetos personalizados
-│   │   │   ├── Accounts/        # cuentas (persona u organización) y contactos
-│   │   │   ├── Activities/
-│   │   │   ├── Catalog/         # productos y listas de precio
-│   │   │   ├── Orders/
-│   │   │   ├── Recurrence/
-│   │   │   ├── Scoring/         # riesgo de abandono, probabilidades, prioridad
-│   │   │   ├── Segments/
-│   │   │   ├── Sales/           # B2B: leads, pipelines, oportunidades, cotizaciones
-│   │   │   ├── Engagement/      # bandejas de asesores, resultados
-│   │   │   ├── Messaging/       # canales, plantillas, journeys
-│   │   │   ├── Integrations/    # contratos + conectores
-│   │   │   ├── IndustryPacks/   # paquetes de configuración por industria
+│   │   │   ├── Admin/           # endpoints del panel superadmin
+│   │   │   ├── Billing/         # suscripciones de los tenants y pasarelas
 │   │   │   ├── Onboarding/      # primeros pasos de un tenant nuevo
-│   │   │   └── Analytics/
-│   │   └── Support/
-│   ├── database/
-│   │   ├── migrations/
-│   │   └── rls/                 # políticas RLS versionadas
-│   ├── packs/                   # definiciones de paquetes (JSON/YAML)
-│   └── tests/
-├── frontend/                    # Next.js (App Router, TypeScript)
-├── docker/
-│   ├── php/Dockerfile           # multi-stage: dev y prod (app, worker, scheduler)
-│   ├── node/Dockerfile          # imagen de producción del front
-│   ├── nginx/default.conf
-│   └── postgres/init/01-users.sh
-├── docs/
-│   └── clientes/
-│       └── holanda-pets.md
+│   │   │   ├── IndustryPacks/   # aplicación de paquetes por industria
+│   │   │   ├── Accounts/        # cuentas, contactos, actividades, campos y objetos personalizados,
+│   │   │   │                    # catálogo, listas de precio, órdenes, importación/exportación, bandeja comercial
+│   │   │   ├── Insights/        # ciclos de recompra, puntajes, prioridad y segmentos
+│   │   │   ├── Repurchase/      # inventario, agotados, venta cruzada y siguiente mejor acción
+│   │   │   ├── Communications/  # plantillas, recorridos, campañas y conexión con Bridge
+│   │   │   ├── Forms/           # formularios con enlace personal ("enlaces mágicos")
+│   │   │   ├── Sales/           # B2B: leads, pipelines, oportunidades, cotizaciones
+│   │   │   ├── Integrations/    # contratos, conectores (HTTP, eSuite), API pública y webhooks
+│   │   │   ├── Analytics/       # tablas de analítica por tenant y reportes
+│   │   │   ├── Audit/           # registro de auditoría
+│   │   │   └── Demo/            # datos ficticios (demo:purchases)
+│   │   ├── Http/ Models/ Providers/
+│   ├── config/                  # plans.php (módulos por plan), regional.php, integrations.php, billing.php…
+│   ├── database/migrations/     # cada tabla de negocio activa su RLS desde la migración
+│   ├── packs/                   # paquetes por industria (JSON)
+│   ├── routes/                  # api.php (rutas), console.php (tareas programadas)
+│   └── tests/                   # Pest: Feature/{Admin,Crm,Identity,Infrastructure,Saas,Tenancy} y Unit
+├── frontend/                    # Next.js (App Router, TypeScript, Tailwind v4)
+│   └── src/
+│       ├── app/(tenant)/        # pantallas de la empresa (cuentas, comunicaciones, recompra, ventas…)
+│       ├── app/admin/           # panel del superadmin
+│       ├── app/f/[token]/       # formulario público con enlace personal
+│       ├── components/          # ui/ (Modal, Select, Pager…) y componentes por módulo
+│       └── lib/                 # navigation.ts (menús), format.ts, product.ts, regional.ts…
+├── docker/                      # Dockerfiles (php, node), nginx y scripts de postgres
+├── docs/                        # documentación por función (ver abajo)
 ├── docker-compose.yml
 ├── .github/workflows/ci.yml
 └── README.md
 ```
+
+### Documentación por función
+
+| Documento | Tema |
+|---|---|
+| [docs/clientes/holanda-pets.md](docs/clientes/holanda-pets.md) | Primer cliente: requerimientos y configuración |
+| [docs/commercial-inbox.md](docs/commercial-inbox.md) | Bandeja comercial de asesores |
+| [docs/communications.md](docs/communications.md) | Plantillas, recorridos, consentimiento y envíos |
+| [docs/integrations/bridge.md](docs/integrations/bridge.md) | Campañas por Bridge (WhatsApp, correo, SMS) |
+| [docs/formularios.md](docs/formularios.md) | Formularios con enlace personal |
+| [docs/integrations/esuite.md](docs/integrations/esuite.md) | Conector de eSuite |
+| [docs/integrations/order-ingestion.md](docs/integrations/order-ingestion.md) | Ingesta de órdenes y productos |
+| [docs/integrations/inventory-and-repurchase.md](docs/integrations/inventory-and-repurchase.md) | Inventario y recompra |
+| [docs/integrations/public-api.md](docs/integrations/public-api.md) | API pública v1 y webhooks |
+| [docs/integrations/conector-erp-configurable.md](docs/integrations/conector-erp-configurable.md) | Diseño (sin construir) del conector ERP configurable |
+| [docs/analytics.md](docs/analytics.md) | Analítica y grupos de control |
+| [docs/sales.md](docs/sales.md) | Ventas B2B |
+| [docs/billing.md](docs/billing.md) | Facturación de suscripciones |
+| [docs/industry-packs.md](docs/industry-packs.md) | Paquetes por industria |
+| [docs/datos-demo.md](docs/datos-demo.md) | Datos ficticios para revisar la app |
 
 ---
 
@@ -193,6 +215,23 @@ Para revisar recompra, analítica y grupos de control con historial de compras f
 Al primer arranque, el contenedor `app` crea `backend/.env` desde `.env.example`, instala las dependencias de Composer y genera `APP_KEY`. El front instala sus dependencias con `npm ci`.
 
 En Linux/WSL, si tu usuario no tiene UID 1000, exporta `HOST_UID=$(id -u)` y `HOST_GID=$(id -g)` antes del primer `docker compose build`.
+
+### Variables de entorno útiles en desarrollo
+
+`backend/.env` se crea solo desde `backend/.env.example`. Las que más se tocan:
+
+| Variable | Para qué |
+|---|---|
+| `FRONTEND_ROOT_DOMAIN` | Dominio raíz del front (`localhost`): cada empresa entra por `{slug}.localhost:3000` |
+| `FRONTEND_TENANT_URL` | URL del front de una empresa, con `{tenant}`; arma los enlaces personales de los formularios (`/f/{token}`) |
+| `BRIDGE_BASE_URL` | Servidor de Bridge para campañas. En desarrollo usa `https://sandbox.bridge.avantu.tech`; por defecto apunta a producción |
+| `BILLING_GATEWAY`, `BILLING_TRIAL_DAYS`, `BILLING_GRACE_DAYS` | Pasarela de suscripciones (`manual` por ahora) y plazos |
+
+Los puertos de Docker se cambian en un `.env` en la raíz (ver `.env.example`). Las claves de Bridge, eSuite y pasarelas se guardan por empresa desde la app, nunca en el repositorio.
+
+### Tareas programadas
+
+`backend/routes/console.php` define las tareas del `scheduler` (todas por empresa con `tenants:run`): recálculo de objetos personalizados (01:50), ciclos y puntajes (02:00), analítica (02:30), tareas de la bandeja (06:00), oportunidades B2B (06:15), recordatorios de recorridos (06:30), stock cada hora, sincronización de eSuite, campañas y Bridge cada 5 minutos, y `billing:run` (05:00). Después de cambiar código PHP reinicia `worker` y `scheduler`.
 
 ### Pruebas y calidad
 
@@ -542,6 +581,8 @@ Paquetes iniciales:
 
 ## 12. Plan de implementación por fases
 
+> **Estado al 17 de diciembre de 2026:** las fases 0 a 9 están construidas y fusionadas en `develop`. Después se sumaron, sobre la misma base: módulo Mascotas por empresa (activable desde Empresas → Módulos), campañas por Bridge (WhatsApp, correo HTML, SMS, con resultados y grupo de control), Comunicaciones en tres secciones (Recorridos automáticos, Campañas, Configuración), formularios con enlace personal, canal preferido y dígito de verificación en cuentas, y el conector de eSuite de solo lectura. Lo pendiente está en [Próximos pasos](#15-próximos-pasos). La base está congelada: lo nuevo entra como módulo o paquete, nunca como cambio especial para un cliente.
+
 Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fases 8 y 9 pueden moverse según el siguiente cliente.
 
 | Fase | Objetivo | Semanas |
@@ -763,6 +804,12 @@ Detalle en [docs/sales.md](docs/sales.md). El conector HTTP implementa `OrderSin
 - [ ] Definir la pasarela para la facturación de suscripciones (el contrato y el webhook ya existen, ver [docs/billing.md](docs/billing.md)) y los precios reales de los planes
 - [x] Arrancar la fase 0: repositorio, Docker y CI
 - [x] Último ciclo de mejora de la base (9 dic 2026): desde aquí la base queda congelada y el desarrollo se enfoca en montar Holanda Pets sobre ella (entrega estimada 12–13 dic)
+- [x] Holanda Pets sobre la base: módulo Mascotas, conector eSuite de solo lectura, campañas por Bridge y formularios con enlace personal
+- [ ] Primera corrida del conector de eSuite contra el servidor real (no se alcanza desde la nube; corre desde un equipo con acceso) y endpoint para listar facturas y listas de precio
+- [ ] Conector nativo de WhatsApp (Meta Cloud API) para los recorridos; mientras tanto los recordatorios de WhatsApp salen por Bridge con plantillas aprobadas
+- [ ] Enlace de carrito de la tienda virtual para recompra (la tienda la maneja una agencia externa)
+- [ ] Pasar `develop` a `main` y desplegar en el servidor de producción
+- [ ] Nuevo módulo de compras y reciclaje (en desarrollo en una rama `feature/*`, siguiendo `AGENTS.md`)
 
 **Fuera del alcance de la primera versión multi-tenant** (acordado el 7 dic 2026, se retoma en versiones futuras):
 
