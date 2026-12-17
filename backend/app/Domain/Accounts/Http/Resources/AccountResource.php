@@ -21,6 +21,7 @@ class AccountResource extends JsonResource
             'document_type' => $this->document_type,
             'document_number' => $this->document_number,
             'zone' => $this->zone,
+            'preferred_channel' => $this->preferred_channel,
             'custom_fields' => $this->custom_fields ?? [],
             'contacts_count' => $this->whenCounted('contacts'),
             'contacts' => ContactResource::collection($this->whenLoaded('contacts')),

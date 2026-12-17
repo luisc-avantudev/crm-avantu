@@ -128,12 +128,12 @@ final class SyncFromEsuite
      */
     private function syncCustomers(EsuiteClient $client, array &$stats, array &$errors, Closure $progress): void
     {
-        /** @var array<string, list<array{id: int, document_type: string|null, email: string|null, phone: string|null, zone: string|null}>> $known */
+        /** @var array<string, list<array{id: int, document_type: string|null, email: string|null, phone: string|null, zone: string|null, preferred_channel: string|null}>> $known */
         $known = [];
-        foreach (Account::query()->whereNotNull('document_number')->toBase()->select(['id', 'document_number', 'document_type', 'email', 'phone', 'zone'])->cursor() as $row) {
+        foreach (Account::query()->whereNotNull('document_number')->toBase()->select(['id', 'document_number', 'document_type', 'email', 'phone', 'zone', 'preferred_channel'])->cursor() as $row) {
             $key = $this->documentKey((string) $row->document_number);
             if ($key !== '') {
-                $known[$key][] = ['id' => (int) $row->id, 'document_type' => $row->document_type, 'email' => $row->email, 'phone' => $row->phone, 'zone' => $row->zone];
+                $known[$key][] = ['id' => (int) $row->id, 'document_type' => $row->document_type, 'email' => $row->email, 'phone' => $row->phone, 'zone' => $row->zone, 'preferred_channel' => $row->preferred_channel];
             }
         }
 
@@ -155,8 +155,8 @@ final class SyncFromEsuite
     }
 
     /**
-     * @param  array{name: string, document_type: string|null, document_number: string, email: string|null, phone: string|null, zone: string|null}  $customer
-     * @param  array<string, list<array{id: int, document_type: string|null, email: string|null, phone: string|null, zone: string|null}>>  $known
+     * @param  array{name: string, document_type: string|null, document_number: string, email: string|null, phone: string|null, zone: string|null, preferred_channel: string|null}  $customer
+     * @param  array<string, list<array{id: int, document_type: string|null, email: string|null, phone: string|null, zone: string|null, preferred_channel: string|null}>>  $known
      * @param  Stats  $stats
      * @param  Errors  $errors
      */
@@ -173,7 +173,7 @@ final class SyncFromEsuite
         }
         if ($matches === []) {
             $account = Account::query()->create(['type' => 'person', ...$customer, 'document_number' => $key]);
-            $known[$key][] = ['id' => (int) $account->id, 'document_type' => $account->document_type, 'email' => $account->email, 'phone' => $account->phone, 'zone' => $account->zone];
+            $known[$key][] = ['id' => (int) $account->id, 'document_type' => $account->document_type, 'email' => $account->email, 'phone' => $account->phone, 'zone' => $account->zone, 'preferred_channel' => $account->preferred_channel];
             $stats['created']++;
 
             return;
@@ -181,7 +181,7 @@ final class SyncFromEsuite
         // Fill only what the CRM does not have: the team's edits win.
         $current = $matches[0];
         $changes = [];
-        foreach (['document_type', 'email', 'phone', 'zone'] as $field) {
+        foreach (['document_type', 'email', 'phone', 'zone', 'preferred_channel'] as $field) {
             if (blank($current[$field]) && $customer[$field] !== null) {
                 $changes[$field] = $customer[$field];
             }

@@ -343,3 +343,26 @@ it('does not duplicate customers by document and keeps what the team already fil
         expect($run->failed)->toBe(2); // the ambiguous one and the row without a document
     });
 });
+
+it('starts eSuite customers with email as preferred channel and keeps the one the team chose', function () {
+    configureEsuite($this);
+    asTenant($this->tenant, fn () => Account::query()->create(['type' => 'person', 'name' => 'Ana (manual)', 'document_number' => '1010', 'preferred_channel' => 'whatsapp']));
+
+    asTenant($this->tenant, fn () => Artisan::call('esuite:sync'));
+
+    asTenant($this->tenant, function () {
+        expect(Account::query()->where('document_number', '1010')->sole()->preferred_channel)->toBe('whatsapp')
+            ->and(Account::query()->where('document_number', '!=', '1010')->whereNotNull('document_number')->pluck('preferred_channel')->unique()->all())->toBe(['email']);
+    });
+});
+
+it('works out the DIAN check digit from the document number on every save', function () {
+    asTenant($this->tenant, function () {
+        $account = Account::query()->create(['type' => 'person', 'name' => 'Luis', 'document_number' => '1107091203']);
+        expect($account->refresh()->verification_digit)->toBe('7');
+        $account->update(['document_number' => '900.196.587']);
+        expect($account->refresh()->verification_digit)->toBe('7');
+        $account->update(['document_number' => 'PA12345']);
+        expect($account->refresh()->verification_digit)->toBeNull();
+    });
+});

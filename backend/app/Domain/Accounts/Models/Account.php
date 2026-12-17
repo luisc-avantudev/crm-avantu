@@ -2,6 +2,7 @@
 
 namespace App\Domain\Accounts\Models;
 
+use App\Domain\Accounts\Support\VerificationDigit;
 use App\Domain\Insights\Models\AccountProductCycle;
 use App\Domain\Insights\Models\AccountScore;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
@@ -23,16 +24,28 @@ use Illuminate\Support\Carbon;
  * @property string|null $document_type
  * @property string|null $document_number
  * @property string|null $zone
+ * @property string|null $verification_digit DIAN check digit, worked out from document_number
+ * @property string|null $preferred_channel email, whatsapp, sms or phone
  */
 class Account extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['type', 'name', 'email', 'phone', 'document_type', 'document_number', 'zone', 'custom_fields'];
+    protected $fillable = ['type', 'name', 'email', 'phone', 'document_type', 'document_number', 'zone', 'preferred_channel', 'custom_fields'];
+
+    public const CHANNELS = ['email', 'whatsapp', 'sms', 'phone'];
 
     protected function casts(): array
     {
         return ['custom_fields' => 'array'];
+    }
+
+    /** The check digit always follows the document; nobody types it. */
+    protected static function booted(): void
+    {
+        static::saving(function (Account $account): void {
+            $account->verification_digit = VerificationDigit::of($account->document_number);
+        });
     }
 
     /** @return HasMany<Contact, $this> */

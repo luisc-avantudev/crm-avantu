@@ -43,6 +43,7 @@ class AccountController extends Controller
             'document_type' => ['nullable', 'string', 'max:30'],
             'document_number' => ['nullable', 'string', 'max:80'],
             'zone' => ['nullable', 'string', 'max:120'],
+            'preferred_channel' => ['nullable', Rule::in(Account::CHANNELS)],
         ] + $this->customFieldRules->rules());
 
         return new AccountResource(Account::query()->create($data));
@@ -67,6 +68,7 @@ class AccountController extends Controller
             'document_type' => ['sometimes', 'nullable', 'string', 'max:30'],
             'document_number' => ['sometimes', 'nullable', 'string', 'max:80'],
             'zone' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'preferred_channel' => ['sometimes', 'nullable', Rule::in(Account::CHANNELS)],
         ] + $this->customFieldRules->rules(updating: true));
         if (array_key_exists('custom_fields', $data)) {
             $data['custom_fields'] = array_merge($record->custom_fields ?? [], $data['custom_fields']);
