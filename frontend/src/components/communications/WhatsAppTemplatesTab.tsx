@@ -1,7 +1,7 @@
 "use client";
 
 import { Eye, MessageCircle, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ActionButton, FieldError, FullScreenLoader, LoadingOverlay } from "@/components/ui/feedback";
@@ -87,6 +87,29 @@ const BUTTON_TYPES = [
 ];
 const ACCEPT: Record<string, string> = { IMAGE: "image/jpeg,image/png", VIDEO: "video/mp4", DOCUMENT: "application/pdf" };
 const VARIABLE = /\{\{\s*([a-z][a-z0-9_]*)\s*\}\}/g;
+
+/**
+ * Variables ready to use in a Meta template: the short names of the CRM catalog
+ * (GET /communications/variables, entries with an alias), which campaigns send as
+ * CSV columns and journeys fill on their own. Used until the catalog loads, or if it
+ * can't, and for the example Meta asks for each one.
+ */
+const READY_VARIABLES: { name: string; label: string; example: string }[] = [
+  { name: "nombre", label: "Nombre del contacto", example: "Ana" },
+  { name: "apellido", label: "Apellido del contacto", example: "Gómez" },
+  { name: "cuenta", label: "Nombre de la cuenta", example: "Ana Gómez" },
+  { name: "mascota", label: "Nombre de la mascota", example: "Luna" },
+  { name: "producto_habitual", label: "Producto habitual", example: "Alimento adulto 3 kg" },
+  { name: "proxima_recompra", label: "Fecha estimada de recompra", example: "20 de enero" },
+  { name: "ultima_compra", label: "Fecha de la última compra", example: "20 de diciembre" },
+];
+/** The personal link to a data form; campaigns with a form send it in this column. */
+const LINK_VARIABLE = {
+  name: "enlace",
+  label: "Enlace al formulario (campañas con formulario)",
+  example: "https://formularios.ejemplo.com/abc123",
+};
+type CatalogVariable = { key: string; label: string; alias: string | null };
 
 const variablesOf = (text: string) => [...new Set([...text.matchAll(VARIABLE)].map((match) => match[1]))];
 const fill = (text: string, examples: Record<string, string>) =>
@@ -386,7 +409,7 @@ export function WhatsAppTemplatesTab({ canManage }: { canManage: boolean }) {
         busy={saving.pending}
         size="lg"
         title={editing === "new" ? "Nueva plantilla de WhatsApp" : `Editar ${editing ? (editing as WhatsAppTemplate).name : ""}`}
-        description="Meta revisa cada plantilla antes de poder usarla. Usa variables con nombre, como {{nombre}}, y escribe un ejemplo para cada una."
+        description="Meta revisa cada plantilla antes de poder usarla. Usa las variables disponibles debajo del cuerpo y escribe un ejemplo para cada una."
       >
         {editing !== null && (
           <TemplateForm
@@ -469,7 +492,49 @@ function TemplateForm({
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const field = (name: string) => action.error?.field(name);
   const variables = variablesOf(`${draft.headerFormat === "TEXT" ? draft.headerText : ""} ${draft.body}`);
+  const [ready, setReady] = useState(READY_VARIABLES);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const headerRef = useRef<HTMLInputElement>(null);
+  const [target, setTarget] = useState<"body" | "headerText">("body");
   const media = !["NONE", "TEXT"].includes(draft.headerFormat);
+
+  useEffect(() => {
+    // Only the variables with a short name: Meta doesn't accept dotted names like contact.first_name.
+    requestApi<{ data: CatalogVariable[] }>("/communications/variables")
+      .then(({ data }) => {
+        const list = data.filter((item) => item.alias);
+        if (list.length > 0) {
+          setReady(
+            list.map((item) => ({
+              name: item.alias as string,
+              label: READY_VARIABLES.find((known) => known.name === item.alias)?.label ?? item.label,
+              example: READY_VARIABLES.find((known) => known.name === item.alias)?.example ?? "",
+            })),
+          );
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  /** Writes {{name}} where the cursor is (body, or the header text if that was the last field used) and fills its example. */
+  function insertVariable(variable: { name: string; example: string }) {
+    const inHeader = target === "headerText" && draft.headerFormat === "TEXT";
+    const field = inHeader ? headerRef.current : bodyRef.current;
+    const text = inHeader ? draft.headerText : draft.body;
+    const token = `{{${variable.name}}}`;
+    const start = field?.selectionStart ?? text.length;
+    const end = field?.selectionEnd ?? start;
+    const next = text.slice(0, start) + token + text.slice(end);
+    setDraft((current) => ({
+      ...current,
+      [inHeader ? "headerText" : "body"]: next,
+      examples: current.examples[variable.name] ? current.examples : { ...current.examples, [variable.name]: variable.example },
+    }));
+    requestAnimationFrame(() => {
+      field?.focus();
+      field?.setSelectionRange(start + token.length, start + token.length);
+    });
+  }
 
   async function uploadSample(file: File) {
     const form = new FormData();
@@ -555,7 +620,9 @@ function TemplateForm({
               className="input"
               maxLength={60}
               required
+              ref={headerRef}
               value={draft.headerText}
+              onFocus={() => setTarget("headerText")}
               onChange={(event) => set("headerText", event.target.value)}
             />
             <FieldError message={field("header.text")} />
@@ -585,13 +652,42 @@ function TemplateForm({
             className="input min-h-32"
             required
             maxLength={1024}
+            ref={bodyRef}
             value={draft.body}
+            onFocus={() => setTarget("body")}
             onChange={(event) => set("body", event.target.value)}
             placeholder="Hola {{nombre}}, ya casi se te acaba {{producto_habitual}}. ¿Te lo enviamos?"
           />
           <span className="text-xs text-muted">{draft.body.length} / 1024 caracteres</span>
           <FieldError message={field("body")} />
         </label>
+        <div className="space-y-2 rounded-lg bg-canvas p-3 sm:col-span-2">
+          <p className="text-sm font-medium text-ink">Variables disponibles</p>
+          <p className="text-xs text-muted">
+            Haz clic en una para escribirla donde está el cursor. Cada variable se reemplaza por el dato de cada cliente al
+            enviar.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {[...ready, LINK_VARIABLE].map((variable) => (
+              <button
+                key={variable.name}
+                type="button"
+                title={variable.label}
+                className="badge max-w-full whitespace-normal bg-brand-50 text-left text-brand-800 hover:bg-brand-100"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => insertVariable(variable)}
+              >
+                <span className="font-mono">{`{{${variable.name}}}`}</span>
+                <span className="ml-1 font-normal text-brand-800/70">{variable.label}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted">
+            Meta exige un ejemplo de cada variable para revisar la plantilla; al insertarla llenamos uno que puedes cambiar abajo.
+            ¿Necesitas otro dato, como el precio? Escribe tu propio nombre (por ejemplo {"{{precio}}"}) y elige qué dato lo llena
+            al usar la plantilla en un recorrido; las campañas solo llenan las variables de esta lista.
+          </p>
+        </div>
         {variables.length > 0 && (
           <fieldset className="grid gap-3 rounded-lg border border-line p-4 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-medium text-ink">Ejemplos de las variables (los pide Meta)</legend>
