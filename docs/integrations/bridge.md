@@ -52,7 +52,7 @@ Dentro de la empresa, bajo el módulo B2C. Leer requiere `accounts.view`; cambia
 ### Pantalla
 
 - Superadministrador: Empresas → botón Bridge (enchufe) de cada empresa: conectar, cambiar o quitar la clave.
-- La pantalla Comunicaciones tiene tres secciones: **Recorridos automáticos** (Recorridos, Plantillas, Historial de mensajes), **Campañas** (Campañas, Población, Plantillas WhatsApp) y **Configuración** (Bridge y remitentes, Ajustes de envío). El Historial de mensajes solo lista los recordatorios de los recorridos; lo enviado en una campaña se ve dentro de la campaña.
+- La pantalla Comunicaciones tiene cuatro secciones: **Recorridos automáticos** (Recorridos, Historial de mensajes), **Campañas** (Campañas, Población), **Plantillas** (WhatsApp aprobadas (Meta), Mensajes de recorridos), una sola biblioteca para recorridos y campañas, y **Configuración** (Bridge y remitentes, Ajustes de envío). Los valores de `?tab=` no cambiaron, así que los enlaces viejos abren la pestaña en su nueva sección. El Historial de mensajes solo lista los recordatorios de los recorridos; lo enviado en una campaña se ve dentro de la campaña.
 - Empresa: Comunicaciones → Configuración → pestaña **Bridge y remitentes** (`?tab=bridge`): ver si está conectada, ver las líneas de WhatsApp autorizadas y administrar los remitentes de correo, con la leyenda de los estados de verificación.
 
 Pruebas: `backend/tests/Feature/Crm/BridgeTest.php` (respuestas de Bridge simuladas con `Http::fake`).
@@ -64,7 +64,7 @@ Pruebas: `backend/tests/Feature/Crm/BridgeTest.php` (respuestas de Bridge simula
 - Validaciones previas (`BridgeTemplateRequest`): nombre en minúsculas con guion bajo, categoría MARKETING o UTILITY, encabezado de texto de máximo 60 caracteres y una variable, cuerpo de máximo 1024, pie de 60, hasta 10 botones de 25 caracteres, enlaces `https://`, teléfonos con indicativo y sin variables numeradas (`{{1}}`).
 - Crear, editar y eliminar son trabajos en Bridge: el CRM responde 202 con el trabajo y la pantalla lo sigue con `GET /api/communications/bridge/jobs/{id}` durante unos 30 segundos. Al editar se conservan nombre e idioma. Al eliminar se envía `confirm=true` y se advierte que la cuenta de WhatsApp puede ser compartida.
 - Encabezado con imagen, video o PDF: el archivo de muestra se sube con `POST /api/communications/bridge/templates/sample` (multipart, máximo 16 MB) y el `handle` que devuelve va en el componente.
-- Pantalla: Comunicaciones → pestaña **Plantillas WhatsApp** (`?tab=whatsapp`), con vista previa tipo WhatsApp y leyenda de estados (aprobada, en revisión, rechazada con motivo, pausada, desactivada).
+- Pantalla: Comunicaciones → Plantillas → **WhatsApp aprobadas (Meta)** (`?tab=whatsapp`), con vista previa tipo WhatsApp y leyenda de estados (aprobada, en revisión, rechazada con motivo, pausada, desactivada).
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
@@ -210,7 +210,7 @@ Bridge acepta desde el 16 de diciembre de 2026 correos con `text_format: "html"`
 
 Los recordatorios de los recorridos con canal WhatsApp salen por Bridge cuando la empresa lo tiene conectado, uno por uno con `POST /api/v1/messages` (`dispatch_to_integrations: false`). Meta solo deja iniciar una conversación con una plantilla aprobada, así que el texto libre ya no sirve para WhatsApp:
 
-- Cada plantilla de WhatsApp del CRM (Comunicaciones → Recorridos automáticos → Plantillas) se vincula a una plantilla aprobada de Bridge: línea, nombre e idioma, y qué variable del CRM llena cada variable de Bridge (`communication_templates.bridge`). El texto del CRM se arma con el de Bridge, cambiando cada `{{variable}}` por la variable del CRM que la llena, para que la vista previa y el Historial de mensajes muestren lo que recibe el cliente.
+- Cada plantilla de WhatsApp del CRM (Comunicaciones → Plantillas → Mensajes de recorridos) se vincula a una plantilla aprobada de Bridge: línea, nombre e idioma, y qué variable del CRM llena cada variable de Bridge (`communication_templates.bridge`). El texto del CRM se arma con el de Bridge, cambiando cada `{{variable}}` por la variable del CRM que la llena, para que la vista previa y el Historial de mensajes muestren lo que recibe el cliente.
 - El envío arma los `components` de Meta con parámetros con nombre para el encabezado de texto y el cuerpo. Plantillas con imagen, video o documento en el encabezado no se pueden elegir todavía; los botones con enlace variable salen con el enlace base.
 - Si al cliente le falta un dato de una variable, el mensaje queda **fallido** con el motivo (Meta no acepta parámetros vacíos). Si Bridge está conectado y la plantilla no está vinculada, también queda fallido con un mensaje claro, y no se usa el gateway genérico.
 - Un error de Bridge deja el mensaje fallido sin reintento automático (Bridge pudo haberlo tomado y un segundo envío llegaría dos veces); se reintenta desde el Historial.

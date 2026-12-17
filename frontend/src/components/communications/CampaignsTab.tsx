@@ -844,7 +844,7 @@ function CampaignWizard({
               </Notice>
             )}
             {templates !== null && templates.length === 0 && (
-              <Notice>Esta línea no tiene plantillas aprobadas. Créalas en la pestaña Plantillas WhatsApp.</Notice>
+              <Notice>Esta línea no tiene plantillas aprobadas. Créalas en Plantillas → WhatsApp aprobadas (Meta).</Notice>
             )}
           </div>
         )}

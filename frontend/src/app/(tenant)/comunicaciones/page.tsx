@@ -135,21 +135,28 @@ export default function CommunicationsPage() {
 /**
  * The screen has two worlds: automatic repurchase reminders (journeys sent by
  * the CRM, history in communication_messages) and mass campaigns sent through
- * Bridge (results inside each campaign), plus the settings both share. Each
- * section owns its tabs; `?tab=` stays the only URL parameter so old links work.
+ * Bridge (results inside each campaign), plus what both share: one template
+ * library and the settings. Each section owns its tabs; `?tab=` stays the only
+ * URL parameter, so old links (?tab=plantillas, ?tab=whatsapp) open the library.
  */
 const SECTIONS = [
   {
     value: "recordatorios",
     label: "Recorridos automáticos",
     help: "Recordatorios de recompra que el CRM envía solo, según el ciclo de compra de cada cliente.",
-    tabs: ["recorridos", "plantillas", "historial"],
+    tabs: ["recorridos", "historial"],
   },
   {
     value: "campanas",
     label: "Campañas",
     help: "Envíos masivos a una población elegida, por WhatsApp, correo o SMS a través de Bridge. Lo enviado y sus resultados se ven en cada campaña.",
-    tabs: ["campanas", "poblacion", "whatsapp"],
+    tabs: ["campanas", "poblacion"],
+  },
+  {
+    value: "plantillas",
+    label: "Plantillas",
+    help: "Una sola biblioteca para recorridos y campañas. Las variables son las mismas en todas: {{nombre}} o {{ contact.first_name }}, {{mascota}}, {{proxima_recompra}}…",
+    tabs: ["whatsapp", "plantillas"],
   },
   {
     value: "configuracion",
@@ -397,6 +404,12 @@ function Communications() {
   }
 
   const webhookUrl = `${apiBaseUrl()}/webhooks/communications/${currentTenantSlug() ?? ""}`;
+  const usedIn = (templateId: number) => {
+    const names = (journeys ?? [])
+      .filter((item) => item.template?.id === templateId || item.template_id === templateId)
+      .map((item) => item.name);
+    return names.length > 0 ? `La usa: ${names.join(", ")}` : "Ningún recorrido la usa todavía";
+  };
   const segmentName = (id: number | null | undefined) => segments.find((item) => item.id === id)?.name;
 
   return (
@@ -499,8 +512,8 @@ function Communications() {
       {tab === "plantillas" && (
         <Panel
           className="screen-fill"
-          title="Plantillas"
-          description="El texto de cada mensaje. Usa variables como {{ contact.first_name }} para personalizarlo."
+          title="Mensajes de los recorridos"
+          description="El texto de cada recordatorio por correo, SMS o WhatsApp. En WhatsApp se vincula a una plantilla aprobada por Meta."
           bodyClassName="table-scroll"
           actions={
             canManage && (
@@ -531,6 +544,7 @@ function Communications() {
                       )}
                     </p>
                     <p className="mt-0.5 line-clamp-2 text-sm text-muted">{item.body}</p>
+                    <p className="mt-0.5 text-xs text-muted">{usedIn(item.id)}</p>
                     {item.bridge && (
                       <p className="mt-0.5 text-xs text-muted">
                         Se envía por Bridge con la plantilla aprobada {item.bridge.template_name} ({item.bridge.language})
@@ -592,7 +606,23 @@ function Communications() {
           {journeys === null ? (
             <p className="p-6 text-sm text-muted">Cargando…</p>
           ) : journeys.length === 0 ? (
-            <p className="p-6 text-sm text-muted">Aún no hay recorridos.</p>
+            <p className="p-6 text-sm text-muted">
+              Aún no hay recorridos.
+              {templateOptions.length === 0 && (
+                <>
+                  {" "}
+                  Primero crea su mensaje en{" "}
+                  <button
+                    type="button"
+                    className="font-medium text-brand-700 hover:underline"
+                    onClick={() => showTab("plantillas")}
+                  >
+                    Plantillas
+                  </button>
+                  .
+                </>
+              )}
+            </p>
           ) : (
             <ul className="divide-y divide-line">
               {journeys.map((item) => (
@@ -1024,11 +1054,11 @@ function Communications() {
 type TabCounts = { templates: Template[] | null; journeys: Journey[] | null };
 const TAB_LABELS: Record<TabKey, (counts: TabCounts) => { label: string; count?: number | null }> = {
   recorridos: ({ journeys }) => ({ label: "Recorridos", count: journeys?.length ?? null }),
-  plantillas: ({ templates }) => ({ label: "Plantillas", count: templates?.length ?? null }),
+  plantillas: ({ templates }) => ({ label: "Mensajes de recorridos", count: templates?.length ?? null }),
   historial: () => ({ label: "Historial de mensajes" }),
   campanas: () => ({ label: "Campañas" }),
   poblacion: () => ({ label: "Población" }),
-  whatsapp: () => ({ label: "Plantillas WhatsApp" }),
+  whatsapp: () => ({ label: "WhatsApp aprobadas (Meta)" }),
   bridge: () => ({ label: "Bridge y remitentes" }),
   ajustes: () => ({ label: "Ajustes de envío" }),
 };
