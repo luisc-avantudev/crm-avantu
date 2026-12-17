@@ -23,7 +23,7 @@ type Draft = {
   is_active: boolean;
 };
 
-function draftOf(form: DataForm | null, options: FormOptions | null): Draft {
+function draftOf(form: DataForm | null): Draft {
   if (form) {
     return {
       name: form.name,
@@ -39,16 +39,14 @@ function draftOf(form: DataForm | null, options: FormOptions | null): Draft {
       is_active: form.is_active,
     };
   }
-  // A new form starts with the pets object, when the company has one.
-  const pets = options?.objects.find((object) => object.key === "mascotas");
   return {
-    name: pets ? "Registro de mascotas" : "",
-    title: pets ? "Cuéntanos de tus mascotas" : "",
-    intro: pets ? "Con estos datos te recordamos a tiempo su alimento y te recomendamos lo que mejor le va." : "",
+    name: "",
+    title: "",
+    intro: "",
     thanks: "¡Gracias! Ya quedaron guardados tus datos.",
     account_fields: [],
-    object_type_id: pets ? String(pets.id) : "",
-    object_fields: pets ? pets.fields.filter((field) => !field.required).map((field) => field.key) : [],
+    object_type_id: "",
+    object_fields: [],
     allow_multiple: true,
     verification: "document_last4",
     link_days: "15",
@@ -70,13 +68,13 @@ export function FormEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(() => draftOf(form, options));
+  const [draft, setDraft] = useState<Draft>(() => draftOf(form));
   const action = useAction();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (open) setDraft(draftOf(form, options));
-  }, [open, form, options]);
+    if (open) setDraft(draftOf(form));
+  }, [open, form]);
 
   const object = useMemo(
     () => options?.objects.find((item) => String(item.id) === draft.object_type_id) ?? null,
@@ -140,6 +138,7 @@ export function FormEditor({
             className="input"
             required
             maxLength={160}
+            placeholder="Ej. Actualización de datos"
             value={draft.name}
             onChange={(event) => set("name", event.target.value)}
           />
@@ -152,6 +151,7 @@ export function FormEditor({
             className="input"
             required
             maxLength={160}
+            placeholder="Ej. Ayúdanos a completar tus datos"
             value={draft.title}
             onChange={(event) => set("title", event.target.value)}
           />
@@ -162,6 +162,7 @@ export function FormEditor({
           <textarea
             className="input min-h-20"
             maxLength={2000}
+            placeholder="Ej. Con esta información te atendemos mejor y te avisamos a tiempo lo que necesitas."
             value={draft.intro}
             onChange={(event) => set("intro", event.target.value)}
           />
@@ -179,7 +180,18 @@ export function FormEditor({
                 aria-label="Objeto"
                 options={objectOptions}
                 value={draft.object_type_id}
-                onChange={(value) => set("object_type_id", value)}
+                onChange={(value) =>
+                  // Choosing an object asks all its fields; uncheck the ones you don't need.
+                  setDraft((current) => ({
+                    ...current,
+                    object_type_id: value,
+                    object_fields:
+                      options?.objects
+                        .find((item) => String(item.id) === value)
+                        ?.fields.filter((field) => !field.required)
+                        .map((field) => field.key) ?? [],
+                  }))
+                }
               />
               <FieldError message={action.error?.field("object_type_id")} />
             </label>

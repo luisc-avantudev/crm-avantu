@@ -92,7 +92,7 @@ function FormsScreen() {
     <div className="screen-fit space-y-6">
       <PageHeader
         title="Formularios"
-        description="Pide a tus clientes los datos que te faltan, como sus mascotas, con un enlace personal que llega en una campaña o un recorrido."
+        description="Pide a tus clientes los datos que te faltan con un enlace personal que llega en una campaña o un recorrido."
         actions={
           canManage && (
             <button type="button" className="btn-primary" onClick={create.show}>
@@ -111,15 +111,15 @@ function FormsScreen() {
           <li>
             En una <strong>campaña</strong>, elige el formulario y escribe <code>{"{{enlace}}"}</code> en el mensaje (o úsalo como
             variable de la plantilla de WhatsApp). En un <strong>recorrido</strong>, usa la variable del formulario, por ejemplo{" "}
-            <code>{"{{ form.mascotas.link }}"}</code>.
+            <code>{"{{ form.actualizacion_de_datos.link }}"}</code>.
           </li>
           <li>
             Antes de ver o cambiar algo, el cliente confirma los <strong>últimos 4 dígitos de su documento</strong> (o de su
             teléfono, si no tiene documento). Con 5 intentos fallidos el enlace se bloquea.
           </li>
           <li>
-            Lo que el cliente responde se guarda directo en su cuenta (por ejemplo, en la pestaña Mascotas) y queda una nota en su
-            actividad.
+            Lo que el cliente responde se guarda directo en su cuenta (en la pestaña del objeto elegido o en sus datos) y queda
+            una nota en su actividad.
           </li>
           <li>
             Un mismo cliente recibe el mismo enlace mientras siga vigente; puede volver a entrar para corregir o agregar datos.
@@ -223,7 +223,7 @@ function FormsScreen() {
               <tr>
                 <td colSpan={7} className="py-10">
                   <EmptyState icon={<ClipboardList className="size-6" aria-hidden="true" />} title="Todavía no hay formularios">
-                    Crea uno para pedir a tus clientes los datos de sus mascotas, su correo o cualquier campo de la cuenta.
+                    Crea uno para pedir a tus clientes los registros de un objeto, su correo o cualquier campo de la cuenta.
                   </EmptyState>
                 </td>
               </tr>
