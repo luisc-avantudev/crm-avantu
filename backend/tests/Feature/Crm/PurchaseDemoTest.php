@@ -98,8 +98,15 @@ it('loads a demo tenant through the eSuite sync, idempotently', function () {
         $groups = DB::table('analytics_journey_results')->pluck('group')->unique()->sort()->values()->all();
         // The analytics see a control group exactly when some reminder was held back.
         $held = CommunicationMessage::query()->where('status', 'suppressed')->exists();
+        // A month for each month of history, counting every customer order. Not "orders in
+        // every month": with 15 customers a month can have only walk-in sales, depending on
+        // which accounts the control groups hold back (that depends on the ids).
+        $months = DB::table('analytics_monthly_metrics');
+        $firstMonth = (string) $months->min('month');
         expect($groups)->toBe($held ? ['control', 'treatment'] : ['treatment'])
-            ->and(DB::table('analytics_monthly_metrics')->where('orders', '>', 0)->count())->toBeGreaterThanOrEqual(12);
+            ->and($months->count())->toBeGreaterThanOrEqual(12)
+            ->and((int) $months->sum('orders'))->toBe(Order::query()->where('status', 'completed')->whereNotNull('account_id')
+            ->where('occurred_at', '>=', CarbonImmutable::parse($firstMonth, 'America/Bogota'))->where('occurred_at', '<', now())->count());
 
         return [Account::query()->count(), Order::query()->count(), CommunicationMessage::query()->count(), CustomRecord::query()->count()];
     });
