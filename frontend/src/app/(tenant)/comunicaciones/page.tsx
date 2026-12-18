@@ -51,6 +51,7 @@ type Message = {
   sent_at: string | null;
   suppression_reason: string | null;
   error: string | null;
+  metadata?: { read_at?: string } | null;
   account?: { id: number; name: string } | null;
   contact?: { id: number; first_name: string; last_name: string | null } | null;
   journey?: { id: number; name: string } | null;
@@ -754,8 +755,13 @@ function Communications() {
                         <span
                           className={`rounded-full px-2 py-0.5 text-xs ${STATUS_TONE[message.status] ?? "bg-canvas text-muted"}`}
                         >
-                          {label(STATUSES, message.status).replace(/ \(.*\)$/, "")}
+                          {message.metadata?.read_at ? "Leído" : label(STATUSES, message.status).replace(/ \(.*\)$/, "")}
                         </span>
+                        {message.metadata?.read_at && (
+                          <span className="mt-1 block text-xs text-muted">
+                            {formatDateTime(message.metadata.read_at, tenant)}
+                          </span>
+                        )}
                         {(message.suppression_reason ?? message.error) && (
                           <span className="mt-1 block max-w-64 text-xs text-muted">
                             {message.suppression_reason

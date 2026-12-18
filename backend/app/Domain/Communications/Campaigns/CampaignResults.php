@@ -33,6 +33,7 @@ final class CampaignResults
             ->groupBy('status')->get();
         $byStatus = [];
         $delivered = 0;
+        $read = 0;
         $failed = 0;
         $cost = 0.0;
         foreach ($rows as $row) {
@@ -40,6 +41,7 @@ final class CampaignResults
             $total = (int) $row->getAttribute('total');
             $byStatus[] = ['status' => $status, 'label' => RecipientStatus::label($status), 'total' => $total];
             $delivered += in_array($status, RecipientStatus::DELIVERED, true) ? $total : 0;
+            $read += in_array($status, RecipientStatus::READ, true) ? $total : 0;
             $failed += in_array($status, RecipientStatus::FAILED, true) ? $total : 0;
             $cost += (float) $row->getAttribute('cost');
         }
@@ -48,6 +50,9 @@ final class CampaignResults
         return [
             'recipients' => $campaign->recipient_count,
             'delivered' => $delivered,
+            // Read (WhatsApp, only people with read receipts on) or opened (email): a minimum, never the full count.
+            'read' => $read,
+            'read_rate' => $delivered > 0 ? round($read / $delivered, 4) : null,
             'failed' => $failed,
             'charged_cost' => round($cost, 2),
             'by_status' => $byStatus,

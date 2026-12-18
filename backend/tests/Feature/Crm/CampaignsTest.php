@@ -292,9 +292,10 @@ it('keeps campaigns inside their company', function () {
 function recipientResults(object $test): array
 {
     $test->results ??= ['delivered', 'failed'];
+    $test->providerStatus ??= 'DELIVERED';
 
     return [CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/recipients?*' => fn () => Http::response(['page' => 1, 'pages' => 1, 'per_page' => 200, 'total' => 2, 'items' => [
-        ['id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'row_number' => 1, 'phone_number' => '573001110001', 'status' => $test->results[0], 'provider_status' => 'DELIVERED', 'charged_cost' => '120.25'],
+        ['id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'row_number' => 1, 'phone_number' => '573001110001', 'status' => $test->results[0], 'provider_status' => $test->providerStatus, 'charged_cost' => '120.25'],
         ['id' => 'aaaaaaaa-0000-4000-8000-000000000002', 'row_number' => 2, 'phone_number' => '573001110002', 'status' => $test->results[1], 'error' => 'Número sin WhatsApp', 'charged_cost' => '0'],
     ]])];
 }
@@ -336,9 +337,28 @@ it('reads each recipient result from Bridge, writes it on the customer timeline 
 
     ($this->api)()->getJson("/api/communications/campaigns/{$id}/results")->assertOk()
         ->assertJsonPath('data.delivery.delivered', 1)
+        ->assertJsonPath('data.delivery.read', 1)
+        ->assertJsonPath('data.delivery.read_rate', 1)
         ->assertJsonPath('data.delivery.failed', 1)
         ->assertJsonPath('data.delivery.charged_cost', 120.25)
         ->assertJsonPath('data.conversion.days', 14);
+});
+
+it('takes the read receipt from provider_status when Bridge keeps its own status as delivered', function () {
+    $id = sentCampaign($this);
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertOk();
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}/results")->assertOk()
+        ->assertJsonPath('data.delivery.delivered', 1)
+        ->assertJsonPath('data.delivery.read', 0)
+        ->assertJsonPath('data.delivery.read_rate', 0);
+
+    $this->providerStatus = 'read';
+    Artisan::call('tenants:run', ['artisan_command' => 'campaigns:sync']);
+    $rows = ($this->api)()->getJson("/api/communications/campaigns/{$id}/recipients")->assertOk()->json('data');
+    expect($rows[0]['status'])->toBe('read')->and($rows[0]['status_label'])->toBe('Leído');
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}/results")->assertOk()
+        ->assertJsonPath('data.delivery.delivered', 1)
+        ->assertJsonPath('data.delivery.read', 1);
 });
 
 it('compares purchases of recipients with the control group after sending', function () {

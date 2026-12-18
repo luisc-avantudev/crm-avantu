@@ -175,13 +175,14 @@ La suscripción se crea desde la pestaña Bridge y remitentes (botón "Activar a
 
 ### Destinatarios
 
-Cada destinatario local se empareja con el de Bridge por `bridge_recipient_id` y, la primera vez, por la dirección (dígitos del celular o correo en minúsculas). Se guardan `status`, `provider_status`, `error`, `charged_cost` y `status_at`. Bridge no documenta sus estados: los conocidos se traducen (`RecipientStatus::LABELS`) y los demás se muestran tal cual.
+Cada destinatario local se empareja con el de Bridge por `bridge_recipient_id` y, la primera vez, por la dirección (dígitos del celular o correo en minúsculas). Se guardan `status`, `provider_status`, `error`, `charged_cost` y `status_at`. Bridge no documenta sus estados: los conocidos se traducen (`RecipientStatus::LABELS`) y los demás se muestran tal cual. Si `status` es un estado de entrega y `provider_status` trae uno posterior de lectura (`read`, `opened`, `clicked`, `replied`), se guarda el de `provider_status`, por si Bridge deja su propio estado en "entregado" y pone el "leído" de Meta solo en el del proveedor.
 
 En la ficha del cliente (pestaña Actividad) cada campaña deja una actividad de tipo `campaign` (`source_key` `campaign:{id}:{destinatario}`) que se actualiza con el último estado; el grupo de control no deja actividad. La actividad trae `campaign_id` y muestra el enlace «Ver campaña», que abre `/comunicaciones?tab=campanas&campana={id}` con el detalle de esa campaña.
 
 ### Resultados (`GET /api/communications/campaigns/{id}/results?days=14`)
 
 - Entrega: destinatarios por estado, entregados (`delivered`, `read`, `opened`, `clicked`, `replied`), fallidos (`failed`, `undelivered`, `bounced`, `rejected`) y costo cobrado.
+- Lectura: `read` cuenta `read`, `opened`, `clicked` y `replied`, y `read_rate` = leídos / entregados. En WhatsApp es un mínimo (Meta solo avisa si la persona tiene activadas las confirmaciones de lectura); en correo depende de que Bridge informe aperturas (hoy no lo hace); en SMS no existe.
 - Conversión: cuentas que hicieron un pedido completado entre el envío y `days` días después (1 a 90), para quienes recibieron la campaña y para el grupo de control. Diferencia en puntos de conversión y venta incremental estimada = (venta por cuenta de quienes la recibieron − venta por cuenta del control) × cuentas que la recibieron. Mientras la ventana sigue abierta, `complete` es `false`.
 - En pantalla, las cifras de compras solo se muestran si la campaña tiene grupo de control: sin él no hay contra qué comparar y se muestra un aviso. Con grupo de control se destacan el efecto (puntos de diferencia) y la venta adicional estimada; el detalle por grupo queda plegado, y se avisa si alguno de los grupos tiene menos de 30 cuentas.
 
@@ -214,7 +215,7 @@ Los recordatorios de los recorridos con canal WhatsApp salen por Bridge cuando l
 - El envío arma los `components` de Meta con parámetros con nombre para el encabezado de texto y el cuerpo. Plantillas con imagen, video o documento en el encabezado no se pueden elegir todavía; los botones con enlace variable salen con el enlace base.
 - Si al cliente le falta un dato de una variable, el mensaje queda **fallido** con el motivo (Meta no acepta parámetros vacíos). Si Bridge está conectado y la plantilla no está vinculada, también queda fallido con un mensaje claro, y no se usa el gateway genérico.
 - Un error de Bridge deja el mensaje fallido sin reintento automático (Bridge pudo haberlo tomado y un segundo envío llegaría dos veces); se reintenta desde el Historial.
-- Estado de entrega: `communications:bridge-sync` cada 5 minutos consulta `GET /messages/{id}` de los mensajes enviados en los últimos 3 días (`delivered` y `read` → entregado; `failed`, `undelivered`, `rejected`, `error`, `expired` → fallido). Los nombres de estado de Bridge no están documentados: se leen de forma tolerante.
+- Estado de entrega: `communications:bridge-sync` cada 5 minutos consulta `GET /messages/{id}` de los mensajes enviados en los últimos 3 días (`delivered` y `read` → entregado, y `read` guarda además `metadata.read_at`, que el historial muestra como "Leído"; los entregados sin `read_at` se siguen consultando hasta que llegue la lectura o pasen los 3 días; `failed`, `undelivered`, `rejected`, `error`, `expired` → fallido). Los nombres de estado de Bridge no están documentados: se leen de forma tolerante.
 - Correo y SMS de recorridos siguen por el gateway genérico de Ajustes de envío: Bridge no tiene envío individual para esos canales, solo campañas.
 - El modo de prueba, el consentimiento, el tope semanal y la supresión por compra aplican igual que antes.
 

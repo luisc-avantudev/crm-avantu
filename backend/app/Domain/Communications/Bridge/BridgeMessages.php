@@ -4,6 +4,7 @@ namespace App\Domain\Communications\Bridge;
 
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Communications\Models\CommunicationTemplate;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -92,7 +93,10 @@ final class BridgeMessages
     public function syncStatuses(): array
     {
         $result = ['checked' => 0, 'changed' => 0];
-        $messages = CommunicationMessage::query()->where('status', 'sent')->whereNotNull('provider_message_id')
+        // Delivered messages are followed too, until WhatsApp reports them read.
+        $messages = CommunicationMessage::query()->whereNotNull('provider_message_id')
+            ->where(fn ($query) => $query->where('status', 'sent')
+                ->orWhere(fn ($query) => $query->where('status', 'delivered')->whereNull('metadata->read_at')))
             ->where('metadata->provider', 'bridge')->where('sent_at', '>=', now()->subDays(self::RECENT_DAYS))
             ->orderBy('id')->limit(500)->get();
 
@@ -107,11 +111,13 @@ final class BridgeMessages
             $result['checked']++;
             $item = (array) ($json['item'] ?? $json['data'] ?? $json);
             $status = self::status($item['status'] ?? null);
-            if ($status !== null && $status !== $message->status) {
+            $read = self::isRead($item['status'] ?? null);
+            if ($status !== null && ($status !== $message->status || ($read && ! isset($message->metadata['read_at'])))) {
                 $error = $item['error'] ?? $item['last_error'] ?? null;
                 $message->update([
                     'status' => $status,
                     'error' => $status === 'failed' ? mb_substr((string) (is_array($error) ? ($error['message'] ?? 'Bridge no pudo entregar el mensaje.') : ($error ?? 'Bridge no pudo entregar el mensaje.')), 0, 2000) : null,
+                    'metadata' => $read ? [...$message->metadata, 'read_at' => self::readAt($item)] : $message->metadata,
                 ]);
                 $result['changed']++;
             }
@@ -120,8 +126,34 @@ final class BridgeMessages
         return $result;
     }
 
+    /** Whether WhatsApp reported the message as read (only when the person has read receipts on). */
+    public static function isRead(mixed $status): bool
+    {
+        return strtolower(is_scalar($status) ? (string) $status : '') === 'read';
+    }
+
     /**
-     * The CRM status for a Bridge/Meta message status. Read counts as delivered;
+     * When the message was read: Bridge's last update time, or now.
+     *
+     * @param  array<mixed>  $item
+     */
+    private static function readAt(array $item): string
+    {
+        foreach (['read_at', 'status_at', 'updated_at'] as $key) {
+            if (is_string($item[$key] ?? null) && $item[$key] !== '') {
+                try {
+                    return Carbon::parse($item[$key])->toIso8601String();
+                } catch (\Throwable) {
+                }
+            }
+        }
+
+        return now()->toIso8601String();
+    }
+
+    /**
+     * The CRM status for a Bridge/Meta message status. Read counts as delivered
+     * (the read time goes to metadata.read_at);
      * statuses still on the way (queued, accepted, sent) keep the message as sent.
      */
     public static function status(mixed $status): ?string

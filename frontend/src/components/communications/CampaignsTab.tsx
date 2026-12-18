@@ -79,6 +79,8 @@ type Results = {
   delivery: {
     recipients: number;
     delivered: number;
+    read: number;
+    read_rate: number | null;
     failed: number;
     charged_cost: number;
     by_status: { status: string; label: string; total: number }[];
@@ -193,7 +195,17 @@ const percent = (rate: number) => `${(rate * 100).toLocaleString("es-CO", { maxi
  * What the campaign achieved: delivery from the statuses Bridge reported, and
  * purchases of recipients against the control group in the days after sending.
  */
-function CampaignResults({ id, currency, synced }: { id: number; currency: string | null; synced: number }) {
+function CampaignResults({
+  id,
+  channel,
+  currency,
+  synced,
+}: {
+  id: number;
+  channel: string;
+  currency: string | null;
+  synced: number;
+}) {
   const { tenant } = useTenantSession();
   const [days, setDays] = useState("14");
   const [results, setResults] = useState<Results | null>(null);
@@ -244,16 +256,41 @@ function CampaignResults({ id, currency, synced }: { id: number; currency: strin
         )}
       </div>
 
+      <dl className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl bg-canvas/60 p-3">
+          <dt className="text-xs text-muted">Entregados</dt>
+          <dd className="font-serif text-xl text-ink">{delivery.delivered.toLocaleString("es-CO")}</dd>
+          <dd className="text-xs text-muted">de {delivery.recipients.toLocaleString("es-CO")} destinatarios</dd>
+        </div>
+        <div className="rounded-xl bg-canvas/60 p-3">
+          <dt className="text-xs text-muted">{channel === "email" ? "Abiertos" : "Leídos"}</dt>
+          <dd className="font-serif text-xl text-ink">
+            {channel === "sms" ? "—" : delivery.read.toLocaleString("es-CO")}
+            {channel !== "sms" && delivery.read_rate !== null && (
+              <span className="ml-2 text-sm text-muted">{percent(delivery.read_rate)} de los entregados</span>
+            )}
+          </dd>
+          <dd className="text-xs text-muted">
+            {channel === "sms"
+              ? "Los SMS no tienen confirmación de lectura."
+              : channel === "email"
+                ? "Solo si Bridge informa las aperturas del correo."
+                : "Mínimo real: WhatsApp solo avisa si la persona tiene activadas las confirmaciones de lectura."}
+          </dd>
+        </div>
+        <div className="rounded-xl bg-canvas/60 p-3">
+          <dt className="text-xs text-muted">Fallidos</dt>
+          <dd className="font-serif text-xl text-ink">{delivery.failed.toLocaleString("es-CO")}</dd>
+        </div>
+      </dl>
+
       <div className="flex flex-wrap gap-2 text-xs">
         {delivery.by_status.map((item) => (
           <span key={item.status} className={`badge ${recipientTone(item.status)}`}>
             {item.label}: {item.total.toLocaleString("es-CO")}
           </span>
         ))}
-        <span className="text-muted">
-          · Entregados {delivery.delivered.toLocaleString("es-CO")} · Fallidos {delivery.failed.toLocaleString("es-CO")} · Costo
-          cobrado {money(String(delivery.charged_cost), currency)}
-        </span>
+        <span className="text-muted">· Costo cobrado {money(String(delivery.charged_cost), currency)}</span>
       </div>
 
       {conversion && !measurable && (
@@ -1263,7 +1300,9 @@ function CampaignDetail({
             )
           )}
 
-          {campaign.sent_at && <CampaignResults id={campaign.id} currency={campaign.currency} synced={synced} />}
+          {campaign.sent_at && (
+            <CampaignResults id={campaign.id} channel={campaign.channel} currency={campaign.currency} synced={synced} />
+          )}
 
           <div className="rounded-xl border border-line">
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-sm">
