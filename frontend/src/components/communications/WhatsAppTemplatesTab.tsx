@@ -99,6 +99,7 @@ const READY_VARIABLES: { name: string; label: string; example: string }[] = [
   { name: "apellido", label: "Apellido del contacto", example: "Gómez" },
   { name: "cuenta", label: "Nombre de la cuenta", example: "Ana Gómez" },
   { name: "mascota", label: "Nombre de la mascota", example: "Luna" },
+  { name: "mascotas", label: "Nombres de todas las mascotas", example: "Luna y Max" },
   { name: "producto_habitual", label: "Producto habitual", example: "Alimento adulto 3 kg" },
   { name: "proxima_recompra", label: "Fecha estimada de recompra", example: "20 de enero" },
   { name: "ultima_compra", label: "Fecha de la última compra", example: "20 de diciembre" },

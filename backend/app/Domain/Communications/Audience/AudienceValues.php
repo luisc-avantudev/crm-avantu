@@ -22,6 +22,7 @@ final class AudienceValues
         'apellido' => 'Apellido del contacto',
         'cuenta' => 'Nombre de la cuenta',
         'mascota' => 'Nombre de la mascota',
+        'mascotas' => 'Nombres de todas las mascotas',
         'producto_habitual' => 'Producto de la próxima recompra',
         'proxima_recompra' => 'Fecha de la próxima recompra',
         'ultima_compra' => 'Fecha de la última compra',
@@ -38,7 +39,7 @@ final class AudienceValues
     public function __construct(private readonly TenantContext $context, private readonly IssueFormLink $links) {}
 
     /** Columns that need the mascotas module. */
-    public const PET_COLUMNS = ['mascota'];
+    public const PET_COLUMNS = ['mascota', 'mascotas'];
 
     /** @return list<string> the columns of the tenant in context (plus the form link when there is a form) */
     public static function keys(bool $withLink = false): array
@@ -113,13 +114,15 @@ final class AudienceValues
 
         $contacts = DB::table('contacts')->whereIn('id', $contactIds)->get(['id', 'first_name', 'last_name'])->keyBy('id');
         $lastOrders = DB::table('account_scores')->whereIn('account_id', $accountIds)->pluck('last_order_at', 'account_id');
-        // Latest pet (any record with a name and a species) per account.
-        $pets = ! Pets::enabled() ? collect() : DB::table('custom_records')
+        // Pets (records with a name and a species) per account: the latest one for {{mascota}}, all for {{mascotas}}.
+        $petRows = ! Pets::enabled() ? collect() : DB::table('custom_records')
             ->whereIn('account_id', $accountIds)
             ->whereRaw("jsonb_exists(data, 'especie') AND NULLIF(data ->> 'nombre', '') IS NOT NULL")
-            ->orderBy('account_id')->orderByDesc('updated_at')
-            ->selectRaw("DISTINCT ON (account_id) account_id, data ->> 'nombre' AS name")
-            ->pluck('name', 'account_id');
+            ->orderBy('created_at')->orderBy('id')
+            ->get(['account_id', 'updated_at', DB::raw("data ->> 'nombre' AS name")])
+            ->groupBy('account_id');
+        $pets = $petRows->map(fn ($list) => (string) $list->sortByDesc('updated_at')->first()->name);
+        $allPets = $petRows->map(fn ($list) => self::names($list->pluck('name')->all()));
         // Next repurchase: the nearest upcoming date, else the latest overdue one.
         $cycles = DB::table('account_product_cycles')
             ->join('products', fn ($join) => $join->on('products.tenant_id', '=', 'account_product_cycles.tenant_id')->on('products.id', '=', 'account_product_cycles.product_id'))
@@ -142,7 +145,7 @@ final class AudienceValues
             $links = $this->links->many($form, $owners, 'campaign', $campaignId);
         }
 
-        return array_map(function (array $row) use ($contacts, $lastOrders, $pets, $cycles, $keys, $links): array {
+        return array_map(function (array $row) use ($contacts, $lastOrders, $pets, $allPets, $cycles, $keys, $links): array {
             $contact = $contacts->get($row['contact_id']);
             $cycle = $cycles->get($row['account_id']);
 
@@ -151,6 +154,7 @@ final class AudienceValues
                 'apellido' => trim((string) ($contact->last_name ?? '')),
                 'cuenta' => $row['account_name'],
                 'mascota' => (string) ($pets->get($row['account_id']) ?? ''),
+                'mascotas' => (string) ($allPets->get($row['account_id']) ?? ''),
                 'producto_habitual' => (string) ($cycle->name ?? ''),
                 'proxima_recompra' => $this->date($cycle->next_estimated_at ?? null),
                 'ultima_compra' => $this->date($lastOrders->get($row['account_id'])),
@@ -159,6 +163,20 @@ final class AudienceValues
 
             return array_intersect_key($values, array_flip($keys));
         }, $rows);
+    }
+
+    /**
+     * Names written as a list in Spanish: "Luna", "Luna y Max", "Luna, Max y Toby".
+     * Repeated names count once.
+     *
+     * @param  array<mixed>  $names  any array: keys are ignored
+     */
+    public static function names(array $names): string
+    {
+        $clean = array_values(array_unique(array_filter(array_map(fn (mixed $name): string => trim((string) $name), $names), fn (string $name): bool => $name !== '')));
+        $last = array_pop($clean);
+
+        return $clean === [] ? (string) $last : implode(', ', $clean).' y '.$last;
     }
 
     private function date(mixed $value): string

@@ -56,7 +56,7 @@ El catálogo por tenant está en `GET /api/communications/variables` y la pantal
 - Compra: `purchase.last_date`, `purchase.next_date` (alias heredado `next_purchase_date`), `purchase.habitual_brand`, `purchase.habitual_presentation`. Las fechas salen en el idioma y zona horaria del tenant.
 - Objetos vinculados: `object.<tipo>.<campo>`. Se usa el registro vinculado al ítem de la orden y, si no hay, el más reciente de la cuenta.
 
-- Mascota (solo con el módulo `mascotas`): `pet.name`, la mascota del ítem de la orden o, si no hay, la más reciente de la cuenta.
+- Mascota (solo con el módulo `mascotas`): `pet.name`, la mascota del ítem de la orden o, si no hay, la más reciente de la cuenta; `pets.names`, los nombres de todas las mascotas de la cuenta en orden de registro ("Luna", "Luna y Max", "Luna, Max y Toby").
 
 ### Un solo catálogo para recorridos y campañas
 
@@ -68,6 +68,7 @@ Las campañas mandan los datos a Bridge como columnas del CSV con nombres cortos
 | `apellido` | `contact.last_name` |
 | `cuenta` | `account.name` |
 | `mascota` | `pet.name` |
+| `mascotas` | `pets.names` |
 | `producto_habitual` | `product.name` |
 | `proxima_recompra` | `purchase.next_date` |
 | `ultima_compra` | `purchase.last_date` |

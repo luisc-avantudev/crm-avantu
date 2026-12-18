@@ -117,11 +117,21 @@ const STATUS: Record<string, { label: string; tone: string; help: string }> = {
   },
 };
 /** Values the CRM sends with each recipient; the message variables must use these names. */
-const ALL_VARIABLES = ["nombre", "apellido", "cuenta", "mascota", "producto_habitual", "proxima_recompra", "ultima_compra"];
+const ALL_VARIABLES = [
+  "nombre",
+  "apellido",
+  "cuenta",
+  "mascota",
+  "mascotas",
+  "producto_habitual",
+  "proxima_recompra",
+  "ultima_compra",
+];
+const PET_VARIABLES = ["mascota", "mascotas"];
 
-/** {{mascota}} only goes out when the company has the Mascotas module. */
+/** {{mascota}} and {{mascotas}} only go out when the company has the Mascotas module. */
 export function campaignVariables(features: Readonly<Record<string, boolean>>): string[] {
-  return features.mascotas === true ? ALL_VARIABLES : ALL_VARIABLES.filter((variable) => variable !== "mascota");
+  return features.mascotas === true ? ALL_VARIABLES : ALL_VARIABLES.filter((variable) => !PET_VARIABLES.includes(variable));
 }
 
 function useCampaignVariables() {

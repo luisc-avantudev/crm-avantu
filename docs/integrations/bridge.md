@@ -101,7 +101,7 @@ La población se arma con los datos del CRM y se convierte en el archivo de dest
 
 ### CSV
 
-UTF-8 separado por comas. Primera columna `phone_number` (WhatsApp y SMS) o `email`, luego una columna por valor personal: `nombre`, `apellido`, `cuenta`, `mascota`, `producto_habitual`, `proxima_recompra` y `ultima_compra` (fechas en el formato largo del idioma de la empresa). En Bridge se asignan como `value:<columna>`. Las celdas que empiezan por `=`, `+`, `-` o `@` llevan un apóstrofo para que una hoja de cálculo no las ejecute.
+UTF-8 separado por comas. Primera columna `phone_number` (WhatsApp y SMS) o `email`, luego una columna por valor personal: `nombre`, `apellido`, `cuenta`, `mascota`, `mascotas`, `producto_habitual`, `proxima_recompra` y `ultima_compra` (fechas en el formato largo del idioma de la empresa). En Bridge se asignan como `value:<columna>`. Las celdas que empiezan por `=`, `+`, `-` o `@` llevan un apóstrofo para que una hoja de cálculo no las ejecute.
 
 Bridge importa por defecto hasta 1.000 destinatarios por campaña: la pantalla avisa cuando la población lo supera.
 
@@ -139,7 +139,7 @@ Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, esta
 
 ### Reglas
 
-- Variables de los mensajes: `nombre`, `apellido`, `cuenta`, `mascota`, `producto_habitual`, `proxima_recompra`, `ultima_compra`. En WhatsApp son las variables con nombre de la plantilla aprobada; en correo y SMS se escriben como `{{nombre}}` (por confirmar con Bridge, el CRM toma las columnas que devuelve `inspect`).
+- Variables de los mensajes: `nombre`, `apellido`, `cuenta`, `mascota`, `mascotas`, `producto_habitual`, `proxima_recompra`, `ultima_compra`. En WhatsApp son las variables con nombre de la plantilla aprobada; en correo y SMS se escriben como `{{nombre}}` (por confirmar con Bridge, el CRM toma las columnas que devuelve `inspect`).
 - Correo con diseño visual (`text_format: html`, ver abajo) o en texto plano (`plain`). SMS hasta 160 caracteres; la pantalla avisa si hay tildes u otros símbolos que el operador cobra como Unicode.
 - Enviar exige escribir el nombre de la campaña, el permiso de gestión y que la empresa no esté en modo de prueba con los envíos encendidos. En modo de prueba nunca se llama a `send`.
 - Activar los envíos (Ajustes de envío) ya no exige el gateway de mensajes si la empresa está conectada con Bridge.
