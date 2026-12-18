@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, ContactRound, GitMerge, Pencil, Plus, Search, Trash2, UserRoundPlus } from "lucide-react";
+import { ArrowLeft, Check, ContactRound, GitMerge, Minus, Pencil, Plus, Search, Trash2, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Fragment, Suspense, useCallback, useEffect, useState } from "react";
@@ -470,6 +470,11 @@ function AccountsScreen() {
       current.includes(channel)
         ? current.filter((item) => item !== channel)
         : CONSENT_CHANNELS.map((item) => item.value).filter((item) => item === channel || current.includes(item)),
+    );
+  }
+  function toggleAllConsentChannels() {
+    setConsentChannels((current) =>
+      current.length === CONSENT_CHANNELS.length ? [] : CONSENT_CHANNELS.map((item) => item.value),
     );
   }
   function closeConsent() {
@@ -1405,9 +1410,35 @@ function AccountsScreen() {
         <form className="grid gap-4" onSubmit={saveConsent}>
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-medium">Canales</legend>
-            <p className="text-xs text-muted">
-              Elige uno o varios canales. El estado, el origen y la base legal se aplican a todos los canales marcados.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted">
+                Elige uno a uno o márcalos todos. El estado, el origen y la base legal se aplican a todos los canales marcados.
+              </p>
+              {(() => {
+                const all = consentChannels.length === CONSENT_CHANNELS.length;
+                const some = consentChannels.length > 0 && !all;
+                return (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={all ? true : some ? "mixed" : false}
+                    onClick={toggleAllConsentChannels}
+                    className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-brand-700 hover:bg-brand-50"
+                  >
+                    <span
+                      className={`grid size-4 shrink-0 place-items-center rounded border ${
+                        all || some ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 bg-white"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {all && <Check className="size-3" />}
+                      {some && <Minus className="size-3" />}
+                    </span>
+                    {all ? "Quitar todos" : "Seleccionar todos"}
+                  </button>
+                );
+              })()}
+            </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {CONSENT_CHANNELS.map((channel) => {
                 const checked = consentChannels.includes(channel.value);
