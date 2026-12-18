@@ -35,6 +35,17 @@ class AccountActivityResource extends JsonResource
             'due_at' => $this->due_at,
             'completed_at' => $this->completed_at,
             'created_at' => $this->created_at,
+            'campaign_id' => $this->campaignId(),
         ];
+    }
+
+    /** The campaign a campaign activity comes from (source_key campaign:{id}:{recipient}), so the timeline can link to it. */
+    private function campaignId(): ?int
+    {
+        if ($this->type !== 'campaign' || $this->source_key === null || preg_match('/^campaign:(\d+):/', $this->source_key, $match) !== 1) {
+            return null;
+        }
+
+        return (int) $match[1];
     }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Ban, Download, Megaphone, Pencil, Play, Plus, RefreshCw, Send } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -364,7 +365,17 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
   const [loadError, setLoadError] = useState("");
   const request = useRef(0);
   const [wizard, setWizard] = useState<{ campaign: Campaign | null } | null>(null);
-  const [detail, setDetail] = useState<number | null>(null);
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  /** ?campana=ID (the link from an account's timeline) opens that campaign's detail. */
+  const linked = Number(params.get("campana")) || null;
+  const [picked, setPicked] = useState<number | null>(null);
+  const detail = linked ?? picked;
+  const closeDetail = () => {
+    setPicked(null);
+    if (linked !== null) router.replace(`${pathname}?tab=campanas`, { scroll: false });
+  };
 
   const load = useCallback(
     async (page = 1) => {
@@ -467,7 +478,7 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
               </thead>
               <tbody>
                 {campaigns?.map((campaign) => (
-                  <tr key={campaign.id} className="cursor-pointer hover:bg-canvas/60" onClick={() => setDetail(campaign.id)}>
+                  <tr key={campaign.id} className="cursor-pointer hover:bg-canvas/60" onClick={() => setPicked(campaign.id)}>
                     <td className="font-medium text-ink">{campaign.name}</td>
                     <td>{CHANNEL_LABEL[campaign.channel]}</td>
                     <td>
@@ -513,7 +524,7 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
           onSaved={(saved) => {
             setWizard(null);
             void load(1);
-            setDetail(saved.id);
+            setPicked(saved.id);
           }}
         />
       )}
@@ -521,9 +532,9 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
         <CampaignDetail
           id={detail}
           canManage={canManage}
-          onClose={() => setDetail(null)}
+          onClose={closeDetail}
           onEdit={(campaign) => {
-            setDetail(null);
+            closeDetail();
             setWizard({ campaign });
           }}
           onChanged={() => void load(meta?.page ?? 1)}

@@ -324,6 +324,10 @@ it('reads each recipient result from Bridge, writes it on the customer timeline 
         ->and($activities[0]->description)->toContain('Entregado')
         ->and($activities[1]->description)->toContain('Número sin WhatsApp');
 
+    // The account timeline links each campaign activity to its campaign.
+    ($this->api)()->getJson("/api/accounts/{$activities[0]->account_id}/activities")->assertOk()
+        ->assertJsonPath('data.0.campaign_id', $id);
+
     // The scheduled sync moves Ana to "read" and updates her activity instead of adding one.
     $this->results = ['read', 'failed'];
     Artisan::call('tenants:run', ['artisan_command' => 'campaigns:sync']);

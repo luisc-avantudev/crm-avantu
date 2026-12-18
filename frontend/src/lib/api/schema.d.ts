@@ -2915,6 +2915,7 @@ export interface components {
             completed_at: string | null;
             /** Format: date-time */
             created_at: string | null;
+            campaign_id: number | null;
         };
         /** AccountResource */
         AccountResource: {
