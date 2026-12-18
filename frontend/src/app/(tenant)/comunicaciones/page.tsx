@@ -177,6 +177,8 @@ function Communications() {
   const requestedTab = params.get("tab");
   const tab: TabKey = TABS.includes(requestedTab as TabKey) ? (requestedTab as TabKey) : DEFAULT_TAB;
   const section = SECTIONS.find((item) => (item.tabs as readonly TabKey[]).includes(tab)) ?? SECTIONS[0];
+  /** A campaign open on its own screen (?tab=campanas&campana=ID) hides the section and tab bars, like an account's record. */
+  const campaignOpen = tab === "campanas" && Number(params.get("campana")) > 0;
   const showTab = (next: string) =>
     router.replace(next === DEFAULT_TAB ? pathname : `${pathname}?tab=${next}`, { scroll: false });
   const { tenant } = useTenantSession();
@@ -438,34 +440,36 @@ function Communications() {
 
       {settings && section.value === "recordatorios" && <SendingNotice settings={settings} />}
 
-      <div className="space-y-3">
-        <div
-          role="group"
-          aria-label="Secciones de comunicaciones"
-          className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1"
-        >
-          {SECTIONS.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={item.value === section.value}
-              onClick={() => item.value !== section.value && showTab(item.tabs[0])}
-              className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${
-                item.value === section.value ? "bg-brand-600 text-white" : "text-muted hover:bg-brand-50 hover:text-ink"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+      {!campaignOpen && (
+        <div className="space-y-3">
+          <div
+            role="group"
+            aria-label="Secciones de comunicaciones"
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1"
+          >
+            {SECTIONS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={item.value === section.value}
+                onClick={() => item.value !== section.value && showTab(item.tabs[0])}
+                className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${
+                  item.value === section.value ? "bg-brand-600 text-white" : "text-muted hover:bg-brand-50 hover:text-ink"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-muted">{section.help}</p>
+          <Tabs
+            label={section.label}
+            value={tab}
+            onChange={showTab}
+            tabs={section.tabs.map((value) => ({ value, ...TAB_LABELS[value]({ templates, journeys }) }))}
+          />
         </div>
-        <p className="text-sm text-muted">{section.help}</p>
-        <Tabs
-          label={section.label}
-          value={tab}
-          onChange={showTab}
-          tabs={section.tabs.map((value) => ({ value, ...TAB_LABELS[value]({ templates, journeys }) }))}
-        />
-      </div>
+      )}
 
       {tab === "whatsapp" && <WhatsAppTemplatesTab canManage={canManage} />}
       {tab === "campanas" && <CampaignsTab canManage={canManage} />}

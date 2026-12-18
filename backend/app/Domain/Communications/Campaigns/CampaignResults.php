@@ -3,6 +3,7 @@
 namespace App\Domain\Communications\Campaigns;
 
 use App\Domain\Communications\Models\Campaign;
+use App\Domain\Tenancy\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -15,12 +16,19 @@ final class CampaignResults
 {
     public const DEFAULT_DAYS = 14;
 
+    /** Statuses of messages that never left: still waiting, skipped or cancelled. */
+    private const NOT_SENT = ['pending', 'queued', 'scheduled', 'reserved', 'sending', 'skipped', 'cancelled'];
+
+    /** Up to this many hours after the send the timeline goes by hour, then by day. */
+    private const HOURLY_SPAN = 72;
+
     /** @return array<string, mixed> */
     public function handle(Campaign $campaign, int $days = self::DEFAULT_DAYS): array
     {
         return [
             'delivery' => $this->delivery($campaign),
             'conversion' => $campaign->sent_at === null ? null : $this->conversion($campaign, $campaign->sent_at, $days),
+            'metrics' => $campaign->sent_at === null ? null : $this->metrics($campaign, $campaign->sent_at),
             'recipients_synced_at' => $campaign->recipients_synced_at?->toIso8601String(),
         ];
     }
@@ -101,6 +109,101 @@ SQL, [$campaign->tenant_id, $campaign->id, $campaign->tenant_id, $from, $end]);
             'incremental_revenue' => $control === null ? null
                 : round(($perAccount($groups['recipients']) - $perAccount($groups['holdout'])) * $groups['recipients']['accounts'], 2),
         ];
+    }
+
+    /**
+     * The campaign metrics drawn in its detail: the funnel from recipients to read
+     * messages, how many accounts it reached, when deliveries and reads came in
+     * (by hour for the first three days, by day afterwards, in the tenant's time
+     * zone) and the most common reasons for failure. Only what Bridge reported:
+     * reads exist only where the channel reports them.
+     *
+     * @return array<string, mixed>
+     */
+    private function metrics(Campaign $campaign, Carbon $sentAt): array
+    {
+        $base = fn () => $campaign->recipients()->where('is_holdout', false);
+        $list = fn (array $values): string => '{'.implode(',', $values).'}';
+        [$notSent, $delivered, $read, $failed] = [$list(self::NOT_SENT), $list(RecipientStatus::DELIVERED), $list(RecipientStatus::READ), $list(RecipientStatus::FAILED)];
+        $totals = $base()->selectRaw('count(*) AS recipients')
+            ->selectRaw('count(*) FILTER (WHERE NOT (status = ANY(?::text[]))) AS sent', [$notSent])
+            ->selectRaw('count(*) FILTER (WHERE status = ANY(?::text[])) AS delivered', [$delivered])
+            ->selectRaw('count(*) FILTER (WHERE status = ANY(?::text[])) AS read', [$read])
+            ->selectRaw("count(*) FILTER (WHERE status IN ('clicked', 'replied')) AS clicked")
+            ->selectRaw("count(*) FILTER (WHERE status = 'replied') AS replied")
+            ->selectRaw('count(*) FILTER (WHERE status = ANY(?::text[])) AS failed', [$failed])
+            ->selectRaw('count(DISTINCT account_id) AS accounts')
+            ->selectRaw('count(DISTINCT account_id) FILTER (WHERE status = ANY(?::text[])) AS accounts_reached', [$delivered])
+            ->selectRaw('count(DISTINCT account_id) FILTER (WHERE status = ANY(?::text[])) AS accounts_read', [$read])
+            ->toBase()->first();
+        $count = fn (string $key): int => (int) ($totals->{$key} ?? 0);
+
+        $failures = $base()->whereIn('status', RecipientStatus::FAILED)
+            ->selectRaw("coalesce(nullif(error, ''), status) AS reason, count(*) AS total")
+            ->groupBy('reason')->orderByDesc('total')->limit(5)->toBase()->get()
+            ->map(fn (object $row): array => [
+                'reason' => RecipientStatus::LABELS[$row->reason] ?? (string) $row->reason,
+                'total' => (int) $row->total,
+            ])->all();
+
+        return [
+            'funnel' => [
+                'recipients' => $count('recipients'),
+                'sent' => $count('sent'),
+                'delivered' => $count('delivered'),
+                'read' => $count('read'),
+                'clicked' => $count('clicked'),
+                'replied' => $count('replied'),
+                'failed' => $count('failed'),
+            ],
+            'reach' => [
+                'accounts' => $count('accounts'),
+                'reached' => $count('accounts_reached'),
+                'read' => $count('accounts_read'),
+            ],
+            'timeline' => $this->timeline($campaign, $sentAt),
+            'failures' => $failures,
+        ];
+    }
+
+    /**
+     * Deliveries and reads per hour (or per day) since the send, with the gaps
+     * filled with zeros so the chart keeps its time scale.
+     *
+     * @return array{unit: string, timezone: string, buckets: list<array{at: string, delivered: int, read: int}>}
+     */
+    private function timeline(Campaign $campaign, Carbon $sentAt): array
+    {
+        $timezone = (string) (Tenant::query()->whereKey($campaign->tenant_id)->value('timezone') ?: config('app.timezone'));
+        $last = $campaign->recipients()->where('is_holdout', false)
+            ->selectRaw('max(greatest(delivered_at, read_at)) AS last')->toBase()->value('last');
+        $end = $last !== null ? Carbon::parse($last) : $sentAt->copy();
+        $unit = $sentAt->diffInHours($end, true) <= self::HOURLY_SPAN ? 'hour' : 'day';
+
+        $counts = [];
+        foreach (['delivered' => 'delivered_at', 'read' => 'read_at'] as $key => $column) {
+            $rows = $campaign->recipients()->where('is_holdout', false)->whereNotNull($column)
+                ->selectRaw("to_char(date_trunc('{$unit}', greatest({$column}, ?) AT TIME ZONE 'UTC' AT TIME ZONE ?), 'YYYY-MM-DD\"T\"HH24:MI') AS bucket, count(*) AS total", [$sentAt, $timezone])
+                ->groupBy('bucket')->toBase()->get();
+            foreach ($rows as $row) {
+                $counts[$row->bucket][$key] = (int) $row->total;
+            }
+        }
+
+        $buckets = [];
+        $cursor = $sentAt->copy()->setTimezone($timezone)->startOf($unit);
+        $stop = $end->copy()->setTimezone($timezone)->startOf($unit);
+        // At most 90 buckets: a later straggler does not stretch the chart to months.
+        for ($i = 0; $cursor->lte($stop) && $i < 90; $i++, $cursor->add(1, $unit)) {
+            $key = $cursor->format('Y-m-d\\TH:i');
+            $buckets[] = [
+                'at' => $cursor->toIso8601String(),
+                'delivered' => $counts[$key]['delivered'] ?? 0,
+                'read' => $counts[$key]['read'] ?? 0,
+            ];
+        }
+
+        return ['unit' => $unit, 'timezone' => $timezone, 'buckets' => $buckets];
     }
 
     /** @return array{accounts: int, buyers: int, orders: int, revenue: float, rate: float} */

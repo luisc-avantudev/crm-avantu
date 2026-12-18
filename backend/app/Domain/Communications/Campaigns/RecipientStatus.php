@@ -107,6 +107,13 @@ final class RecipientStatus
         $statusChanged = isset($changes['status']) && $changes['status'] !== $recipient->status;
         if ($statusChanged) {
             $changes['status_at'] = $this->time($item['updated_at'] ?? $item['occurred_at'] ?? null);
+            // First time it reached the person and first time it was read or opened: the metrics' timeline.
+            if (in_array($changes['status'], self::DELIVERED, true) && $recipient->delivered_at === null) {
+                $changes['delivered_at'] = $changes['status_at'];
+            }
+            if (in_array($changes['status'], self::READ, true) && $recipient->read_at === null) {
+                $changes['read_at'] = $changes['status_at'];
+            }
         }
         $recipient->fill($changes);
         if (! $recipient->isDirty()) {
