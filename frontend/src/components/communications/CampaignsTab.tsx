@@ -1,17 +1,19 @@
 "use client";
 
-import { Ban, Download, Megaphone, Pencil, Play, Plus, RefreshCw, Send } from "lucide-react";
+import { ArrowLeft, Ban, BarChart3, Download, Megaphone, Pencil, Play, Plus, RefreshCw, Send } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AudienceBuilder, type AudienceFilters, EMPTY_AUDIENCE } from "@/components/communications/AudienceBuilder";
+import { CampaignMetrics, type CampaignMetricsData } from "@/components/communications/CampaignMetrics";
 import { EMAIL_LIMITS, EmailEditor, EmailFrame, emailSize } from "@/components/communications/EmailEditor";
 import { useTenantSession } from "@/components/session";
 import { ActionButton, FullScreenLoader, LoadingOverlay, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, Notice, Panel } from "@/components/ui/PageHeader";
 import { Pager } from "@/components/ui/Pager";
+import { Tabs } from "@/components/ui/Tabs";
 import { Select } from "@/components/ui/Select";
 import { downloadApi, errorMessage, requestApi } from "@/lib/api/client";
 import { type CatalogVariable, toCampaignVariables } from "@/lib/campaignVariables";
@@ -94,6 +96,7 @@ type Results = {
     lift_points: number | null;
     incremental_revenue: number | null;
   } | null;
+  metrics: CampaignMetricsData | null;
   recipients_synced_at: string | null;
 };
 type Line = { id: string; phone: string | null; name: string | null };
@@ -200,11 +203,13 @@ function CampaignResults({
   channel,
   currency,
   synced,
+  onShowMetrics,
 }: {
   id: number;
   channel: string;
   currency: string | null;
   synced: number;
+  onShowMetrics: () => void;
 }) {
   const { tenant } = useTenantSession();
   const [days, setDays] = useState("14");
@@ -236,7 +241,13 @@ function CampaignResults({
   return (
     <div className="space-y-4 rounded-xl border border-line p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-serif text-lg text-ink">Resultados</h3>
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="font-serif text-lg text-ink">Resultados</h3>
+          <button type="button" className="btn-secondary px-3 py-1.5" onClick={onShowMetrics}>
+            <BarChart3 className="size-4" aria-hidden="true" />
+            Ver métricas y alcance
+          </button>
+        </div>
         {measurable && (
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted">Compras en los</span>
@@ -402,17 +413,18 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
   const [loadError, setLoadError] = useState("");
   const request = useRef(0);
   const [wizard, setWizard] = useState<{ campaign: Campaign | null } | null>(null);
+  const [reloadDetail, setReloadDetail] = useState(0);
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  /** ?campana=ID (the link from an account's timeline) opens that campaign's detail. */
-  const linked = Number(params.get("campana")) || null;
-  const [picked, setPicked] = useState<number | null>(null);
-  const detail = linked ?? picked;
-  const closeDetail = () => {
-    setPicked(null);
-    if (linked !== null) router.replace(`${pathname}?tab=campanas`, { scroll: false });
-  };
+  /**
+   * ?campana=ID opens the campaign on its own screen (like an account's record);
+   * the browser's back button, or "Volver a campañas", returns to the list. The
+   * link from an account's timeline uses the same address.
+   */
+  const detail = Number(params.get("campana")) || null;
+  const openDetail = (id: number) => router.push(`${pathname}?tab=campanas&campana=${id}`, { scroll: false });
+  const closeDetail = () => router.push(`${pathname}?tab=campanas`, { scroll: false });
 
   const load = useCallback(
     async (page = 1) => {
@@ -442,11 +454,40 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
     return () => clearTimeout(timer);
   }, [load]);
 
+  const wizardModal = wizard && (
+    <CampaignWizard
+      campaign={wizard.campaign}
+      onClose={() => setWizard(null)}
+      onSaved={(saved) => {
+        setWizard(null);
+        void load(meta?.page ?? 1);
+        if (saved.id === detail) setReloadDetail((value) => value + 1);
+        else openDetail(saved.id);
+      }}
+    />
+  );
+
+  if (detail !== null) {
+    return (
+      <>
+        <CampaignDetail
+          key={`${detail}-${reloadDetail}`}
+          id={detail}
+          canManage={canManage}
+          onBack={closeDetail}
+          onEdit={(campaign) => setWizard({ campaign })}
+          onChanged={() => void load(meta?.page ?? 1)}
+        />
+        {wizardModal}
+      </>
+    );
+  }
+
   return (
     <>
       <Panel
         title="Campañas"
-        description="Envíos masivos por WhatsApp, correo o SMS a través de Bridge."
+        description="Envíos masivos por WhatsApp, correo o SMS a través de Bridge. Abre una campaña para ver su seguimiento y sus métricas."
         className="relative"
         bodyClassName=""
         actions={
@@ -515,7 +556,7 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
               </thead>
               <tbody>
                 {campaigns?.map((campaign) => (
-                  <tr key={campaign.id} className="cursor-pointer hover:bg-canvas/60" onClick={() => setPicked(campaign.id)}>
+                  <tr key={campaign.id} className="cursor-pointer hover:bg-canvas/60" onClick={() => openDetail(campaign.id)}>
                     <td className="font-medium text-ink">{campaign.name}</td>
                     <td>{CHANNEL_LABEL[campaign.channel]}</td>
                     <td>
@@ -554,29 +595,7 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
         </dl>
       </Panel>
 
-      {wizard && (
-        <CampaignWizard
-          campaign={wizard.campaign}
-          onClose={() => setWizard(null)}
-          onSaved={(saved) => {
-            setWizard(null);
-            void load(1);
-            setPicked(saved.id);
-          }}
-        />
-      )}
-      {detail !== null && (
-        <CampaignDetail
-          id={detail}
-          canManage={canManage}
-          onClose={closeDetail}
-          onEdit={(campaign) => {
-            closeDetail();
-            setWizard({ campaign });
-          }}
-          onChanged={() => void load(meta?.page ?? 1)}
-        />
-      )}
+      {wizardModal}
     </>
   );
 }
@@ -1142,13 +1161,13 @@ function CampaignWizard({
 function CampaignDetail({
   id,
   canManage,
-  onClose,
+  onBack,
   onEdit,
   onChanged,
 }: {
   id: number;
   canManage: boolean;
-  onClose: () => void;
+  onBack: () => void;
   onEdit: (campaign: Campaign) => void;
   onChanged: () => void;
 }) {
@@ -1166,6 +1185,13 @@ function CampaignDetail({
   const [typed, setTyped] = useState("");
   const [budget, setBudget] = useState("");
   const action = useAction();
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  /** ?vista=metricas shows the charts; kept in the URL so a reload or a shared link opens the same view. */
+  const view = params.get("vista") === "metricas" ? "metricas" : "resumen";
+  const showView = (next: string) =>
+    router.replace(`${pathname}?tab=campanas&campana=${id}${next === "metricas" ? "&vista=metricas" : ""}`, { scroll: false });
 
   const load = useCallback(async () => {
     try {
@@ -1224,245 +1250,281 @@ function CampaignDetail({
 
   const status = campaign ? (STATUS[campaign.status] ?? null) : null;
 
+  const actions = campaign && (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => void load()}>
+        <RefreshCw className="size-4" aria-hidden="true" />
+        Actualizar
+      </button>
+      {canManage && (
+        <ActionButton
+          type="button"
+          className="btn-secondary px-3 py-1.5"
+          pending={false}
+          icon={<Download className="size-4" aria-hidden="true" />}
+          onClick={() =>
+            void action.run(() => downloadApi(`/communications/campaigns/${id}/csv`, `campana-${id}.csv`), {
+              fallback: "No se pudo descargar el CSV.",
+            })
+          }
+        >
+          CSV enviado
+        </ActionButton>
+      )}
+      {canManage && ["ready", "dispatching", "sending", "paused"].includes(campaign.status) && (
+        <ActionButton
+          type="button"
+          className="btn-secondary px-3 py-1.5"
+          pending={action.pending}
+          icon={<Ban className="size-4" aria-hidden="true" />}
+          onClick={() => void post("cancel", {}, "Se cancelaron los envíos pendientes.")}
+        >
+          Cancelar envíos
+        </ActionButton>
+      )}
+      {canManage && campaign.status === "paused" && campaign.channel === "sms" && (
+        <button
+          type="button"
+          className="btn-secondary px-3 py-1.5"
+          onClick={() => {
+            showView("resumen");
+            setConfirming("resume");
+          }}
+        >
+          <Play className="size-4" aria-hidden="true" />
+          Reanudar
+        </button>
+      )}
+      {canManage && campaign.editable && (
+        <>
+          <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => onEdit(campaign)}>
+            <Pencil className="size-4" aria-hidden="true" />
+            Editar
+          </button>
+          <button
+            type="button"
+            className="btn-primary px-3 py-1.5"
+            disabled={campaign.recipient_count === 0 || preview?.send_enabled === false}
+            onClick={() => setConfirming("send")}
+          >
+            <Send className="size-4" aria-hidden="true" />
+            Enviar
+          </button>
+        </>
+      )}
+    </div>
+  );
+
   return (
-    <Modal open size="xl" busy={action.pending} onClose={onClose} title={campaign?.name ?? "Campaña"} description={status?.help}>
-      {error && <Notice tone="error">{error}</Notice>}
-      {!campaign ? (
-        !error && (
-          <p className="flex items-center gap-2 text-sm text-brand-700">
-            <Spinner /> Consultando Bridge…
-          </p>
-        )
-      ) : (
-        <div className="space-y-5">
-          {stale && (
-            <Notice tone="error">
-              Bridge no respondió: se muestra la copia local
-              {campaign.last_synced_at ? ` sincronizada el ${formatDateTime(campaign.last_synced_at, tenant)}` : ""}.
-            </Notice>
-          )}
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <StatusBadge status={campaign.status} />
-            <span className="text-muted">{CHANNEL_LABEL[campaign.channel]}</span>
-            {campaign.template_name && <span className="text-muted">Plantilla {campaign.template_name}</span>}
-            {campaign.last_synced_at && !stale && (
-              <span className="text-xs text-muted">Actualizada {formatDateTime(campaign.last_synced_at, tenant)}</span>
-            )}
-            <button type="button" className="btn-secondary ml-auto px-3 py-1.5" onClick={() => void load()}>
-              <RefreshCw className="size-4" aria-hidden="true" />
-              Actualizar
-            </button>
-          </div>
-          {campaign.pause_reason && <Notice tone="error">Pausada: {campaign.pause_reason}</Notice>}
-
-          <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {[
-              ["Destinatarios", campaign.recipient_count.toLocaleString("es-CO")],
-              ["Grupo de control", campaign.holdout_count.toLocaleString("es-CO")],
-              ["Excluidas", campaign.excluded_count.toLocaleString("es-CO")],
-              ["Enviados", campaign.sent_count.toLocaleString("es-CO")],
-              ["Fallidos", campaign.failed_count.toLocaleString("es-CO")],
-              [
-                campaign.charged_cost !== null ? "Costo cobrado" : "Costo estimado",
-                money(campaign.charged_cost ?? preview?.estimated ?? campaign.estimated_cost, campaign.currency),
-              ],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-line p-3">
-                <dt className="text-xs text-muted">{label}</dt>
-                <dd className="font-serif text-xl text-ink">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          {preview?.segments != null && campaign.channel === "sms" && (
-            <p className="text-xs text-muted">
-              Bridge calcula {preview.segments.toLocaleString("es-CO")} segmentos de SMS en total.
+    <div className="space-y-4">
+      <button type="button" className="btn-secondary" onClick={onBack}>
+        <ArrowLeft className="size-4" aria-hidden="true" /> Volver a campañas
+      </button>
+      <Panel title={campaign?.name ?? "Campaña"} description={status?.help} actions={actions}>
+        {error && <Notice tone="error">{error}</Notice>}
+        {action.error?.message && <Notice tone="error">{action.error.message}</Notice>}
+        {!campaign ? (
+          !error && (
+            <p className="flex items-center gap-2 text-sm text-brand-700">
+              <Spinner /> Consultando Bridge…
             </p>
-          )}
-          {campaign.text_format === "html" && campaign.html ? (
-            <div className="space-y-2">
-              <p className="text-sm text-ink">
-                <span className="text-muted">Asunto:</span> {preview?.sample?.subject ?? campaign.subject}
-              </p>
-              <EmailFrame
-                html={preview?.sample?.html ?? campaign.html}
-                images={preview?.sample?.html ? preview.email_images : []}
-              />
-              {preview?.sample?.html && (
-                <p className="text-xs text-muted">Así lo arma Bridge con los datos del primer destinatario.</p>
+          )
+        ) : (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <StatusBadge status={campaign.status} />
+              <span className="text-muted">{CHANNEL_LABEL[campaign.channel]}</span>
+              {campaign.template_name && <span className="text-muted">Plantilla {campaign.template_name}</span>}
+              {campaign.sent_at && <span className="text-muted">Enviada {formatDateTime(campaign.sent_at, tenant)}</span>}
+              {campaign.last_synced_at && !stale && (
+                <span className="text-xs text-muted">Actualizada {formatDateTime(campaign.last_synced_at, tenant)}</span>
               )}
             </div>
-          ) : (
-            campaign.text && (
-              <div className="rounded-xl border border-line bg-canvas/60 p-4 text-sm whitespace-pre-wrap text-ink">
-                {campaign.subject && <p className="mb-2 font-medium">{campaign.subject}</p>}
-                {campaign.text}
-              </div>
-            )
-          )}
-
-          {campaign.sent_at && (
-            <CampaignResults id={campaign.id} channel={campaign.channel} currency={campaign.currency} synced={synced} />
-          )}
-
-          <div className="rounded-xl border border-line">
-            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-sm">
-              <span className="font-medium text-ink">{holdout ? "Grupo de control" : "Destinatarios"}</span>
-              <button type="button" className="text-brand-700 hover:underline" onClick={() => setHoldout(!holdout)}>
-                {holdout ? "Ver destinatarios" : "Ver grupo de control"}
-              </button>
-            </div>
-            <div className="max-h-72 overflow-auto">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Cuenta</th>
-                    <th>{campaign.channel === "email" ? "Correo" : "Celular"}</th>
-                    <th>Nombre</th>
-                    {pets && <th>Mascota</th>}
-                    {campaign.sent_at && !holdout && <th>Estado</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {recipients?.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.account_name ?? "—"}</td>
-                      <td className="whitespace-nowrap">{row.address}</td>
-                      <td>{row.values.nombre || "—"}</td>
-                      {pets && <td>{row.values.mascota || "—"}</td>}
-                      {campaign.sent_at && !holdout && (
-                        <td>
-                          <span className={`badge ${recipientTone(row.status)}`} title={row.provider_status ?? undefined}>
-                            {row.status_label}
-                          </span>
-                          {row.error && <p className="mt-1 text-xs text-red-700">{row.error}</p>}
-                          {row.status_at && <p className="text-xs text-muted">{formatDateTime(row.status_at, tenant)}</p>}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {recipientMeta && (
-              <Pager
-                page={recipientMeta.page}
-                lastPage={recipientMeta.last_page}
-                total={recipientMeta.total}
-                noun="personas"
-                onPage={(page) => void loadRecipients(page)}
+            {stale && (
+              <Notice tone="error">
+                Bridge no respondió: se muestra la copia local
+                {campaign.last_synced_at ? ` sincronizada el ${formatDateTime(campaign.last_synced_at, tenant)}` : ""}.
+              </Notice>
+            )}
+            {campaign.sent_at && (
+              <Tabs
+                label="Vistas de la campaña"
+                value={view}
+                onChange={showView}
+                tabs={[
+                  { value: "resumen", label: "Seguimiento" },
+                  { value: "metricas", label: "Métricas y alcance" },
+                ]}
               />
             )}
-          </div>
-
-          {confirming && (
-            <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
-              <p className="font-medium text-ink">
-                {confirming === "send"
-                  ? `Vas a enviar "${campaign.name}" a ${campaign.recipient_count.toLocaleString("es-CO")} personas. No se puede deshacer.`
-                  : "Vas a reanudar el envío de los SMS pendientes."}
-              </p>
-              {confirming === "send" && (
-                <label className="field">
-                  Escribe el nombre de la campaña para confirmar
-                  <input className="input" value={typed} onChange={(event) => setTyped(event.target.value)} />
-                </label>
-              )}
-              {campaign.channel === "sms" && (
-                <label className="field">
-                  Presupuesto máximo en COP
-                  <input
-                    className="input"
-                    inputMode="decimal"
-                    placeholder="Ej. 50000"
-                    value={budget}
-                    onChange={(event) => setBudget(event.target.value)}
-                  />
-                </label>
-              )}
-              <div className="flex justify-end gap-2">
-                <button type="button" className="btn-secondary" onClick={() => setConfirming(null)}>
-                  Volver
-                </button>
-                <ActionButton
-                  type="button"
-                  pending={action.pending}
-                  pendingLabel="Enviando…"
-                  disabled={
-                    (confirming === "send" && typed !== campaign.name) || (campaign.channel === "sms" && budget.trim() === "")
-                  }
-                  icon={<Send className="size-4" aria-hidden="true" />}
-                  onClick={() =>
-                    void (confirming === "send"
-                      ? post(
-                          "send",
-                          { confirm: true, name: typed, ...(campaign.channel === "sms" ? { budget } : {}) },
-                          "Bridge recibió la campaña para enviar.",
-                        )
-                      : post("resume", { confirm: true, ...(budget ? { budget } : {}) }, "Envío reanudado."))
-                  }
-                >
-                  {confirming === "send" ? "Enviar ahora" : "Reanudar"}
-                </ActionButton>
+            {confirming && (
+              <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
+                <p className="font-medium text-ink">
+                  {confirming === "send"
+                    ? `Vas a enviar "${campaign.name}" a ${campaign.recipient_count.toLocaleString("es-CO")} personas. No se puede deshacer.`
+                    : "Vas a reanudar el envío de los SMS pendientes."}
+                </p>
+                {confirming === "send" && (
+                  <label className="field">
+                    Escribe el nombre de la campaña para confirmar
+                    <input className="input" value={typed} onChange={(event) => setTyped(event.target.value)} />
+                  </label>
+                )}
+                {campaign.channel === "sms" && (
+                  <label className="field">
+                    Presupuesto máximo en COP
+                    <input
+                      className="input"
+                      inputMode="decimal"
+                      placeholder="Ej. 50000"
+                      value={budget}
+                      onChange={(event) => setBudget(event.target.value)}
+                    />
+                  </label>
+                )}
+                <div className="flex justify-end gap-2">
+                  <button type="button" className="btn-secondary" onClick={() => setConfirming(null)}>
+                    Volver
+                  </button>
+                  <ActionButton
+                    type="button"
+                    pending={action.pending}
+                    pendingLabel="Enviando…"
+                    disabled={
+                      (confirming === "send" && typed !== campaign.name) || (campaign.channel === "sms" && budget.trim() === "")
+                    }
+                    icon={<Send className="size-4" aria-hidden="true" />}
+                    onClick={() =>
+                      void (confirming === "send"
+                        ? post(
+                            "send",
+                            { confirm: true, name: typed, ...(campaign.channel === "sms" ? { budget } : {}) },
+                            "Bridge recibió la campaña para enviar.",
+                          )
+                        : post("resume", { confirm: true, ...(budget ? { budget } : {}) }, "Envío reanudado."))
+                    }
+                  >
+                    {confirming === "send" ? "Enviar ahora" : "Reanudar"}
+                  </ActionButton>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <ModalActions error={action.error?.message}>
-            <button type="button" className="btn-secondary" onClick={onClose}>
-              Cerrar
-            </button>
-            {canManage && (
-              <ActionButton
-                type="button"
-                className="btn-secondary"
-                pending={false}
-                icon={<Download className="size-4" aria-hidden="true" />}
-                onClick={() =>
-                  void action.run(() => downloadApi(`/communications/campaigns/${id}/csv`, `campana-${id}.csv`), {
-                    fallback: "No se pudo descargar el CSV.",
-                  })
-                }
-              >
-                CSV enviado
-              </ActionButton>
-            )}
-            {canManage && ["ready", "dispatching", "sending", "paused"].includes(campaign.status) && (
-              <ActionButton
-                type="button"
-                className="btn-secondary"
-                pending={action.pending}
-                icon={<Ban className="size-4" aria-hidden="true" />}
-                onClick={() => void post("cancel", {}, "Se cancelaron los envíos pendientes.")}
-              >
-                Cancelar envíos
-              </ActionButton>
-            )}
-            {canManage && campaign.status === "paused" && campaign.channel === "sms" && (
-              <button type="button" className="btn-secondary" onClick={() => setConfirming("resume")}>
-                <Play className="size-4" aria-hidden="true" />
-                Reanudar
-              </button>
-            )}
-            {canManage && campaign.editable && (
+            {view === "metricas" && campaign.sent_at ? (
+              <CampaignMetrics id={campaign.id} channel={campaign.channel} sentAt={campaign.sent_at} synced={synced} />
+            ) : (
               <>
-                <button type="button" className="btn-secondary" onClick={() => onEdit(campaign)}>
-                  <Pencil className="size-4" aria-hidden="true" />
-                  Editar
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  disabled={campaign.recipient_count === 0 || preview?.send_enabled === false}
-                  onClick={() => setConfirming("send")}
-                >
-                  <Send className="size-4" aria-hidden="true" />
-                  Enviar
-                </button>
+                {campaign.pause_reason && <Notice tone="error">Pausada: {campaign.pause_reason}</Notice>}
+
+                <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  {[
+                    ["Destinatarios", campaign.recipient_count.toLocaleString("es-CO")],
+                    ["Grupo de control", campaign.holdout_count.toLocaleString("es-CO")],
+                    ["Excluidas", campaign.excluded_count.toLocaleString("es-CO")],
+                    ["Enviados", campaign.sent_count.toLocaleString("es-CO")],
+                    ["Fallidos", campaign.failed_count.toLocaleString("es-CO")],
+                    [
+                      campaign.charged_cost !== null ? "Costo cobrado" : "Costo estimado",
+                      money(campaign.charged_cost ?? preview?.estimated ?? campaign.estimated_cost, campaign.currency),
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-xl border border-line p-3">
+                      <dt className="text-xs text-muted">{label}</dt>
+                      <dd className="font-serif text-xl text-ink">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {preview?.segments != null && campaign.channel === "sms" && (
+                  <p className="text-xs text-muted">
+                    Bridge calcula {preview.segments.toLocaleString("es-CO")} segmentos de SMS en total.
+                  </p>
+                )}
+                {campaign.text_format === "html" && campaign.html ? (
+                  <div className="space-y-2">
+                    <p className="text-sm text-ink">
+                      <span className="text-muted">Asunto:</span> {preview?.sample?.subject ?? campaign.subject}
+                    </p>
+                    <EmailFrame
+                      html={preview?.sample?.html ?? campaign.html}
+                      images={preview?.sample?.html ? preview.email_images : []}
+                    />
+                    {preview?.sample?.html && (
+                      <p className="text-xs text-muted">Así lo arma Bridge con los datos del primer destinatario.</p>
+                    )}
+                  </div>
+                ) : (
+                  campaign.text && (
+                    <div className="rounded-xl border border-line bg-canvas/60 p-4 text-sm whitespace-pre-wrap text-ink">
+                      {campaign.subject && <p className="mb-2 font-medium">{campaign.subject}</p>}
+                      {campaign.text}
+                    </div>
+                  )
+                )}
+
+                {campaign.sent_at && (
+                  <CampaignResults
+                    id={campaign.id}
+                    channel={campaign.channel}
+                    currency={campaign.currency}
+                    synced={synced}
+                    onShowMetrics={() => showView("metricas")}
+                  />
+                )}
+
+                <div className="rounded-xl border border-line">
+                  <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-sm">
+                    <span className="font-medium text-ink">{holdout ? "Grupo de control" : "Destinatarios"}</span>
+                    <button type="button" className="text-brand-700 hover:underline" onClick={() => setHoldout(!holdout)}>
+                      {holdout ? "Ver destinatarios" : "Ver grupo de control"}
+                    </button>
+                  </div>
+                  <div className="max-h-[60dvh] overflow-auto">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Cuenta</th>
+                          <th>{campaign.channel === "email" ? "Correo" : "Celular"}</th>
+                          <th>Nombre</th>
+                          {pets && <th>Mascota</th>}
+                          {campaign.sent_at && !holdout && <th>Estado</th>}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recipients?.map((row) => (
+                          <tr key={row.id}>
+                            <td>{row.account_name ?? "—"}</td>
+                            <td className="whitespace-nowrap">{row.address}</td>
+                            <td>{row.values.nombre || "—"}</td>
+                            {pets && <td>{row.values.mascota || "—"}</td>}
+                            {campaign.sent_at && !holdout && (
+                              <td>
+                                <span className={`badge ${recipientTone(row.status)}`} title={row.provider_status ?? undefined}>
+                                  {row.status_label}
+                                </span>
+                                {row.error && <p className="mt-1 text-xs text-red-700">{row.error}</p>}
+                                {row.status_at && <p className="text-xs text-muted">{formatDateTime(row.status_at, tenant)}</p>}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {recipientMeta && (
+                    <Pager
+                      page={recipientMeta.page}
+                      lastPage={recipientMeta.last_page}
+                      total={recipientMeta.total}
+                      noun="personas"
+                      onPage={(page) => void loadRecipients(page)}
+                    />
+                  )}
+                </div>
               </>
             )}
-          </ModalActions>
-        </div>
-      )}
-    </Modal>
+          </div>
+        )}
+      </Panel>
+    </div>
   );
 }

@@ -179,11 +179,16 @@ Cada destinatario local se empareja con el de Bridge por `bridge_recipient_id` y
 
 En la ficha del cliente (pestaña Actividad) cada campaña deja una actividad de tipo `campaign` (`source_key` `campaign:{id}:{destinatario}`) que se actualiza con el último estado; el grupo de control no deja actividad. La actividad trae `campaign_id` y muestra el enlace «Ver campaña», que abre `/comunicaciones?tab=campanas&campana={id}` con el detalle de esa campaña.
 
+El detalle de una campaña es una pantalla propia, no un modal: `?tab=campanas&campana={id}` reemplaza la lista (como `?cuenta={id}` en Cuentas) y «Volver a campañas» o el botón atrás del navegador regresan a ella. Tiene dos vistas: Seguimiento (contenido, resultados, destinatarios y acciones) y, cuando ya se envió, Métricas y alcance (`&vista=metricas`). La edición sigue en el modal del asistente.
+
+Cada destinatario guarda además `delivered_at` y `read_at`: la primera vez que Bridge informa un estado de entrega y uno de lectura o apertura. Son la base de la línea de tiempo de las métricas; las filas anteriores a este cambio toman `status_at` como mejor dato.
+
 ### Resultados (`GET /api/communications/campaigns/{id}/results?days=14`)
 
 - Entrega: destinatarios por estado, entregados (`delivered`, `read`, `opened`, `clicked`, `replied`), fallidos (`failed`, `undelivered`, `bounced`, `rejected`) y costo cobrado.
 - Lectura: `read` cuenta `read`, `opened`, `clicked` y `replied`, y `read_rate` = leídos / entregados. En WhatsApp es un mínimo (Meta solo avisa si la persona tiene activadas las confirmaciones de lectura); en correo depende de que Bridge informe aperturas (hoy no lo hace); en SMS no existe.
 - Conversión: cuentas que hicieron un pedido completado entre el envío y `days` días después (1 a 90), para quienes recibieron la campaña y para el grupo de control. Diferencia en puntos de conversión y venta incremental estimada = (venta por cuenta de quienes la recibieron − venta por cuenta del control) × cuentas que la recibieron. Mientras la ventana sigue abierta, `complete` es `false`.
+- Métricas (`metrics`, `null` hasta el envío): embudo (`funnel`: destinatarios, enviados, entregados, leídos, clic o respuesta, fallidos), alcance (`reach`: cuentas del público, cuentas a las que llegó y cuentas que lo leyeron), `timeline` con entregas y lecturas por hora durante las primeras 72 horas o por día después (zona horaria del tenant, máximo 90 puntos) y `failures` con los cinco motivos de falla más comunes. La pantalla Métricas y alcance las dibuja: tarjetas, embudo, estado final de cada mensaje, curva acumulada de entregados y leídos (con tabla) y motivos de falla. En correo, mientras Bridge no informe aperturas, la tasa de apertura dice «Pronto» y la curva solo muestra entregas; cuando lleguen estados `opened` aparecen solas. En SMS no hay lectura.
 - En pantalla, las cifras de compras solo se muestran si la campaña tiene grupo de control: sin él no hay contra qué comparar y se muestra un aviso. Con grupo de control se destacan el efecto (puntos de diferencia) y la venta adicional estimada; el detalle por grupo queda plegado, y se avisa si alguno de los grupos tiene menos de 30 cuentas.
 
 ### Endpoints del CRM

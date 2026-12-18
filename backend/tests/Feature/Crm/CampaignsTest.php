@@ -344,6 +344,45 @@ it('reads each recipient result from Bridge, writes it on the customer timeline 
         ->assertJsonPath('data.conversion.days', 14);
 });
 
+it('draws the campaign metrics: funnel, reach, deliveries and reads over time and failure reasons', function () {
+    $id = sentCampaign($this);
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertOk();
+    $this->travel(3)->hours();
+    $this->results = ['read', 'failed'];
+    Artisan::call('tenants:run', ['artisan_command' => 'campaigns:sync']);
+
+    $ana = asTenant($this->tenant, fn () => CampaignRecipient::query()->where('address', '+573001110001')->firstOrFail());
+    expect($ana->delivered_at)->not->toBeNull()->and($ana->read_at)->not->toBeNull()
+        ->and($ana->read_at->gt($ana->delivered_at))->toBeTrue();
+
+    $metrics = ($this->api)()->getJson("/api/communications/campaigns/{$id}/results")->assertOk()
+        ->assertJsonPath('data.metrics.funnel.recipients', 2)
+        ->assertJsonPath('data.metrics.funnel.sent', 2)
+        ->assertJsonPath('data.metrics.funnel.delivered', 1)
+        ->assertJsonPath('data.metrics.funnel.read', 1)
+        ->assertJsonPath('data.metrics.funnel.failed', 1)
+        ->assertJsonPath('data.metrics.reach.accounts', 2)
+        ->assertJsonPath('data.metrics.reach.reached', 1)
+        ->assertJsonPath('data.metrics.reach.read', 1)
+        ->assertJsonPath('data.metrics.timeline.unit', 'hour')
+        ->assertJsonPath('data.metrics.timeline.timezone', 'America/Bogota')
+        ->assertJsonPath('data.metrics.failures.0.reason', 'Número sin WhatsApp')
+        ->assertJsonPath('data.metrics.failures.0.total', 1)
+        ->json('data.metrics.timeline.buckets');
+    // One bucket per hour from the send to the read, with the delivery first and the read three hours later.
+    expect($metrics)->toHaveCount(4)
+        ->and(array_sum(array_column($metrics, 'delivered')))->toBe(1)
+        ->and(array_sum(array_column($metrics, 'read')))->toBe(1)
+        ->and($metrics[0]['delivered'])->toBe(1)
+        ->and($metrics[3]['read'])->toBe(1);
+});
+
+it('leaves the metrics empty until the campaign is sent', function () {
+    fakeCampaignBridge($this, []);
+    $id = ($this->api)()->postJson('/api/communications/campaigns', [...$this->form, 'audience' => ['holdout_percent' => 0]])->assertCreated()->json('data.id');
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}/results")->assertOk()->assertJsonPath('data.metrics', null);
+});
+
 it('takes the read receipt from provider_status when Bridge keeps its own status as delivered', function () {
     $id = sentCampaign($this);
     ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertOk();
