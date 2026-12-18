@@ -3,7 +3,7 @@
 #   docker compose up -d                          -> full stack
 #   docker compose run --rm app php artisan test  -> backend tests (fresh clone, no manual steps)
 #
-# Front: http://demo.localhost:3000   API: http://api.localhost   Mailpit: http://localhost:8025
+# Front: http://demo.localhost:3000   API: http://api.localhost
 #
 # Every image has a fixed version. Never use "latest".
 
@@ -26,14 +26,11 @@ x-php: &php
     DB_HOST: postgres
     DB_MIGRATIONS_HOST: postgres
     REDIS_HOST: redis
-    MAIL_HOST: mailpit
   depends_on:
     postgres:
       condition: service_healthy
     redis:
       condition: service_healthy
-    mailpit:
-      condition: service_started
   restart: unless-stopped
 
 services:
@@ -130,13 +127,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-    restart: unless-stopped
-
-  mailpit:
-    image: axllent/mailpit:v1.34.1
-    ports:
-      - "${MAILPIT_UI_PORT:-8025}:8025"
-      - "${MAILPIT_SMTP_PORT:-1025}:1025"
     restart: unless-stopped
 
 volumes:
