@@ -56,7 +56,7 @@
 | Tests | Pest |
 | Calidad | Pint, PHPStan (Larastan), ESLint |
 | Contenedores | Docker + Docker Compose |
-| Correo en desarrollo | Mailpit |
+| Correo en desarrollo | Driver `log` de Laravel (los correos quedan en `storage/logs/laravel.log`) |
 
 Las versiones son de referencia: confirmar las últimas estables al arrancar.
 
@@ -173,7 +173,6 @@ crm-avantu/
 | `frontend` | `node:22.23.5-alpine` | `next dev` | |
 | `postgres` | `postgres:17.12-alpine` | | ✅ |
 | `redis` | `redis:7.4.12-alpine` | | ✅ (prod: administrado si es posible) |
-| `mailpit` | `axllent/mailpit:v1.34.1` | | ✅ |
 
 Versiones de las librerías al arrancar (diciembre de 2026): Laravel 13, Horizon 5, Pest 4, Larastan 3 (PHPStan nivel 8), Next.js 16, React 19, ESLint 10 y Vitest 5.
 
@@ -205,7 +204,7 @@ Requisitos: Docker y Docker Compose. Nada más.
 git clone https://github.com/luisc-avantudev/crm-avantu.git && cd crm-avantu
 docker compose up -d --wait
 docker compose exec app php artisan migrate --database=pgsql_migrations --seed
-# Front: http://demo.localhost:3000   API: http://api.localhost   Mailpit: http://localhost:8025
+# Front: http://demo.localhost:3000   API: http://api.localhost
 ```
 
 El seeder crea datos de desarrollo: el superadmin `admin@crm.local` (panel en `http://admin.localhost:3000`) y el tenant `demo` con su propietario `owner@demo.local`, ambos con la contraseña `password`.
@@ -604,7 +603,7 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 
 - [x] Repositorio con `backend/` (Laravel), `frontend/` (Next.js) y `docs/`
 - [x] Dockerfile multi-stage: una imagen para `app`, `worker` y `scheduler`
-- [x] Compose de desarrollo con PostgreSQL, Redis y Mailpit; versiones fijas y healthchecks
+- [x] Compose de desarrollo con PostgreSQL y Redis; versiones fijas y healthchecks
 - [x] Script de inicio de PostgreSQL con los dos usuarios
 - [ ] Proyecto dentro de WSL2
 - [x] CI: Pest, Pint, PHPStan, ESLint y construcción de imágenes
