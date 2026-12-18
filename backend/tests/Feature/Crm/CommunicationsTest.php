@@ -236,7 +236,9 @@ it('sends journey WhatsApp messages through Bridge with the approved template', 
     Http::fake([
         'bridge.avantu.tech/api/v1/numbers' => Http::response(['items' => [['phone_number_id' => '1098765']]]),
         'bridge.avantu.tech/api/v1/messages' => Http::response(['item' => ['id' => 'msg-1', 'status' => 'queued']], 202),
-        'bridge.avantu.tech/api/v1/messages/msg-1' => Http::response(['item' => ['id' => 'msg-1', 'status' => 'read']]),
+        'bridge.avantu.tech/api/v1/messages/msg-1' => Http::sequence()
+            ->push(['item' => ['id' => 'msg-1', 'status' => 'delivered']])
+            ->push(['item' => ['id' => 'msg-1', 'status' => 'read', 'updated_at' => '2026-12-18T15:00:00Z']]),
     ]);
     linkBridge($this)->assertOk()
         ->assertJsonPath('data.bridge.template_name', 'recompra_croquetas')
@@ -263,7 +265,13 @@ it('sends journey WhatsApp messages through Bridge with the approved template', 
         ->and($message->metadata['rendered']['body'])->toBe('Hola Ana, a Toby se le acaba Croquetas.');
 
     $this->artisan('tenants:run communications:bridge-sync')->assertSuccessful();
-    expect(messages($this)->firstWhere('contact_id', $this->contact)->status)->toBe('delivered');
+    $message = messages($this)->firstWhere('contact_id', $this->contact);
+    expect($message->status)->toBe('delivered')->and($message->metadata)->not->toHaveKey('read_at');
+
+    // Delivered messages keep being followed until WhatsApp reports them read.
+    $this->artisan('tenants:run communications:bridge-sync')->assertSuccessful();
+    $message = messages($this)->firstWhere('contact_id', $this->contact);
+    expect($message->status)->toBe('delivered')->and($message->metadata['read_at'])->toBe('2026-12-18T15:00:00+00:00');
 });
 
 it('fails clearly when Bridge is connected but the WhatsApp template is not linked', function () {

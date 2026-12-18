@@ -53,6 +53,9 @@ final class RecipientStatus
     /** Statuses that mean the message reached the person. */
     public const DELIVERED = ['delivered', 'read', 'opened', 'clicked', 'replied'];
 
+    /** Statuses that mean the person read or opened the message (WhatsApp read receipt, email open). */
+    public const READ = ['read', 'opened', 'clicked', 'replied'];
+
     public static function label(string $status): string
     {
         return self::LABELS[$status] ?? $status;
@@ -85,6 +88,12 @@ final class RecipientStatus
     public function apply(Campaign $campaign, CampaignRecipient $recipient, array $item, bool $force): bool
     {
         $status = is_string($item['status'] ?? null) && $item['status'] !== '' ? mb_strtolower(mb_substr($item['status'], 0, 30)) : null;
+        // Bridge may keep its own status (delivered) and put the provider's later one (read) in provider_status.
+        $provider = is_string($item['provider_status'] ?? null) ? mb_strtolower(trim($item['provider_status'])) : null;
+        if ($status !== null && $provider !== null && in_array($provider, self::READ, true) && in_array($status, self::DELIVERED, true)
+            && self::RANK[$provider] > self::RANK[$status]) {
+            $status = $provider;
+        }
         if ($status !== null && ! $force && (self::RANK[$status] ?? 0) < (self::RANK[$recipient->status] ?? 0)) {
             $status = null;
         }
