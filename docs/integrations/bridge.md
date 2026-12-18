@@ -177,7 +177,7 @@ La suscripción se crea desde la pestaña Bridge y remitentes (botón "Activar a
 
 Cada destinatario local se empareja con el de Bridge por `bridge_recipient_id` y, la primera vez, por la dirección (dígitos del celular o correo en minúsculas). Se guardan `status`, `provider_status`, `error`, `charged_cost` y `status_at`. Bridge no documenta sus estados: los conocidos se traducen (`RecipientStatus::LABELS`) y los demás se muestran tal cual.
 
-En la ficha del cliente (pestaña Actividad) cada campaña deja una actividad de tipo `campaign` (`source_key` `campaign:{id}:{destinatario}`) que se actualiza con el último estado; el grupo de control no deja actividad.
+En la ficha del cliente (pestaña Actividad) cada campaña deja una actividad de tipo `campaign` (`source_key` `campaign:{id}:{destinatario}`) que se actualiza con el último estado; el grupo de control no deja actividad. La actividad trae `campaign_id` y muestra el enlace «Ver campaña», que abre `/comunicaciones?tab=campanas&campana={id}` con el detalle de esa campaña.
 
 ### Resultados (`GET /api/communications/campaigns/{id}/results?days=14`)
 

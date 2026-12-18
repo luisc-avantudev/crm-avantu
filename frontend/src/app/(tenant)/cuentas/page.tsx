@@ -113,6 +113,7 @@ type AccountActivity = {
   occurred_at: string;
   due_at: string | null;
   completed_at: string | null;
+  campaign_id?: number | null;
 };
 type Resource<T> = { data: T };
 type Page<T> = { data: T[]; meta: { total: number } };
@@ -1104,6 +1105,17 @@ function AccountsScreen() {
                           {formatDateTime(activity.occurred_at, tenant)}
                           {activity.actor ? ` · ${activity.actor}` : ""}
                           {activity.due_at ? ` · Vence ${formatDateTime(activity.due_at, tenant)}` : ""}
+                          {activity.campaign_id ? (
+                            <>
+                              {" · "}
+                              <Link
+                                href={`/comunicaciones?tab=campanas&campana=${activity.campaign_id}`}
+                                className="font-medium text-brand-700 hover:underline"
+                              >
+                                Ver campaña
+                              </Link>
+                            </>
+                          ) : null}
                         </p>
                       </div>
                       {canManage && activity.type === "task" && (

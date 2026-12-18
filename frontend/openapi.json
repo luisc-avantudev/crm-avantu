@@ -27989,6 +27989,12 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "campaign_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -28008,7 +28014,8 @@
                     "occurred_at",
                     "due_at",
                     "completed_at",
-                    "created_at"
+                    "created_at",
+                    "campaign_id"
                 ],
                 "title": "AccountActivityResource"
             },
