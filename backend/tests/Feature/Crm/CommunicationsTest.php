@@ -119,23 +119,28 @@ it('sends through the relay with the rendered template, once', function () {
     expect(messages($this)->first()->status)->toBe('sent')->and(messages($this)->first()->provider_message_id)->toBe('wa-1');
 });
 
-it('fills the short names in a journey message, {{mascota}} included with the mascotas module', function () {
+it('fills the short names in a journey message, {{mascota}} and {{mascotas}} included with the mascotas module', function () {
     Http::fake(['relay.example.com/*' => Http::response(['message_id' => 'wa-2'])]);
     Sanctum::actingAs(User::factory()->superadmin()->create());
     $this->patchJson("/api/admin/tenants/{$this->tenant->id}", ['features' => ['mascotas' => true]])->assertOk();
     // Each request starts with fresh module values; this test runs them in one process.
     Feature::flushCache();
-    asTenant($this->tenant, fn () => CustomRecord::query()->where('account_id', $this->account)->firstOrFail()->update(['data' => ['nombre' => 'Toby', 'especie' => 'Perro']]));
+    asTenant($this->tenant, function () {
+        $toby = CustomRecord::query()->where('account_id', $this->account)->firstOrFail();
+        $toby->update(['data' => ['nombre' => 'Toby', 'especie' => 'Perro']]);
+        CustomRecord::query()->create(['object_type_id' => $toby->object_type_id, 'account_id' => $this->account, 'data' => ['nombre' => 'Mía', 'especie' => 'Gato']])
+            ->forceFill(['created_at' => now()->addMinute(), 'updated_at' => now()->subDay()])->save();
+    });
     ($this->api)()->patchJson("/api/communications/templates/{$this->template}", [
         'key' => 'reposicion', 'name' => 'Reposición', 'channel' => 'whatsapp',
-        'body' => 'Hola {{nombre}}, a {{mascota}} se le acaba {{producto_habitual}} el {{proxima_recompra}}.',
+        'body' => 'Hola {{nombre}}, a {{mascota}} se le acaba {{producto_habitual}} el {{proxima_recompra}}. Saludos a {{mascotas}}.',
     ])->assertOk();
     grantConsent($this);
     goLive($this);
 
     ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk()->assertJsonPath('data.queued', 1);
 
-    Http::assertSent(fn (HttpRequest $request) => $request['body'] === 'Hola Ana, a Toby se le acaba Croquetas el 30 de noviembre de 2026.');
+    Http::assertSent(fn (HttpRequest $request) => $request['body'] === 'Hola Ana, a Toby se le acaba Croquetas el 30 de noviembre de 2026. Saludos a Toby y Mía.');
 });
 
 it('suppresses the reminder when the customer already bought', function () {

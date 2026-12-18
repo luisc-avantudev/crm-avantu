@@ -51,8 +51,8 @@ final class TemplateVariables
         'cross_sell.product' => 'Producto sugerido (venta cruzada)',
     ];
 
-    /** Only with the mascotas module: the pet the message is about. */
-    public const PET = ['pet.name' => 'Nombre de la mascota'];
+    /** Only with the mascotas module: the pet the message is about, and all the account's pets. */
+    public const PET = ['pet.name' => 'Nombre de la mascota', 'pets.names' => 'Nombres de todas las mascotas'];
 
     /**
      * Short names of the campaign CSV columns (AudienceValues::COLUMNS) => the
@@ -63,6 +63,7 @@ final class TemplateVariables
         'apellido' => 'contact.last_name',
         'cuenta' => 'account.name',
         'mascota' => 'pet.name',
+        'mascotas' => 'pets.names',
         'producto_habitual' => 'product.name',
         'proxima_recompra' => 'purchase.next_date',
         'ultima_compra' => 'purchase.last_date',

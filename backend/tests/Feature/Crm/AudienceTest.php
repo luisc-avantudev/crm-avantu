@@ -9,6 +9,7 @@ use App\Domain\Accounts\Models\Order;
 use App\Domain\Accounts\Models\OrderItem;
 use App\Domain\Accounts\Models\Product;
 use App\Domain\Communications\Audience\Addresses;
+use App\Domain\Communications\Audience\AudienceValues;
 use App\Domain\Insights\Models\AccountProductCycle;
 use App\Domain\Insights\Models\AccountScore;
 use Illuminate\Support\Carbon;
@@ -95,7 +96,7 @@ it('previews the audience with each exclusion reason and personal values', funct
         ->and($data['sample'][3]['address'])->toBe('+573105550101');
 
     $ana = $data['sample'][0];
-    expect($ana['values'])->toMatchArray(['nombre' => 'Ana', 'apellido' => 'Prueba', 'mascota' => 'Toby', 'producto_habitual' => 'Croquetas perro'])
+    expect($ana['values'])->toMatchArray(['nombre' => 'Ana', 'apellido' => 'Prueba', 'mascota' => 'Toby', 'mascotas' => 'Toby', 'producto_habitual' => 'Croquetas perro'])
         ->and($ana['values']['proxima_recompra'])->not->toBe('');
 });
 
@@ -143,7 +144,7 @@ it('downloads the recipients CSV in the format Bridge imports', function () {
         ->and($response->headers->get('X-Audience-Recipients'))->toBe('2');
 
     $rows = array_map(fn (string $line) => str_getcsv($line, escape: ''), array_values(array_filter(explode("\n", $response->getContent()))));
-    expect($rows[0])->toBe(['phone_number', 'nombre', 'apellido', 'cuenta', 'mascota', 'producto_habitual', 'proxima_recompra', 'ultima_compra'])
+    expect($rows[0])->toBe(['phone_number', 'nombre', 'apellido', 'cuenta', 'mascota', 'mascotas', 'producto_habitual', 'proxima_recompra', 'ultima_compra'])
         ->and(count($rows))->toBe(3)
         ->and($rows[1][0])->toStartWith('+57300111')
         ->and($rows[1][4])->toBe('Toby');
@@ -187,4 +188,11 @@ it('leaves out the pets filters and the mascota column without the mascotas modu
     $csv = ($this->api)()->post('/api/communications/audience/csv', ['channel' => 'whatsapp'])->assertOk()->getContent();
     expect(str_getcsv(explode("\n", (string) $csv)[0], escape: ''))
         ->toBe(['phone_number', 'nombre', 'apellido', 'cuenta', 'producto_habitual', 'proxima_recompra', 'ultima_compra']);
+});
+
+it('writes all the pet names as a Spanish list for {{mascotas}}', function () {
+    expect(AudienceValues::names([]))->toBe('')
+        ->and(AudienceValues::names(['Luna']))->toBe('Luna')
+        ->and(AudienceValues::names(['Luna', ' Max ']))->toBe('Luna y Max')
+        ->and(AudienceValues::names(['Luna', 'Max', '', 'Luna', 'Toby']))->toBe('Luna, Max y Toby');
 });

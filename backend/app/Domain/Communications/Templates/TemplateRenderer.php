@@ -6,6 +6,7 @@ use App\Domain\Accounts\Models\CustomObjectType;
 use App\Domain\Accounts\Models\CustomRecord;
 use App\Domain\Accounts\Models\Product;
 use App\Domain\Accounts\Support\Pets;
+use App\Domain\Communications\Audience\AudienceValues;
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Forms\Actions\IssueFormLink;
 use App\Domain\Forms\Models\DataForm;
@@ -97,6 +98,11 @@ final class TemplateRenderer
         if ($account !== null && str_contains($text, 'pet.name') && Pets::enabled()) {
             $values['pet.name'] = $this->petName($account->id, $message->product_id);
         }
+        if ($account !== null && str_contains($text, 'pets.names') && Pets::enabled()) {
+            $values['pets.names'] = AudienceValues::names(DB::table('custom_records')->where('account_id', $account->id)
+                ->whereRaw("jsonb_exists(data, 'especie') AND NULLIF(data ->> 'nombre', '') IS NOT NULL")
+                ->orderBy('created_at')->orderBy('id')->selectRaw("data ->> 'nombre' AS name")->pluck('name')->all());
+        }
         foreach ($account->custom_fields ?? [] as $key => $value) {
             $values['account.fields.'.$key] = is_scalar($value) ? (string) $value : '';
         }
@@ -135,7 +141,7 @@ final class TemplateRenderer
             'product.price' => $this->money(81000), 'product.list_price' => $this->money(90000), 'product.promotion' => 'Promoción de ejemplo',
             'product.original_name' => 'Producto de prueba', 'delivery.conditions' => RepurchaseSettings::of($this->context->getOrFail())->deliveryFor(null) ?: 'Domicilio gratis en compras superiores a $100.000',
             'repurchase.link' => rtrim((string) config('app.url'), '/').'/r/ejemplo', 'repurchase.basket_link' => rtrim((string) config('app.url'), '/').'/r/ejemplo-canasta',
-            'cross_sell.product' => 'Producto sugerido de prueba', 'pet.name' => 'Luna',
+            'cross_sell.product' => 'Producto sugerido de prueba', 'pet.name' => 'Luna', 'pets.names' => 'Luna y Max',
         ];
         foreach ($variables->catalog() as $variable) {
             if ($variable['group'] === 'form') {
