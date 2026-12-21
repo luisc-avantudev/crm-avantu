@@ -1,0 +1,131 @@
+# Servidor (staging/producción) con docker compose. Ver docs/despliegue.md.
+#
+#   cp .env.prod.example .env          -> contraseñas y dominios (raíz del repo)
+#   cp backend/.env.example backend/.env, y ajustarlo para producción
+#   docker compose up -d --build --wait
+#
+# Con COMPOSE_FILE=docker-compose.prod.yml en .env, "docker compose" usa este archivo
+# sin escribir -f cada vez.
+#
+# Nada queda expuesto a internet: el front y el API escuchan solo en 127.0.0.1 y
+# el Nginx del servidor (puertos 80/443, con los certificados) les pasa el tráfico.
+# Postgres y Redis no publican puertos.
+
+name: rayo-crm
+
+x-php: &php
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+    target: prod
+  image: rayo-crm-api:prod
+  env_file:
+    - backend/.env
+  environment:
+    DB_HOST: postgres
+    DB_MIGRATIONS_HOST: postgres
+    REDIS_HOST: redis
+  volumes:
+    # Archivos subidos por los usuarios: sobreviven a cada nueva imagen
+    - api-storage:/var/www/html/storage/app
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *php
+    command: ["php-fpm"]
+    healthcheck:
+      test: ["CMD", "php-fpm-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  worker:
+    <<: *php
+    command: ["php", "artisan", "horizon"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  scheduler:
+    <<: *php
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # Nginx interno del API (php-fpm no habla HTTP). Solo en 127.0.0.1.
+  nginx:
+    image: nginx:1.30.8-alpine
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:80"
+    volumes:
+      - ./backend/public:/var/www/html/public:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+      target: prod
+      args:
+        # Next.js copia estas variables en el código al compilar: si cambian, hay que reconstruir.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Falta NEXT_PUBLIC_API_URL en .env}
+        NEXT_PUBLIC_ROOT_DOMAIN: ${NEXT_PUBLIC_ROOT_DOMAIN:?Falta NEXT_PUBLIC_ROOT_DOMAIN en .env}
+    image: rayo-crm-front:prod
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: postgres
+      # Leídas por docker/postgres/init/01-users.sh (deben coincidir con backend/.env)
+      CRM_OWNER_PASSWORD: ${CRM_OWNER_PASSWORD:?Falta CRM_OWNER_PASSWORD en .env}
+      CRM_APP_PASSWORD: ${CRM_APP_PASSWORD:?Falta CRM_APP_PASSWORD en .env}
+      CRM_DATABASES: crm
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U postgres -d crm -tAc \"SELECT 1\" >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  api-storage:

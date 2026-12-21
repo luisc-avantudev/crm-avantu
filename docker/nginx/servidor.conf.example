@@ -1,0 +1,55 @@
+# Nginx del servidor (el que recibe internet en 80/443) para Rayo CRM. Ver docs/despliegue.md.
+#
+#   sudo cp docker/nginx/servidor.conf.example /etc/nginx/sites-available/rayocrm.conf
+#   sudo ln -s /etc/nginx/sites-available/rayocrm.conf /etc/nginx/sites-enabled/
+#   sudo nginx -t && sudo systemctl reload nginx
+#   sudo certbot --nginx -d api.rayocrm.com -d admin.rayocrm.com -d laholandapets.rayocrm.com
+#
+# Certbot agrega solo el bloque 443 y la redirección a HTTPS en este archivo.
+# Cada empresa nueva: agrega su subdominio a server_name del front y vuelve a correr
+# certbot con todos los -d (o usa un certificado comodín *.rayocrm.com, ver la guía).
+#
+# Contenedores (docker-compose.prod.yml): API en 127.0.0.1:8080, front en 127.0.0.1:3000.
+
+# API: api.rayocrm.com -> Nginx interno del API (php-fpm)
+server {
+    listen 80;
+    listen [::]:80;
+    server_name api.rayocrm.com;
+
+    client_max_body_size 50m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_read_timeout 60s;
+    }
+}
+
+# Front: panel del superadministrador y una entrada por empresa ({slug}.rayocrm.com)
+server {
+    listen 80;
+    listen [::]:80;
+    server_name admin.rayocrm.com laholandapets.rayocrm.com;
+
+    client_max_body_size 50m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        # El front decide la empresa por el host: debe ver el nombre real.
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 60s;
+    }
+}

@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // On the server, requests arrive through Nginx (host) -> Nginx (container) -> php-fpm.
+        // Trust the private hops so the real client IP (rate limits) and https are seen.
+        $middleware->trustProxies(at: ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']);
         // auth -> tenant -> throttle (the tenant rate limit needs the tenant).
         $middleware->appendToPriorityList(AuthenticatesRequests::class, ResolveTenant::class);
         // Companies' own domains are CORS origins too, once verified (before HandleCors).
