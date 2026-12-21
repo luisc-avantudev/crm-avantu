@@ -5,6 +5,8 @@ namespace App\Domain\Tenancy;
 use App\Domain\IndustryPacks\IndustryPacks;
 use App\Domain\Tenancy\Cache\TenantStore;
 use App\Domain\Tenancy\Console\RunForTenantsCommand;
+use App\Domain\Tenancy\CustomDomains\DnsLookup;
+use App\Domain\Tenancy\CustomDomains\SystemDnsLookup;
 use App\Domain\Tenancy\Events\TenantContextChanged;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Queue\RestoreTenantForJobs;
@@ -39,6 +41,7 @@ class TenancyServiceProvider extends ServiceProvider
         $this->app->singleton(RestoreTenantForJobs::class);
         $this->app->singleton(Plans::class);
         $this->app->singleton(IndustryPacks::class);
+        $this->app->bind(DnsLookup::class, SystemDnsLookup::class);
     }
 
     public function boot(): void
@@ -154,6 +157,9 @@ class TenancyServiceProvider extends ServiceProvider
 
         // Repurchase links are opened by customers: a generous budget per IP.
         RateLimiter::for('repurchase-links', fn (Request $request) => Limit::perMinute(60)->by('repurchase-links:'.$request->ip()));
+
+        // Own-domain lookups: the front asks once per page load.
+        RateLimiter::for('tenant-domains', fn (Request $request) => Limit::perMinute(60)->by('tenant-domains:'.$request->ip()));
 
         // Personal data-form links: per IP (the link itself locks after a few wrong checks).
         RateLimiter::for('data-forms', fn (Request $request) => Limit::perMinute(30)->by('data-forms:'.$request->ip()));

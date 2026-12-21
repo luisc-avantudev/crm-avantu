@@ -11,4 +11,9 @@ return [
     'new_user_requires_name_and_password' => 'This person has no account yet: provide a name and a password to create it.',
     'email_domain_not_allowed' => 'This company only allows users with a :domains email.',
     'email_domain_blocked' => 'This company only allows access with a :domains email.',
+    'custom_domain_invalid' => 'Enter a valid domain, such as crm.company.com, that is not under :root.',
+    'custom_domain_taken' => 'That domain is already set on another company.',
+    'custom_domain_not_verified' => 'The DNS record for :domain was not found yet. Create a CNAME to :target (it now points to: :found) or the TXT record shown, then verify again. DNS can take a few minutes to propagate.',
+    'custom_domain_nothing' => 'no CNAME',
+    'custom_domain_unknown' => 'This domain is not linked to any company.',
 ];

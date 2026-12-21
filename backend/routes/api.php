@@ -21,6 +21,7 @@ use App\Domain\Admin\Http\Controllers\PlanController;
 use App\Domain\Admin\Http\Controllers\TenantAdminController;
 use App\Domain\Admin\Http\Controllers\TenantBillingController;
 use App\Domain\Admin\Http\Controllers\TenantBridgeController;
+use App\Domain\Admin\Http\Controllers\TenantDomainController;
 use App\Domain\Admin\Http\Controllers\UserAdminController;
 use App\Domain\Admin\Http\Middleware\EnsureSuperadmin;
 use App\Domain\Analytics\Http\Controllers\AnalyticsController;
@@ -72,6 +73,7 @@ use App\Domain\Sales\Http\Controllers\QuoteController;
 use App\Domain\Sales\Http\Controllers\SalesReportController;
 use App\Domain\Sales\Http\Controllers\SalesSettingsController;
 use App\Domain\Tenancy\Http\Controllers\CurrentTenantController;
+use App\Domain\Tenancy\Http\Controllers\TenantDomainLookupController;
 use App\Domain\Tenancy\Http\Middleware\ResolveTenant;
 use Illuminate\Support\Facades\Route;
 
@@ -82,6 +84,9 @@ Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('two-factor-challenge', [AuthController::class, 'twoFactorChallenge'])->middleware('throttle:two-factor');
 });
+
+// Which company a verified own domain belongs to (the front opened on crm.empresa.com). See docs/dominio-propio.md.
+Route::get('tenant-domains/{host}', TenantDomainLookupController::class)->middleware('throttle:tenant-domains')->where('host', '[A-Za-z0-9.-]{1,253}');
 
 Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
 
@@ -372,6 +377,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('tenants/{tenant}/bridge', [TenantBridgeController::class, 'show']);
         Route::put('tenants/{tenant}/bridge', [TenantBridgeController::class, 'update']);
         Route::delete('tenants/{tenant}/bridge', [TenantBridgeController::class, 'destroy']);
+        Route::get('tenants/{tenant}/domain', [TenantDomainController::class, 'show']);
+        Route::put('tenants/{tenant}/domain', [TenantDomainController::class, 'update']);
+        Route::post('tenants/{tenant}/domain/verify', [TenantDomainController::class, 'verify']);
+        Route::delete('tenants/{tenant}/domain', [TenantDomainController::class, 'destroy']);
         Route::get('tenants/{tenant}/billing', [TenantBillingController::class, 'show']);
         Route::patch('tenants/{tenant}/billing', [TenantBillingController::class, 'update']);
         Route::post('tenants/{tenant}/invoices/{invoice}/pay', [TenantBillingController::class, 'pay'])->whereNumber('invoice');

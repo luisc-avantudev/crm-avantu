@@ -27856,6 +27856,523 @@
                     }
                 }
             }
+        },
+        "/admin/tenants/{tenant}/domain": {
+            "get": {
+                "operationId": "tenantDomain.show",
+                "summary": "The domain, its state and the DNS records the company must create",
+                "tags": [
+                    "Superadmin",
+                    "TenantDomain"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "domain": {
+                                                    "type": "string"
+                                                },
+                                                "verified": {
+                                                    "type": "boolean"
+                                                },
+                                                "verified_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "subdomain": {
+                                                    "type": "string"
+                                                },
+                                                "front_url": {
+                                                    "type": "string"
+                                                },
+                                                "records": {
+                                                    "type": "array",
+                                                    "description": "DNS records the company creates at its DNS provider (one of the two is enough).",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "type": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "value": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "type",
+                                                            "name",
+                                                            "value"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "domain",
+                                                "verified",
+                                                "verified_at",
+                                                "subdomain",
+                                                "front_url",
+                                                "records"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "tenantDomain.update",
+                "summary": "Sets (or changes) the domain. It starts unverified, with a new token",
+                "tags": [
+                    "Superadmin",
+                    "TenantDomain"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "domain": {
+                                        "type": "string",
+                                        "maxLength": 253
+                                    }
+                                },
+                                "required": [
+                                    "domain"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "domain": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "verified": {
+                                                    "type": "boolean"
+                                                },
+                                                "verified_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "subdomain": {
+                                                    "type": "string"
+                                                },
+                                                "front_url": {
+                                                    "type": "string"
+                                                },
+                                                "records": {
+                                                    "type": "array",
+                                                    "description": "DNS records the company creates at its DNS provider (one of the two is enough).",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "type": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "value": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "type",
+                                                            "name",
+                                                            "value"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "domain",
+                                                "verified",
+                                                "verified_at",
+                                                "subdomain",
+                                                "front_url",
+                                                "records"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "tenantDomain.destroy",
+                "summary": "Removes the domain: the company goes back to its subdomain only",
+                "tags": [
+                    "Superadmin",
+                    "TenantDomain"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "domain": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "verified": {
+                                                    "type": "boolean"
+                                                },
+                                                "verified_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "subdomain": {
+                                                    "type": "string"
+                                                },
+                                                "front_url": {
+                                                    "type": "string"
+                                                },
+                                                "records": {
+                                                    "type": "array",
+                                                    "description": "DNS records the company creates at its DNS provider (one of the two is enough).",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "type": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "value": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "type",
+                                                            "name",
+                                                            "value"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "domain",
+                                                "verified",
+                                                "verified_at",
+                                                "subdomain",
+                                                "front_url",
+                                                "records"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/tenants/{tenant}/domain/verify": {
+            "post": {
+                "operationId": "tenantDomain.verify",
+                "summary": "Looks up the DNS records. When one proves ownership the domain becomes\nactive; otherwise it answers 422 with what was found",
+                "tags": [
+                    "Superadmin",
+                    "TenantDomain"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "domain": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "verified": {
+                                                    "type": "boolean"
+                                                },
+                                                "verified_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "subdomain": {
+                                                    "type": "string"
+                                                },
+                                                "front_url": {
+                                                    "type": "string"
+                                                },
+                                                "records": {
+                                                    "type": "array",
+                                                    "description": "DNS records the company creates at its DNS provider (one of the two is enough).",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "type": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "value": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "type",
+                                                            "name",
+                                                            "value"
+                                                        ]
+                                                    }
+                                                },
+                                                "check": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "cname": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "txt": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "cname_found": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "cname",
+                                                        "txt",
+                                                        "cname_found"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "domain",
+                                                "verified",
+                                                "verified_at",
+                                                "subdomain",
+                                                "front_url",
+                                                "records",
+                                                "check"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/tenant-domains/{host}": {
+            "get": {
+                "operationId": "tenancy.tenantDomainLookup",
+                "summary": "Resolve a company's own domain",
+                "tags": [
+                    "Tenancy",
+                    "TenantDomainLookup"
+                ],
+                "parameters": [
+                    {
+                        "name": "host",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "slug": {
+                                                    "type": "string"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "slug",
+                                                "name"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                },
+                "security": []
+            }
         }
     },
     "components": {
@@ -28258,6 +28775,16 @@
                             "type": "string"
                         }
                     },
+                    "custom_domain": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The company's own domain (e.g. crm.laholandapets.com); it serves the company only once verified."
+                    },
+                    "custom_domain_verified": {
+                        "type": "boolean"
+                    },
                     "industry_pack": {
                         "type": [
                             "string",
@@ -28322,7 +28849,9 @@
                     "onboarding_minutes",
                     "created_at",
                     "allowed_email_domains",
-                    "users_outside_email_domains"
+                    "users_outside_email_domains",
+                    "custom_domain",
+                    "custom_domain_verified"
                 ],
                 "title": "AdminTenantResource"
             },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isAdminHost, tenantSlugFromHost } from "./tenant";
+import { isAdminHost, isCustomDomainHost, tenantSlugFromHost } from "./tenant";
 
 describe("tenantSlugFromHost", () => {
   it("reads the slug from a production subdomain", () => {
@@ -44,5 +44,23 @@ describe("isAdminHost", () => {
     expect(isAdminHost("demo.crm.com", "crm.com")).toBe(false);
     expect(isAdminHost("admin.evil.com", "crm.com")).toBe(false);
     expect(isAdminHost(null, "crm.com")).toBe(false);
+  });
+});
+
+describe("isCustomDomainHost", () => {
+  it.each(["crm.laholandapets.com", "CRM.LaHolandaPets.com:443", "laholandapets.com"])("accepts %s", (host) => {
+    expect(isCustomDomainHost(host, "rayocrm.com")).toBe(true);
+  });
+
+  it.each([
+    ["rayocrm.com", "rayocrm.com"],
+    ["laholandapets.rayocrm.com", "rayocrm.com"],
+    ["admin.rayocrm.com", "rayocrm.com"],
+    ["localhost:3000", "localhost"],
+    ["demo.localhost:3000", "localhost"],
+    ["127.0.0.1:3000", "localhost"],
+    [null, "rayocrm.com"],
+  ])("rejects %s", (host, root) => {
+    expect(isCustomDomainHost(host, root)).toBe(false);
   });
 });

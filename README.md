@@ -147,6 +147,7 @@ crm-avantu/
 | [docs/communications.md](docs/communications.md) | Plantillas, recorridos, consentimiento y envíos |
 | [docs/integrations/bridge.md](docs/integrations/bridge.md) | Campañas por Bridge (WhatsApp, correo, SMS) |
 | [docs/formularios.md](docs/formularios.md) | Formularios con enlace personal |
+| [docs/dominio-propio.md](docs/dominio-propio.md) | Dominio propio por empresa (DNS, Nginx, certificado) |
 | [docs/integrations/esuite.md](docs/integrations/esuite.md) | Conector de eSuite |
 | [docs/integrations/order-ingestion.md](docs/integrations/order-ingestion.md) | Ingesta de órdenes y productos |
 | [docs/integrations/inventory-and-repurchase.md](docs/integrations/inventory-and-repurchase.md) | Inventario y recompra |
@@ -376,6 +377,7 @@ Cada módulo se activa por plan o por tenant con Pennant. El superadmin puede ac
 - **Facturación de suscripciones** de los tenants (pasarela por definir).
 - **Usuarios, roles y permisos:** por módulo y acción; alcance propio, de equipo o total; 2FA.
 - **Dominios de correo por empresa:** el superadministrador puede limitar una empresa a sus correos corporativos (p. ej. `laholandapets.com`; columna `tenants.allowed_email_domains`). Solo se agregan usuarios con esos dominios (también el propietario al crear la empresa) y los miembros con otro dominio dejan de poder entrar, sin borrarse. La empresa no puede cambiarlo; los superadministradores en soporte no se ven afectados. Se configura en Empresas, botón del escudo.
+- **Dominio propio por empresa:** además de su subdominio, una empresa puede abrir el CRM en su propio dominio (p. ej. `crm.laholandapets.com`). Solo el superadministrador lo configura (Empresas, botón del globo) y solo funciona cuando un registro DNS (CNAME a su subdominio o TXT con su token) demuestra que el dominio es de la empresa. Los enlaces de formularios salen con ese dominio. Ver [docs/dominio-propio.md](docs/dominio-propio.md).
 - **Superadmin:** alta de tenants, aplicación de paquetes y acceso de soporte con registro en la auditoría.
   El panel (`admin.{dominio}`) tiene su menú lateral: Resumen (`/admin`), Empresas, Usuarios (de todas las empresas, solo lectura), Facturación, Planes y paquetes, Onboarding y Mi seguridad (`ADMIN_NAV` en `frontend/src/lib/navigation.ts`).
 - **Feature flags, auditoría y notificaciones.**

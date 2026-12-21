@@ -1,0 +1,59 @@
+# Dominio propio de una empresa (ej. crm.laholandapets.com) -> front de Rayo CRM.
+# Ver docs/dominio-propio.md. Reemplaza __DOMINIO__ por el dominio:
+#   sed "s/__DOMINIO__/crm.laholandapets.com/g" dominio-propio.conf.example > /etc/nginx/sites-available/crm.laholandapets.com.conf
+#
+# El front (Next.js) escucha en 127.0.0.1:3000. Ajusta "upstream" si corre en otro puerto o contenedor.
+# El API sigue en api.rayocrm.com: este dominio solo sirve el front.
+
+upstream rayo_front___DOMINIO__ {
+    server 127.0.0.1:3000;
+    keepalive 16;
+}
+
+# Puerto 80: desafío de Let's Encrypt y redirección a HTTPS.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __DOMINIO__;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# Puerto 443: descomenta este bloque cuando certbot haya creado el certificado.
+# server {
+#     listen 443 ssl;
+#     listen [::]:443 ssl;
+#     http2 on;
+#     server_name __DOMINIO__;
+#
+#     ssl_certificate     /etc/letsencrypt/live/__DOMINIO__/fullchain.pem;
+#     ssl_certificate_key /etc/letsencrypt/live/__DOMINIO__/privkey.pem;
+#     ssl_protocols TLSv1.2 TLSv1.3;
+#     ssl_session_cache shared:SSL:10m;
+#
+#     add_header Strict-Transport-Security "max-age=31536000" always;
+#     add_header X-Content-Type-Options "nosniff" always;
+#     add_header X-Frame-Options "SAMEORIGIN" always;
+#
+#     client_max_body_size 50m;
+#
+#     location / {
+#         proxy_pass http://rayo_front___DOMINIO__;
+#         proxy_http_version 1.1;
+#         # El front debe ver el dominio real: así sabe que no es un subdominio de rayocrm.com.
+#         proxy_set_header Host $host;
+#         proxy_set_header X-Real-IP $remote_addr;
+#         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+#         proxy_set_header X-Forwarded-Proto $scheme;
+#         proxy_set_header X-Forwarded-Host $host;
+#         proxy_set_header Upgrade $http_upgrade;
+#         proxy_set_header Connection "upgrade";
+#         proxy_read_timeout 60s;
+#     }
+# }

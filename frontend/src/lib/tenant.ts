@@ -46,6 +46,30 @@ export function isAdminHost(host: string | null | undefined, rootDomain: string)
   return hostname === `admin.${root}`;
 }
 
+const CUSTOM_DOMAIN_PATTERN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/**
+ * Whether the host may be a company's own domain (crm.laholandapets.com):
+ * a real domain name that is neither the platform's root domain nor under it.
+ * The front then asks the API which company it belongs to.
+ */
+export function isCustomDomainHost(host: string | null | undefined, rootDomain: string): boolean {
+  if (!host) {
+    return false;
+  }
+
+  const hostname = host.trim().toLowerCase().replace(/:\d+$/, "");
+  const root = rootDomain.trim().toLowerCase().replace(/:\d+$/, "");
+
+  return (
+    CUSTOM_DOMAIN_PATTERN.test(hostname) &&
+    hostname !== root &&
+    !hostname.endsWith(`.${root}`) &&
+    hostname !== "localhost" &&
+    !hostname.endsWith(".localhost")
+  );
+}
+
 export function rootDomain(): string {
   return process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost";
 }

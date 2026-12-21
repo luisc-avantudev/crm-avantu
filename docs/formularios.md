@@ -18,7 +18,8 @@ abre el suyo y el CRM ya sabe qué cuenta es.
   Si venció, se bloqueó o se desactivó, el siguiente envío crea uno nuevo.
 - Dirección: `{FRONTEND_TENANT_URL}/f/{token}` (por ejemplo
   `https://holanda-pets.rayo.com/f/abc…`). `FRONTEND_TENANT_URL` lleva `{tenant}`
-  en lugar del slug.
+  en lugar del slug. Si la empresa tiene dominio propio verificado, el enlace sale
+  con él (`https://crm.laholandapets.com/f/abc…`); ver `docs/dominio-propio.md`.
 
 ## Verificación
 

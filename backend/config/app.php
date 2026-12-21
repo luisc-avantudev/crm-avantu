@@ -61,6 +61,15 @@ return [
     'tenant_front_url' => env('FRONTEND_TENANT_URL', 'http://{tenant}.'.env('FRONTEND_ROOT_DOMAIN', 'localhost').':3000'),
 
     /*
+    | Domain under which every tenant has its subdomain ({slug}.{root}). A
+    | company's own domain points there with a CNAME. See docs/dominio-propio.md.
+    */
+    'root_domain' => env('FRONTEND_ROOT_DOMAIN', 'localhost'),
+
+    /* Scheme of a company's own domain once verified (it gets its own certificate). */
+    'custom_domain_scheme' => env('CUSTOM_DOMAIN_SCHEME', 'https'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
