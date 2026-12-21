@@ -13,6 +13,11 @@ RUN npm ci --no-audit --no-fund
 FROM node:${NODE_VERSION}-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+# Next.js copies NEXT_PUBLIC_* into the bundle at build time (docker-compose.prod.yml passes them).
+ARG NEXT_PUBLIC_API_URL=http://api.localhost
+ARG NEXT_PUBLIC_ROOT_DOMAIN=localhost
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_ROOT_DOMAIN=$NEXT_PUBLIC_ROOT_DOMAIN
 COPY --from=deps /app/node_modules ./node_modules
 COPY frontend/ ./
 RUN npm run build
