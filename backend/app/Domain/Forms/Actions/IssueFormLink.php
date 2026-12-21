@@ -79,12 +79,9 @@ final class IssueFormLink
         return $urls;
     }
 
-    /** The address the customer opens: the tenant's front, page /f/{token}. */
+    /** The address the customer opens: the tenant's front (its own domain once verified), page /f/{token}. */
     public static function url(string $token): string
     {
-        $slug = app(TenantContext::class)->getOrFail()->slug;
-        $base = str_replace('{tenant}', $slug, (string) config('app.tenant_front_url'));
-
-        return rtrim($base, '/').'/f/'.$token;
+        return app(TenantContext::class)->getOrFail()->frontUrl().'/f/'.$token;
     }
 }

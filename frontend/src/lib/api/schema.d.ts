@@ -2883,6 +2883,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/tenants/{tenant}/domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The domain, its state and the DNS records the company must create */
+        get: operations["tenantDomain.show"];
+        /** Sets (or changes) the domain. It starts unverified, with a new token */
+        put: operations["tenantDomain.update"];
+        post?: never;
+        /** Removes the domain: the company goes back to its subdomain only */
+        delete: operations["tenantDomain.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/domain/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Looks up the DNS records. When one proves ownership the domain becomes
+         *     active; otherwise it answers 422 with what was found
+         */
+        post: operations["tenantDomain.verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenant-domains/{host}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve a company's own domain */
+        get: operations["tenancy.tenantDomainLookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2980,6 +3036,9 @@ export interface components {
             allowed_email_domains: string[] | null;
             /** @description Members whose email the allowed domains leave out: they can no longer enter. */
             users_outside_email_domains: string[];
+            /** @description The company's own domain (e.g. crm.laholandapets.com); it serves the company only once verified. */
+            custom_domain: string | null;
+            custom_domain_verified: boolean;
             industry_pack: string | null;
             pack_applied_at: string | null;
             trial_ends_at: string | null;
@@ -15983,6 +16042,209 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "tenantDomain.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            domain: string;
+                            verified: boolean;
+                            verified_at: string | null;
+                            subdomain: string;
+                            front_url: string;
+                            /** @description DNS records the company creates at its DNS provider (one of the two is enough). */
+                            records: {
+                                type: string;
+                                name: string;
+                                value: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "tenantDomain.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    domain: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            domain: string | null;
+                            verified: boolean;
+                            verified_at: string | null;
+                            subdomain: string;
+                            front_url: string;
+                            /** @description DNS records the company creates at its DNS provider (one of the two is enough). */
+                            records: {
+                                type: string;
+                                name: string;
+                                value: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "tenantDomain.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            domain: string | null;
+                            verified: boolean;
+                            verified_at: string | null;
+                            subdomain: string;
+                            front_url: string;
+                            /** @description DNS records the company creates at its DNS provider (one of the two is enough). */
+                            records: {
+                                type: string;
+                                name: string;
+                                value: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "tenantDomain.verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            domain: string | null;
+                            verified: boolean;
+                            verified_at: string | null;
+                            subdomain: string;
+                            front_url: string;
+                            /** @description DNS records the company creates at its DNS provider (one of the two is enough). */
+                            records: {
+                                type: string;
+                                name: string;
+                                value: string;
+                            }[];
+                            check: {
+                                cname: boolean;
+                                txt: boolean;
+                                cname_found: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "tenancy.tenantDomainLookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            slug: string;
+                            name: string;
+                        };
+                    };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
             /** @description Too many requests */
             429: {
                 headers: {

@@ -84,7 +84,7 @@ export function TenantShell({ children }: { children: ReactNode }) {
   }
 
   if (state.status === "no-tenant") {
-    return <ScreenMessage>Abre el CRM desde el subdominio de tu empresa.</ScreenMessage>;
+    return <ScreenMessage>Abre el CRM desde el subdominio o el dominio de tu empresa.</ScreenMessage>;
   }
 
   if (state.status === "error" || session === null) {

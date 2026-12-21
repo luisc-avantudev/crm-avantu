@@ -9,8 +9,8 @@ export type Schemas = components["schemas"];
 const TOKEN_KEY = "crm.token";
 
 /**
- * Sanctum token. Each subdomain is its own origin, so a session belongs to
- * one tenant's front (or to the admin panel).
+ * Sanctum token. Each subdomain (and each own domain) is its own origin, so a
+ * session belongs to one tenant's front (or to the admin panel).
  */
 export const tokenStore = {
   get(): string | null {
@@ -40,12 +40,19 @@ export function apiBaseUrl(): string {
   return `${process.env.NEXT_PUBLIC_API_URL ?? "http://api.localhost"}/api`;
 }
 
+/** The company of the own domain the front is open on, once CustomDomainGate resolved it. */
+let customDomainSlug: string | null = null;
+
+export function setCustomDomainSlug(slug: string | null): void {
+  customDomainSlug = slug;
+}
+
 /**
- * The tenant of the subdomain the front is open on (null in the browser
- * only when the page is not on a tenant subdomain).
+ * The tenant of the subdomain (or verified own domain) the front is open on;
+ * null in the browser only when the page is on neither.
  */
 export function currentTenantSlug(): string | null {
-  return typeof window === "undefined" ? null : tenantSlugFromHost(window.location.host, rootDomain());
+  return typeof window === "undefined" ? null : (tenantSlugFromHost(window.location.host, rootDomain()) ?? customDomainSlug);
 }
 
 /**

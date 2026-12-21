@@ -34,13 +34,16 @@ use Illuminate\Support\Carbon;
  * @property string $locale
  * @property array<string, mixed>|null $settings
  * @property list<string>|null $allowed_email_domains
+ * @property string|null $custom_domain
+ * @property string|null $custom_domain_token
+ * @property Carbon|null $custom_domain_verified_at
  * @property Carbon|null $trial_ends_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Subscription|null $subscription
  */
 #[Fillable(['slug', 'name', 'plan', 'status', 'limits', 'features', 'currency', 'timezone', 'locale', 'settings', 'trial_ends_at', 'industry_pack', 'pack_applied_at', 'onboarding_completed_at', 'allowed_email_domains'])]
-#[Hidden(['settings'])]
+#[Hidden(['settings', 'custom_domain_token'])]
 #[UseFactory(TenantFactory::class)]
 class Tenant extends Model
 {
@@ -70,6 +73,7 @@ class Tenant extends Model
             'features' => 'array',
             'settings' => 'encrypted:array',
             'allowed_email_domains' => 'array',
+            'custom_domain_verified_at' => 'datetime',
             'trial_ends_at' => 'datetime',
             'pack_applied_at' => 'datetime',
             'onboarding_completed_at' => 'datetime',
@@ -150,6 +154,28 @@ class Tenant extends Model
         $clean = array_values(array_unique(array_filter($clean, fn (string $domain): bool => $domain !== '')));
 
         return $clean === [] ? null : $clean;
+    }
+
+    /**
+     * The company's own domain, only once DNS proved it owns it.
+     */
+    public function verifiedCustomDomain(): ?string
+    {
+        return $this->custom_domain !== null && $this->custom_domain_verified_at !== null ? $this->custom_domain : null;
+    }
+
+    /**
+     * Address of the company's front: its own domain once verified, else its subdomain.
+     * Links sent to customers (data forms) start here.
+     */
+    public function frontUrl(): string
+    {
+        $domain = $this->verifiedCustomDomain();
+        if ($domain !== null) {
+            return config('app.custom_domain_scheme', 'https').'://'.$domain;
+        }
+
+        return rtrim(str_replace('{tenant}', $this->slug, (string) config('app.tenant_front_url')), '/');
     }
 
     /**

@@ -48,6 +48,9 @@ class AdminTenantResource extends JsonResource
              * @var list<string>
              */
             'users_outside_email_domains' => $this->usersOutsideEmailDomains(),
+            /** The company's own domain (e.g. crm.laholandapets.com); it serves the company only once verified. */
+            'custom_domain' => $this->custom_domain,
+            'custom_domain_verified' => $this->custom_domain_verified_at !== null,
             'industry_pack' => $this->industry_pack,
             'pack_applied_at' => $this->pack_applied_at?->toIso8601String(),
             'trial_ends_at' => $this->trial_ends_at?->toIso8601String(),

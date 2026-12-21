@@ -617,3 +617,173 @@ export function EmailDomainsModal({ tenant, onClose, onSaved }: { tenant: Tenant
     </Modal>
   );
 }
+
+type DomainRecord = { type: string; name: string; value: string };
+
+type CustomDomainState = {
+  domain: string | null;
+  verified: boolean;
+  verified_at: string | null;
+  subdomain: string;
+  front_url: string;
+  records: DomainRecord[];
+};
+
+/**
+ * A company's own domain (crm.laholandapets.com) besides its subdomain. Only
+ * the platform administrator sets it; it serves the company once a DNS record
+ * proves the company owns it (a CNAME to its subdomain, or the TXT token).
+ * The server also needs its Nginx block and certificate: docs/dominio-propio.md.
+ */
+export function CustomDomainModal({ tenant, onClose, onChanged }: { tenant: Tenant | null; onClose: () => void; onChanged: () => Promise<void> }) {
+  const [state, setState] = useState<CustomDomainState | null>(null);
+  const saving = useAction();
+  const verifying = useAction();
+  const removing = useAction();
+  const tenantId = tenant?.id;
+  const busy = saving.pending || verifying.pending || removing.pending;
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setState(null);
+    if (tenantId === undefined) return;
+    requestApi<{ data: CustomDomainState }>(`/admin/tenants/${tenantId}/domain`)
+      .then((result) => setState(result.data))
+      .catch((caught: unknown) => toast.error(errorMessage(caught, "No se pudo cargar el dominio.")));
+  }, [tenantId]);
+
+  function close() {
+    onClose();
+    saving.clearError();
+    verifying.clearError();
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenant) return;
+    const domain = String(new FormData(event.currentTarget).get("domain") ?? "").trim();
+    await saving.run(
+      async () => {
+        setState((await requestApi<{ data: CustomDomainState }>(`/admin/tenants/${tenant.id}/domain`, { method: "PUT", body: JSON.stringify({ domain }) })).data);
+        verifying.clearError();
+        await onChanged();
+      },
+      { success: "Dominio guardado. Falta verificarlo.", fallback: "No se pudo guardar el dominio." },
+    );
+  }
+
+  async function verify() {
+    if (!tenant) return;
+    await verifying.run(
+      async () => {
+        setState((await requestApi<{ data: CustomDomainState }>(`/admin/tenants/${tenant.id}/domain/verify`, { method: "POST" })).data);
+        await onChanged();
+      },
+      { success: "Dominio verificado: ya abre el CRM de la empresa.", fallback: "No se pudo verificar el dominio." },
+    );
+  }
+
+  async function remove() {
+    if (!tenant) return;
+    await removing.run(
+      async () => {
+        setState((await requestApi<{ data: CustomDomainState }>(`/admin/tenants/${tenant.id}/domain`, { method: "DELETE" })).data);
+        verifying.clearError();
+        await onChanged();
+      },
+      { success: "Dominio quitado: la empresa sigue en su subdominio.", fallback: "No se pudo quitar el dominio." },
+    );
+  }
+
+  const verifyError = verifying.error ? (verifying.error.field("domain") ?? verifying.error.message) : null;
+
+  return (
+    <Modal
+      open={tenant !== null}
+      onClose={close}
+      busy={busy}
+      title={tenant ? `Dominio propio · ${tenant.name}` : "Dominio propio"}
+      description="La empresa puede abrir el CRM en su propio dominio, además de su subdominio. Solo tú lo configuras, y solo funciona cuando el DNS demuestra que el dominio es de la empresa."
+    >
+      {state === null ? (
+        <p className="text-sm text-muted">Cargando…</p>
+      ) : (
+        <div className="space-y-5">
+          <dl className="grid gap-3 rounded-lg border border-line p-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted">Subdominio</dt>
+              <dd className="font-mono font-medium text-ink">{state.subdomain}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Estado</dt>
+              <dd className={`font-medium ${state.verified ? "text-emerald-700" : "text-ink"}`}>
+                {state.domain === null ? "Sin dominio propio" : state.verified ? `Verificado (${state.domain})` : "Pendiente de verificar"}
+              </dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-muted">Enlaces de formularios y correos</dt>
+              <dd className="font-mono font-medium break-all text-ink">{state.front_url}</dd>
+            </div>
+          </dl>
+
+          <form className="space-y-4" onSubmit={save} key={state.domain ?? "none"}>
+            <label className="field">
+              Dominio
+              <input className="input font-mono" name="domain" required autoComplete="off" placeholder="crm.laholandapets.com" defaultValue={state.domain ?? ""} />
+              <span className="text-xs font-normal text-muted">Recomendado: un subdominio de la empresa, como crm.empresa.com. Si lo cambias, hay que verificarlo de nuevo.</span>
+              <FieldError message={saving.error?.field("domain")} />
+            </label>
+            <ModalActions error={saving.error && Object.keys(saving.error.errors).length === 0 ? saving.error.message : null}>
+              {state.domain !== null && (
+                <button type="button" className="btn-danger" onClick={() => void remove()} disabled={busy}>
+                  Quitar dominio
+                </button>
+              )}
+              <ActionButton type="submit" pending={saving.pending} pendingLabel="Guardando…" disabled={busy}>
+                Guardar dominio
+              </ActionButton>
+            </ModalActions>
+          </form>
+
+          {state.domain !== null && (
+            <div className="space-y-3 rounded-lg border border-line bg-canvas/60 p-4 text-sm">
+              <p className="font-medium text-ink">Registro DNS que debe crear la empresa (basta uno de los dos)</p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="text-muted">
+                    <tr>
+                      <th className="py-1 pr-3 font-medium">Tipo</th>
+                      <th className="py-1 pr-3 font-medium">Nombre</th>
+                      <th className="py-1 font-medium">Valor</th>
+                    </tr>
+                  </thead>
+                  <tbody className="font-mono text-ink">
+                    {state.records.map((record) => (
+                      <tr key={record.type} className="border-t border-line align-top">
+                        <td className="py-1.5 pr-3">{record.type}</td>
+                        <td className="py-1.5 pr-3 break-all">{record.name}</td>
+                        <td className="py-1.5 break-all">{record.value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-xs text-muted">
+                El CNAME es lo normal, y además lleva el tráfico al servidor. El TXT sirve cuando el dominio no admite CNAME (la raíz del dominio) o está detrás de
+                un proxy. Antes de que la empresa lo use, en el servidor hay que crear el bloque de Nginx y el certificado (docs/dominio-propio.md).
+              </p>
+              {verifyError && <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-900">{verifyError}</p>}
+              {!state.verified && (
+                <div className="flex justify-end">
+                  <ActionButton type="button" pending={verifying.pending} pendingLabel="Consultando el DNS…" disabled={busy} onClick={() => void verify()}>
+                    Verificar ahora
+                  </ActionButton>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
