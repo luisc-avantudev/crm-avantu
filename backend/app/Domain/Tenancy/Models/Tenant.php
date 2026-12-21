@@ -33,12 +33,13 @@ use Illuminate\Support\Carbon;
  * @property string $timezone
  * @property string $locale
  * @property array<string, mixed>|null $settings
+ * @property list<string>|null $allowed_email_domains
  * @property Carbon|null $trial_ends_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Subscription|null $subscription
  */
-#[Fillable(['slug', 'name', 'plan', 'status', 'limits', 'features', 'currency', 'timezone', 'locale', 'settings', 'trial_ends_at', 'industry_pack', 'pack_applied_at', 'onboarding_completed_at'])]
+#[Fillable(['slug', 'name', 'plan', 'status', 'limits', 'features', 'currency', 'timezone', 'locale', 'settings', 'trial_ends_at', 'industry_pack', 'pack_applied_at', 'onboarding_completed_at', 'allowed_email_domains'])]
 #[Hidden(['settings'])]
 #[UseFactory(TenantFactory::class)]
 class Tenant extends Model
@@ -68,6 +69,7 @@ class Tenant extends Model
             'limits' => 'array',
             'features' => 'array',
             'settings' => 'encrypted:array',
+            'allowed_email_domains' => 'array',
             'trial_ends_at' => 'datetime',
             'pack_applied_at' => 'datetime',
             'onboarding_completed_at' => 'datetime',
@@ -105,6 +107,49 @@ class Tenant extends Model
         }
 
         return app(Plans::class)->limit($this->plan, $key);
+    }
+
+    /**
+     * Whether an email may belong to a user of this company: any email when
+     * no domains are set, otherwise only those whose domain is one of them
+     * (exact match, so sub.laholandapets.com is not laholandapets.com).
+     */
+    public function allowsEmail(string $email): bool
+    {
+        $domains = $this->allowed_email_domains ?? [];
+        if ($domains === []) {
+            return true;
+        }
+
+        $at = strrpos($email, '@');
+
+        return $at !== false && in_array(strtolower(substr($email, $at + 1)), $domains, true);
+    }
+
+    /**
+     * The allowed domains for messages, e.g. "@laholandapets.com o @holanda.co".
+     */
+    public function allowedEmailDomainsLabel(): string
+    {
+        $domains = array_map(fn (string $domain): string => "@{$domain}", $this->allowed_email_domains ?? []);
+        $last = array_pop($domains);
+
+        return $domains === [] ? (string) $last : implode(', ', $domains)." o {$last}";
+    }
+
+    /**
+     * Cleans a list of domains typed by a person: lower case, without a
+     * leading @, without blanks or repeats. An empty list becomes null (any domain).
+     *
+     * @param  array<int, mixed>|null  $domains
+     * @return list<string>|null
+     */
+    public static function normalizeEmailDomains(?array $domains): ?array
+    {
+        $clean = array_map(fn (mixed $domain): string => ltrim(strtolower(trim(is_scalar($domain) ? (string) $domain : '')), '@'), $domains ?? []);
+        $clean = array_values(array_unique(array_filter($clean, fn (string $domain): bool => $domain !== '')));
+
+        return $clean === [] ? null : $clean;
     }
 
     /**

@@ -68,7 +68,7 @@ class TenantAdminController extends Controller
             }
 
             /** @var array{slug: string, name: string, plan: string} $attributes */
-            $attributes = Arr::only($request->validated(), ['slug', 'name', 'plan', 'status', 'currency', 'timezone', 'locale']);
+            $attributes = Arr::only($request->validated(), ['slug', 'name', 'plan', 'status', 'currency', 'timezone', 'locale', 'allowed_email_domains']);
 
             return $createTenant->handle(
                 $attributes,
@@ -90,7 +90,8 @@ class TenantAdminController extends Controller
     }
 
     /**
-     * Update a tenant: plan, status (suspend/reactivate), limits, modules, regional settings.
+     * Update a tenant: plan, status (suspend/reactivate), limits, modules, regional settings,
+     * allowed email domains (members with another domain lose access, they are not removed).
      */
     public function update(UpdateTenantRequest $request, Tenant $tenant, ChangeSubscriptionPlan $changePlan): AdminTenantResource
     {

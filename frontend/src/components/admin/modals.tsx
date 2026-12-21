@@ -521,3 +521,99 @@ function ModulesForm({
     </form>
   );
 }
+
+/** Splits what the administrator typed ("@laholandapets.com, otra.com") into domains. */
+export function parseEmailDomains(text: string): string[] {
+  return [...new Set(text.split(/[\s,;]+/).map((domain) => domain.trim().toLowerCase().replace(/^@+/, "")).filter(Boolean))];
+}
+
+/**
+ * A company's allowed email domains: only the platform administrator sets
+ * them. New users must have one of them, and members with another domain can
+ * no longer enter (they are not removed, so going back restores their access).
+ */
+export function EmailDomainsModal({ tenant, onClose, onSaved }: { tenant: Tenant | null; onClose: () => void; onSaved: (updated: Tenant) => Promise<void> }) {
+  const saving = useAction();
+
+  function close() {
+    onClose();
+    saving.clearError();
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenant) return;
+    const domains = parseEmailDomains(String(new FormData(event.currentTarget).get("domains") ?? ""));
+    let updated: Tenant | null = null;
+    const ok = await saving.run(
+      async () => {
+        updated = (
+          await requestApi<{ data: Tenant }>(`/admin/tenants/${tenant.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ allowed_email_domains: domains.length > 0 ? domains : null }),
+          })
+        ).data;
+      },
+      {
+        success: domains.length > 0 ? `${tenant.name} solo acepta correos ${domains.map((domain) => `@${domain}`).join(", ")}.` : `${tenant.name} acepta correos de cualquier dominio.`,
+        fallback: "No se pudieron guardar los dominios.",
+      },
+    );
+    if (ok && updated) {
+      // The parent keeps the modal open when members are left outside, so the warning shows.
+      await onSaved(updated);
+    }
+  }
+
+  const outside = tenant?.users_outside_email_domains ?? [];
+  const domainError = saving.error ? Object.entries(saving.error.errors).find(([field]) => field.startsWith("allowed_email_domains"))?.[1]?.[0] : undefined;
+
+  return (
+    <Modal
+      open={tenant !== null}
+      onClose={close}
+      busy={saving.pending}
+      title={tenant ? `Dominios de correo · ${tenant.name}` : "Dominios de correo"}
+      description="Limita los usuarios de la empresa a sus correos corporativos. Solo tú puedes cambiarlo: la empresa no puede quitar esta restricción."
+    >
+      {tenant && (
+        <form className="space-y-4" onSubmit={save} key={`${tenant.id}-${(tenant.allowed_email_domains ?? []).join(",")}`}>
+          <label className="field">
+            Dominios permitidos
+            <input
+              className="input font-mono"
+              name="domains"
+              autoComplete="off"
+              placeholder="laholandapets.com"
+              defaultValue={(tenant.allowed_email_domains ?? []).join(", ")}
+            />
+            <span className="text-xs font-normal text-muted">Sepáralos con comas. Vacío: se acepta cualquier dominio.</span>
+            <FieldError message={domainError} />
+          </label>
+          <ul className="list-disc space-y-1 rounded-lg border border-line bg-canvas/60 p-4 pl-8 text-sm text-muted">
+            <li>Solo se pueden agregar usuarios con correo de esos dominios.</li>
+            <li>Quien ya pertenece a la empresa con otro dominio deja de poder entrar. No se borra: si quitas la restricción, recupera el acceso.</li>
+            <li>El dominio debe coincidir exacto: ventas.laholandapets.com no es laholandapets.com.</li>
+          </ul>
+          {outside.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <p className="font-medium">
+                {outside.length === 1 ? "1 usuario no puede entrar" : `${outside.length} usuarios no pueden entrar`} con los dominios actuales:
+              </p>
+              <p className="mt-1 break-words">{outside.join(", ")}</p>
+              <p className="mt-1 text-xs">La empresa puede quitarlos en Usuarios, o puedes agregar su dominio aquí.</p>
+            </div>
+          )}
+          <ModalActions error={saving.error && Object.keys(saving.error.errors).length === 0 ? saving.error.message : null}>
+            <button type="button" className="btn-secondary" disabled={saving.pending} onClick={close}>
+              Cancelar
+            </button>
+            <ActionButton type="submit" pending={saving.pending} pendingLabel="Guardando…">
+              Guardar dominios
+            </ActionButton>
+          </ModalActions>
+        </form>
+      )}
+    </Modal>
+  );
+}

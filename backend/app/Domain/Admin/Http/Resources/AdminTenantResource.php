@@ -36,6 +36,18 @@ class AdminTenantResource extends JsonResource
              */
             'modules' => collect(app(Plans::class)->modules())->mapWithKeys(fn (string $m) => [$m => $this->hasModule($m)])->all(),
             'users_count' => $this->whenCounted('users'),
+            /**
+             * Email domains the company accepts for its users; null means any.
+             *
+             * @var list<string>|null
+             */
+            'allowed_email_domains' => $this->allowed_email_domains,
+            /**
+             * Members whose email the allowed domains leave out: they can no longer enter.
+             *
+             * @var list<string>
+             */
+            'users_outside_email_domains' => $this->usersOutsideEmailDomains(),
             'industry_pack' => $this->industry_pack,
             'pack_applied_at' => $this->pack_applied_at?->toIso8601String(),
             'trial_ends_at' => $this->trial_ends_at?->toIso8601String(),
@@ -45,5 +57,21 @@ class AdminTenantResource extends JsonResource
             'subscription' => new SubscriptionResource($this->whenLoaded('subscription')),
             'created_at' => $this->created_at->toIso8601String(),
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function usersOutsideEmailDomains(): array
+    {
+        if (($this->allowed_email_domains ?? []) === []) {
+            return [];
+        }
+
+        /** @var list<string> */
+        return $this->users()->orderBy('email')->pluck('email')
+            ->reject(fn (string $email): bool => $this->allowsEmail($email))
+            ->values()
+            ->all();
     }
 }

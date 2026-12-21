@@ -2976,6 +2976,10 @@ export interface components {
                 [key: string]: boolean;
             };
             users_count?: number;
+            /** @description Email domains the company accepts for its users; null means any. */
+            allowed_email_domains: string[] | null;
+            /** @description Members whose email the allowed domains leave out: they can no longer enter. */
+            users_outside_email_domains: string[];
             industry_pack: string | null;
             pack_applied_at: string | null;
             trial_ends_at: string | null;
@@ -3153,6 +3157,8 @@ export interface components {
             roles: string[];
             support_access: boolean;
             industry_pack: string | null;
+            /** @description Email domains the company accepts for its users (set by the platform); null means any. */
+            allowed_email_domains: string[] | null;
             /** @description Whether the guided onboarding is still open (only shown to who can manage settings). */
             onboarding_pending: boolean;
             /** @description Subscription state for the banners, for who can manage settings (null otherwise). */
@@ -3780,6 +3786,7 @@ export interface components {
             owner_email: string;
             owner_name?: string | null;
             owner_password?: string | null;
+            allowed_email_domains?: string[] | null;
         };
         /** StoreTenantUserRequest */
         StoreTenantUserRequest: {
@@ -4028,6 +4035,7 @@ export interface components {
                 analytics?: boolean | null;
                 mascotas?: boolean | null;
             };
+            allowed_email_domains?: string[] | null;
         };
         /** UpdateTenantSettingsRequest */
         UpdateTenantSettingsRequest: {

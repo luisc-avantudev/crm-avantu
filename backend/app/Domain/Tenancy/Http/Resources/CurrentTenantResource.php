@@ -49,6 +49,12 @@ class CurrentTenantResource extends JsonResource
             'roles' => $user->getRoleNames()->values()->all(),
             'support_access' => ! $user->belongsToTenant($this->resource),
             'industry_pack' => $this->industry_pack,
+            /**
+             * Email domains the company accepts for its users (set by the platform); null means any.
+             *
+             * @var list<string>|null
+             */
+            'allowed_email_domains' => $this->allowed_email_domains,
             /** Whether the guided onboarding is still open (only shown to who can manage settings). */
             'onboarding_pending' => $this->onboarding_completed_at === null && $user->can(Permissions::SETTINGS_MANAGE),
             /**

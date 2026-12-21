@@ -9,4 +9,6 @@ return [
     'user_quota_reached' => 'The plan allows up to :limit users.',
     'last_owner' => 'The company must keep at least one owner.',
     'new_user_requires_name_and_password' => 'This person has no account yet: provide a name and a password to create it.',
+    'email_domain_not_allowed' => 'This company only allows users with a :domains email.',
+    'email_domain_blocked' => 'This company only allows access with a :domains email.',
 ];

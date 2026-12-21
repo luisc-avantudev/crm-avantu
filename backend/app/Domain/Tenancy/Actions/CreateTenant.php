@@ -27,7 +27,7 @@ final readonly class CreateTenant
     ) {}
 
     /**
-     * @param  array{slug: string, name: string, plan: string, status?: string, currency?: string, timezone?: string, locale?: string, limits?: array<string, int|null>|null, features?: array<string, bool>|null}  $attributes
+     * @param  array{slug: string, name: string, plan: string, status?: string, currency?: string, timezone?: string, locale?: string, limits?: array<string, int|null>|null, features?: array<string, bool>|null, allowed_email_domains?: list<string>|null}  $attributes
      */
     public function handle(array $attributes, User $owner, ?string $industryPack = null, string $billingCycle = 'monthly'): Tenant
     {
