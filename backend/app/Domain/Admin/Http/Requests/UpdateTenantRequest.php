@@ -10,6 +10,11 @@ use Illuminate\Validation\Rule;
 
 class UpdateTenantRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge(EmailDomainRules::normalize($this->only('allowed_email_domains')));
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -17,7 +22,7 @@ class UpdateTenantRequest extends FormRequest
     {
         $plans = app(Plans::class);
 
-        return RegionalRules::rules(required: false) + [
+        return RegionalRules::rules(required: false) + EmailDomainRules::rules() + [
             'name' => ['sometimes', 'string', 'max:255'],
             'plan' => ['sometimes', 'string', Rule::in($plans->names())],
             'status' => ['sometimes', Rule::enum(TenantStatus::class)],

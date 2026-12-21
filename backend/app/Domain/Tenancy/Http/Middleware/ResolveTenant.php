@@ -14,6 +14,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Resolves the tenant from the X-Tenant header (the subdomain the front is
  * served from), checks that the user belongs to it and sets the context.
  *
+ * A member whose email domain the company no longer allows is turned away
+ * (the company's allowed email domains, set by the platform administrator).
+ *
  * Superadmins may enter any tenant for support; each support session is
  * recorded in that tenant's audit log.
  *
@@ -48,6 +51,7 @@ class ResolveTenant
         $isSupport = ! $isMember && $user->is_superadmin;
 
         abort_unless($isMember || $isSupport, 403, __('tenancy.not_a_member'));
+        abort_unless($user->is_superadmin || $tenant->allowsEmail($user->email), 403, __('tenancy.email_domain_blocked', ['domains' => $tenant->allowedEmailDomainsLabel()]));
         abort_unless($tenant->isOperational() || $user->is_superadmin || $mode === self::ALLOW_SUSPENDED, 403, __('tenancy.suspended'));
 
         $this->context->set($tenant);

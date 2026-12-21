@@ -21,7 +21,8 @@ type User = Schemas["UserResource"];
 type Busy = { id: number; kind: "role" | "remove" } | null;
 
 function UsersScreen() {
-  const { me } = useTenantSession();
+  const { me, tenant } = useTenantSession();
+  const allowedDomains = (tenant.allowed_email_domains ?? []).map((domain) => `@${domain}`);
   const canManage = useCan("users.manage");
   const [users, setUsers] = useState<User[] | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
@@ -252,7 +253,16 @@ function UsersScreen() {
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={add}>
             <label className="field sm:col-span-2">
               Correo
-              <input className="input" name="email" type="email" required />
+              <input
+                className="input"
+                name="email"
+                type="email"
+                required
+                placeholder={allowedDomains.length > 0 ? `nombre${allowedDomains[0]}` : undefined}
+              />
+              {allowedDomains.length > 0 && (
+                <span className="text-xs font-normal text-muted">Esta empresa solo permite correos {allowedDomains.join(", ")}.</span>
+              )}
               <FieldError message={adding.error?.field("email")} />
             </label>
             <label className="field">

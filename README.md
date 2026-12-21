@@ -375,6 +375,7 @@ Cada módulo se activa por plan o por tenant con Pennant. El superadmin puede ac
 - **Tenants:** plan, estado (activo, suspendido, prueba), límites, configuración regional (moneda, zona horaria, idioma).
 - **Facturación de suscripciones** de los tenants (pasarela por definir).
 - **Usuarios, roles y permisos:** por módulo y acción; alcance propio, de equipo o total; 2FA.
+- **Dominios de correo por empresa:** el superadministrador puede limitar una empresa a sus correos corporativos (p. ej. `laholandapets.com`; columna `tenants.allowed_email_domains`). Solo se agregan usuarios con esos dominios (también el propietario al crear la empresa) y los miembros con otro dominio dejan de poder entrar, sin borrarse. La empresa no puede cambiarlo; los superadministradores en soporte no se ven afectados. Se configura en Empresas, botón del escudo.
 - **Superadmin:** alta de tenants, aplicación de paquetes y acceso de soporte con registro en la auditoría.
   El panel (`admin.{dominio}`) tiene su menú lateral: Resumen (`/admin`), Empresas, Usuarios (de todas las empresas, solo lectura), Facturación, Planes y paquetes, Onboarding y Mi seguridad (`ADMIN_NAV` en `frontend/src/lib/navigation.ts`).
 - **Feature flags, auditoría y notificaciones.**

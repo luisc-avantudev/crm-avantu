@@ -1,11 +1,11 @@
 "use client";
 
-import { Blocks, Building2, CreditCard, PackagePlus, Plug, Plus, Trash2 } from "lucide-react";
+import { Blocks, Building2, CreditCard, PackagePlus, Plug, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { type FormEvent, Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { type Plan, REGIONAL, subscriptionOf, type Tenant, useAdminData } from "@/components/admin/data";
-import { ApplyPackModal, BillingModal, BridgeModal, ModulesModal } from "@/components/admin/modals";
+import { ApplyPackModal, BillingModal, BridgeModal, EmailDomainsModal, ModulesModal, parseEmailDomains } from "@/components/admin/modals";
 import { StatusBadge } from "@/components/saas/InvoiceTable";
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
@@ -38,6 +38,7 @@ function TenantsAdmin() {
   const [packTenant, setPackTenant] = useState<Tenant | null>(null);
   const [bridgeTenant, setBridgeTenant] = useState<Tenant | null>(null);
   const [modulesTenant, setModulesTenant] = useState<Tenant | null>(null);
+  const [domainsTenant, setDomainsTenant] = useState<Tenant | null>(null);
 
   function choosePack(key: string) {
     setNewPack(key);
@@ -84,6 +85,7 @@ function TenantsAdmin() {
               owner_email: text("owner_email"),
               owner_name: text("owner_name") || null,
               owner_password: text("owner_password") || null,
+              allowed_email_domains: parseEmailDomains(text("allowed_email_domains")).length > 0 ? parseEmailDomains(text("allowed_email_domains")) : null,
             },
           }),
         );
@@ -253,6 +255,15 @@ function TenantsAdmin() {
                   >
                     <Blocks className="size-4" aria-hidden="true" />
                   </button>
+                  <button
+                    type="button"
+                    className={`btn-secondary mr-2 px-2.5 py-1.5 ${tenant.allowed_email_domains ? "text-emerald-700" : ""}`}
+                    onClick={() => setDomainsTenant(tenant)}
+                    aria-label={`Dominios de correo de ${tenant.name}`}
+                    title={tenant.allowed_email_domains ? `Solo correos ${tenant.allowed_email_domains.map((domain) => `@${domain}`).join(", ")}` : "Dominios de correo: cualquiera"}
+                  >
+                    <ShieldCheck className="size-4" aria-hidden="true" />
+                  </button>
                   <button type="button" className="btn-secondary mr-2 px-2.5 py-1.5" onClick={() => setBridgeTenant(tenant)} aria-label={`Bridge de ${tenant.name}`} title="Conexión con Bridge">
                     <Plug className="size-4" aria-hidden="true" />
                   </button>
@@ -363,6 +374,14 @@ function TenantsAdmin() {
             <input className="input" name="owner_password" type="password" autoComplete="new-password" />
             {fieldError("owner_password")}
           </label>
+          <label className="field sm:col-span-2 lg:col-span-3">
+            Dominios de correo permitidos (opcional)
+            <input className="input font-mono" name="allowed_email_domains" autoComplete="off" placeholder="laholandapets.com" />
+            <span className="text-xs font-normal text-muted">
+              Solo se podrán crear usuarios con correo de estos dominios, separados por comas. Vacío: cualquier dominio.
+            </span>
+            <FieldError message={creating.error?.field("allowed_email_domains") ?? creating.error?.field("allowed_email_domains.0")} />
+          </label>
           <div className="sm:col-span-2 lg:col-span-3">
             <ModalActions
               error={creating.error && Object.keys(creating.error.errors).length === 0 ? creating.error.message : null}
@@ -379,6 +398,14 @@ function TenantsAdmin() {
       </Modal>
 
       <BridgeModal tenant={bridgeTenant} onClose={() => setBridgeTenant(null)} />
+      <EmailDomainsModal
+        tenant={domainsTenant}
+        onClose={() => setDomainsTenant(null)}
+        onSaved={async (updated) => {
+          setDomainsTenant(updated.users_outside_email_domains.length > 0 ? updated : null);
+          await load();
+        }}
+      />
       <ModulesModal
         tenant={modulesTenant}
         modules={plans?.modules ?? []}

@@ -11,12 +11,13 @@ use App\Domain\Tenancy\Plans;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Validator;
 
 class StoreTenantRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        $this->merge(['slug' => strtolower((string) $this->input('slug'))]);
+        $this->merge(EmailDomainRules::normalize(['slug' => strtolower((string) $this->input('slug'))] + $this->only('allowed_email_domains')));
     }
 
     /**
@@ -24,7 +25,7 @@ class StoreTenantRequest extends FormRequest
      */
     public function rules(): array
     {
-        return RegionalRules::rules(required: false) + [
+        return RegionalRules::rules(required: false) + EmailDomainRules::rules() + [
             'slug' => ['required', 'string', 'max:63', 'regex:'.Tenant::SLUG_PATTERN, Rule::notIn(Tenant::RESERVED_SLUGS), Rule::unique('tenants', 'slug')],
             'name' => ['required', 'string', 'max:255'],
             'plan' => ['required', 'string', Rule::in(app(Plans::class)->names())],
@@ -37,5 +38,25 @@ class StoreTenantRequest extends FormRequest
             'owner_name' => ['nullable', 'string', 'max:255'],
             'owner_password' => ['nullable', Password::defaults()],
         ];
+    }
+
+    /**
+     * The owner must already have an email the company allows.
+     *
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $domains = $this->input('allowed_email_domains');
+            if ($validator->errors()->isNotEmpty() || ! is_array($domains)) {
+                return;
+            }
+
+            $tenant = new Tenant(['allowed_email_domains' => $domains]);
+            if (! $tenant->allowsEmail((string) $this->input('owner_email'))) {
+                $validator->errors()->add('owner_email', __('tenancy.email_domain_not_allowed', ['domains' => $tenant->allowedEmailDomainsLabel()]));
+            }
+        }];
     }
 }

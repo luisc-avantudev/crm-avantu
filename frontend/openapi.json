@@ -28241,6 +28241,23 @@
                     "users_count": {
                         "type": "integer"
                     },
+                    "allowed_email_domains": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "description": "Email domains the company accepts for its users; null means any.",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "users_outside_email_domains": {
+                        "type": "array",
+                        "description": "Members whose email the allowed domains leave out: they can no longer enter.",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
                     "industry_pack": {
                         "type": [
                             "string",
@@ -28303,7 +28320,9 @@
                     "trial_ends_at",
                     "onboarding_completed_at",
                     "onboarding_minutes",
-                    "created_at"
+                    "created_at",
+                    "allowed_email_domains",
+                    "users_outside_email_domains"
                 ],
                 "title": "AdminTenantResource"
             },
@@ -28988,6 +29007,16 @@
                             "null"
                         ]
                     },
+                    "allowed_email_domains": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "description": "Email domains the company accepts for its users (set by the platform); null means any.",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
                     "onboarding_pending": {
                         "type": "boolean",
                         "description": "Whether the guided onboarding is still open (only shown to who can manage settings)."
@@ -29042,6 +29071,7 @@
                     "roles",
                     "support_access",
                     "industry_pack",
+                    "allowed_email_domains",
                     "onboarding_pending",
                     "billing"
                 ],
@@ -31927,6 +31957,18 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "allowed_email_domains": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string",
+                            "maxLength": 253,
+                            "pattern": "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+                        },
+                        "maxItems": 20
                     }
                 },
                 "required": [
@@ -33103,6 +33145,18 @@
                                 ]
                             }
                         }
+                    },
+                    "allowed_email_domains": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string",
+                            "maxLength": 253,
+                            "pattern": "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+                        },
+                        "maxItems": 20
                     }
                 },
                 "title": "UpdateTenantRequest"
