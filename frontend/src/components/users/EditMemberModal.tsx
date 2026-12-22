@@ -7,6 +7,7 @@ import { useTenantSession } from "@/components/session";
 import { ActionButton, FieldError } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import { NewPasswordField } from "@/components/users/NewPasswordField";
 import { api, type Schemas, tenantParams, unwrap } from "@/lib/api/client";
 import { roleLabel } from "@/lib/labels";
 import { useAction } from "@/lib/useAction";
@@ -37,6 +38,7 @@ export function EditMemberModal({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name") ?? user.name);
+    const password = String(form.get("password") ?? "");
     const active = form.get("active") === "1";
 
     const saved = await saving.run(
@@ -45,7 +47,7 @@ export function EditMemberModal({
           await api.PATCH("/users/{user}", {
             params: { ...tenantParams(), path: { user: user.id } },
             body: {
-              ...(accountLocked ? {} : { name, email: String(form.get("email")) }),
+              ...(accountLocked ? {} : { name, email: String(form.get("email")), ...(password ? { password } : {}) }),
               ...(isSelf ? {} : { role: String(form.get("role")), ...(active === user.active ? {} : { active }) }),
             },
           }),
@@ -82,7 +84,7 @@ export function EditMemberModal({
           {accountLocked ? (
             <span className="text-xs font-normal text-muted">
               Esta persona usa la misma cuenta fuera de esta empresa: solo ella o el administrador de la plataforma pueden cambiar
-              su nombre y correo.
+              su nombre, correo y contraseña.
             </span>
           ) : (
             <span className="text-xs font-normal text-muted">
@@ -92,6 +94,7 @@ export function EditMemberModal({
           )}
           <FieldError message={saving.error?.field("email")} />
         </label>
+        {!isSelf && !accountLocked && <NewPasswordField error={saving.error?.field("password")} />}
         {!isSelf && (
           <>
             <label className="field">

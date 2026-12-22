@@ -4,8 +4,9 @@ namespace App\Domain\Identity\Http\Requests;
 
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
-/** Rules to change the name and email of an existing account. */
+/** Rules to change the name, email and password of an existing account. */
 final class UserAccountRules
 {
     /**
@@ -16,6 +17,7 @@ final class UserAccountRules
         return [
             'name' => ['sometimes', 'string', 'max:255'],
             'email' => ['sometimes', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
+            'password' => ['sometimes', 'string', 'max:255', Password::defaults()],
         ];
     }
 
@@ -27,6 +29,7 @@ final class UserAccountRules
         return [
             'name.*' => __('tenancy.user_name_invalid'),
             'email.unique' => __('tenancy.email_taken'),
+            'password.*' => __('auth.password_rules'),
             'email.*' => __('tenancy.email_invalid'),
         ];
     }

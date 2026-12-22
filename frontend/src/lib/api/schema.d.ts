@@ -1262,6 +1262,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change my password
+         * @description Asks for the current one, and closes the other open sessions.
+         */
+        put: operations["password.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/two-factor": {
         parameters: {
             query?: never;
@@ -1905,8 +1925,8 @@ export interface paths {
         head?: never;
         /**
          * Edit a user
-         * @description Name, email and whether the account can sign in, plus the role and
-         *     access in each company the person already belongs to (`tenants`).
+         * @description Name, email, password and whether the account can sign in, plus the role
+         *     and access in each company the person already belongs to (`tenants`).
          */
         patch: operations["userAdmin.update"];
         trace?: never;
@@ -2103,9 +2123,10 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit a user of this tenant: name, email, role and access
-         * @description Name and email belong to the account, so they are locked when the person
-         *     also uses it in another company (`shared_account`).
+         * Edit a user of this tenant: name, email, password, role and access
+         * @description Name, email and password belong to the account, so they are locked when the
+         *     person also uses it in another company (`shared_account`). A new password
+         *     closes the person's sessions; to change your own use `/me/password`.
          */
         patch: operations["tenantUser.update"];
         trace?: never;
@@ -4381,11 +4402,18 @@ export interface components {
             /** @description Goes back to the product's logo. */
             remove_logo?: boolean;
         };
+        /** UpdatePasswordRequest */
+        UpdatePasswordRequest: {
+            current_password: string;
+            password: string;
+            password_confirmation: string;
+        };
         /** UpdateTenantUserRequest */
         UpdateTenantUserRequest: {
             name?: string;
             /** Format: email */
             email?: string;
+            password?: string;
             role?: string;
             active?: boolean;
         };
@@ -4396,7 +4424,7 @@ export interface components {
             email: string;
             /** @description False when the person's access to this company is off. */
             active: boolean;
-            /** @description The account is also used outside this company: only the person or the platform administrator can change its name and email. */
+            /** @description The account is also used outside this company: only the person or the platform administrator can change its name, email and password. */
             shared_account: boolean;
             two_factor_enabled: boolean;
             roles?: string[];
@@ -4596,6 +4624,7 @@ export interface components {
             name?: string;
             /** Format: email */
             email?: string;
+            password?: string;
             active?: boolean;
             tenants?: {
                 id: number;
@@ -9347,6 +9376,42 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "password.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "twoFactor.store": {

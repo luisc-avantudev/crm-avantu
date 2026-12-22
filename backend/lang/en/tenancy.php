@@ -15,7 +15,7 @@ return [
     'cannot_deactivate_self' => 'You cannot turn off your own access.',
     'account_deactivated' => 'The platform turned this account off: only its administrator can turn it back on.',
     'only_owner_manages_owners' => 'Only an owner can add, edit or remove another owner.',
-    'shared_account_locked' => 'This person uses the same account in another company: only they or the platform administrator can change its name and email.',
+    'shared_account_locked' => 'This person uses the same account in another company: only they or the platform administrator can change its name, email and password.',
     'user_not_in_company' => 'The person does not belong to that company.',
     'email_domain_not_allowed_in' => ':company only allows users with a :domains email.',
     'user_name_invalid' => 'Enter a name of up to 255 characters.',

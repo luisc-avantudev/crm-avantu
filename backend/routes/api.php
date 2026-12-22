@@ -46,6 +46,7 @@ use App\Domain\Forms\Http\Controllers\DataFormController;
 use App\Domain\Forms\Http\Controllers\PublicDataFormController;
 use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Identity\Http\Controllers\MeController;
+use App\Domain\Identity\Http\Controllers\PasswordController;
 use App\Domain\Identity\Http\Controllers\RoleController;
 use App\Domain\Identity\Http\Controllers\TenantUserController;
 use App\Domain\Identity\Http\Controllers\TwoFactorController;
@@ -144,6 +145,7 @@ Route::middleware('auth:sanctum')->group(function () {
     */
     Route::post('auth/logout', [AuthController::class, 'logout']);
     Route::get('me', [MeController::class, 'show']);
+    Route::put('me/password', [PasswordController::class, 'update'])->middleware('throttle:10,1');
     Route::post('me/two-factor', [TwoFactorController::class, 'store']);
     Route::post('me/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:two-factor');
     Route::post('me/two-factor/recovery-codes', [TwoFactorController::class, 'recoveryCodes']);
