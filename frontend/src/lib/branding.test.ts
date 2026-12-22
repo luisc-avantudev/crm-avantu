@@ -7,8 +7,9 @@ import { brandPalette, contrast, DEFAULT_COLOR, DEFAULT_PALETTE, isAdjusted, isH
 const PICKS = ["#e4002b", "#ffd400", "#00b140", "#7a3cff", "#ff7a00", "#00c2ff", "#ff69b4", "#000000", "#ffffff", "#808080", DEFAULT_COLOR];
 
 describe("brandPalette", () => {
-  it.each(PICKS)("keeps every text readable with %s", (pick) => {
-    const palette = brandPalette(pick);
+  const palettes = [["the default look", DEFAULT_PALETTE], ...PICKS.map((pick) => [pick, brandPalette(pick)] as const)] as const;
+
+  it.each(palettes)("keeps every text readable with %s", (_, palette) => {
     const tone = (step: number) => palette[`--color-brand-${step}`]!;
 
     // White text on buttons and their hover; brand text on white and on the soft background.

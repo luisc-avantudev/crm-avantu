@@ -39,7 +39,7 @@ export function BrandingSettings() {
   }
 
   const validColor = isHexColor(color);
-  const colorError = color !== "" && !validColor ? "Escribe el color con # y 6 dígitos, por ejemplo #1c4bb0." : saving.error?.field("color");
+  const colorError = color !== "" && !validColor ? `Escribe el color con # y 6 dígitos, por ejemplo ${DEFAULT_COLOR}.` : saving.error?.field("color");
   const shownLogo = logo?.url ?? (removeLogo ? null : branding.logoUrl);
   const changed = color.toLowerCase() !== (branding.color ?? "") || logo !== null || (removeLogo && branding.logoUrl !== null);
 
@@ -82,7 +82,7 @@ export function BrandingSettings() {
     <Panel
       className="mt-6"
       title="Personalización"
-      description="Color principal y logo que ven tu equipo y tus clientes: menú, ingreso y formularios. Solo el propietario puede cambiarlos."
+      description="Color principal y logo que ven tu equipo y tus clientes: menú, botones y formularios. En el ingreso se ve tu logo con los colores de Rayo CRM. Solo el propietario puede cambiarlos."
     >
       <form className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]" onSubmit={save}>
         <div className="space-y-6">
@@ -166,9 +166,9 @@ function Preview({ name, color, logoUrl }: { name: string; color: string | null;
     <div>
       <p className="mb-1.5 text-sm font-medium text-ink">Vista previa</p>
       <div className="overflow-hidden rounded-xl border border-line bg-canvas" style={style} aria-hidden="true">
-        <div className="bg-brand-900 px-4 py-3">
+        <div className="relative isolate bg-gradient-to-b from-brand-900 to-brand-950 px-4 py-3">
           <Brand caption={name} logoUrl={logoUrl} />
-          <div className="mt-3 rounded-lg border border-accent-400/70 bg-white/10 px-3 py-1.5 text-sm font-medium text-white">Inicio</div>
+          <div className="nav-glow mt-3 rounded-lg px-3 py-1.5 text-sm font-semibold text-white">Inicio</div>
           <div className="px-3 py-1.5 text-sm font-medium text-brand-100">Cuentas</div>
         </div>
         <div className="flex items-center gap-3 p-4">

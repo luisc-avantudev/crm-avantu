@@ -22,6 +22,7 @@ import { Brand } from "./Brand";
 import { type Command, CommandPalette } from "./CommandPalette";
 import { Spinner } from "./feedback";
 import { NAV_ICONS } from "./icons";
+import { MenuNetwork } from "./MenuNetwork";
 
 export type CreateAction = { label: string; href: string };
 
@@ -55,7 +56,7 @@ function initials(name: string): string {
 
 /**
  * Application frame shared by the tenant CRM and the superadmin panel:
- * dark blue sidebar with collapsible sections, top bar with search (Ctrl K),
+ * dark sidebar with a live network background and collapsible sections, top bar with search (Ctrl K),
  * a "Crear" menu and the user menu.
  */
 export function AppShell({ caption, sections, user, notice, banner, createActions = [], securityHref, onLogout, children }: Props) {
@@ -140,12 +141,13 @@ export function AppShell({ caption, sections, user, notice, banner, createAction
   );
 
   const sidebar = (compact: boolean) => (
-    <div className="flex h-full flex-col bg-brand-900 text-brand-100">
+    <div className="relative isolate flex h-full flex-col overflow-hidden bg-gradient-to-b from-brand-900 to-brand-950 text-brand-100">
+      <MenuNetwork className="-z-10" />
       <div className={`flex h-[72px] shrink-0 items-center border-b border-white/10 ${compact ? "justify-center px-2" : "px-5"}`}>
         <Brand caption={caption} compact={compact} logoUrl={logoUrl} />
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Menú principal">
+      <nav className="nav-scroll flex-1 overflow-y-auto px-3 py-4" aria-label="Menú principal">
         {sections.map((section) => {
           const open = compact || !closedSections.includes(section.title);
           return (
@@ -173,16 +175,23 @@ export function AppShell({ caption, sections, user, notice, banner, createAction
                           title={compact ? item.label : undefined}
                           aria-current={active ? "page" : undefined}
                           onClick={() => setDrawerOpen(false)}
-                          className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                          className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-300 ${
                             compact ? "justify-center" : ""
                           } ${
                             active
-                              ? "border-accent-400/70 bg-white/10 text-white shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_15%,transparent)]"
-                              : "border-transparent text-brand-100 hover:bg-white/5 hover:text-white"
+                              ? "nav-glow font-semibold text-white"
+                              : "font-medium text-brand-100 hover:text-white"
                           }`}
                         >
-                          <Icon className={`size-[18px] shrink-0 ${active ? "text-accent-300" : "text-brand-200"}`} aria-hidden="true" />
-                          {!compact && <span className="truncate">{item.label}</span>}
+                          <Icon
+                            className={`size-[18px] shrink-0 transition ${active ? "text-accent-300" : "text-brand-200 group-hover:text-accent-300"}`}
+                            aria-hidden="true"
+                          />
+                          {!compact && (
+                            <span className={`truncate transition-transform ${active ? "translate-x-1" : "motion-safe:group-hover:translate-x-0.5"}`}>
+                              {item.label}
+                            </span>
+                          )}
                         </Link>
                       </li>
                     );
@@ -252,6 +261,10 @@ export function AppShell({ caption, sections, user, notice, banner, createAction
             <span className="flex-1 truncate">Buscar módulos y acciones…</span>
             <kbd className="hidden rounded border border-line bg-white px-1.5 py-0.5 font-mono text-[0.65rem] sm:inline">Ctrl K</kbd>
           </button>
+
+          <span key={pathname} className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" aria-hidden="true">
+            <span className="route-sweep" />
+          </span>
 
           {notice && <div className="hidden xl:block">{notice}</div>}
 
