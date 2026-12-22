@@ -5,6 +5,8 @@ export type Conversation = {
   contact_name: string | null;
   contact_phone: string | null;
   assignee: string | null;
+  /** CRM user who answers it; null in Chatwoot, whose agents are not CRM users. */
+  assignee_id: number | null;
   unread_count: number;
   can_reply: boolean;
   last_activity_at: string | null;
@@ -35,6 +37,26 @@ export const CONVERSATION_STATUSES = [
 
 /** Conversations kept in the CRM (Bridge) are only open or resolved. */
 export const CRM_CONVERSATION_STATUSES = CONVERSATION_STATUSES.filter((status) => ["open", "resolved", "all"].includes(status.value));
+
+export const ASSIGNED_FILTERS = [
+  { value: "", label: "De todos los agentes" },
+  { value: "me", label: "Asignadas a mí" },
+  { value: "none", label: "Sin asignar" },
+];
+
+/** A template approved by Meta with its variables filled for one customer (GET /conversations/{id}/templates). */
+export type ReplyTemplate = {
+  id: string;
+  name: string;
+  language: string;
+  text: string;
+  variables: { name: string; value: string; example: string | null }[];
+};
+
+/** The text the customer gets; a variable still empty stays visible. */
+export function fillTemplate(text: string, values: Record<string, string>): string {
+  return text.replace(/{{\s*([a-z][a-z0-9_]*)\s*}}/g, (placeholder, name: string) => values[name]?.trim() || placeholder);
+}
 
 export const FILE_LABELS: Record<string, string> = { image: "Imagen", sticker: "Sticker", audio: "Audio", video: "Video", document: "Documento" };
 

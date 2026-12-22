@@ -200,6 +200,8 @@ final class ChatwootClient
             'contact_name' => self::text($sender['name'] ?? null),
             'contact_phone' => self::text($sender['phone_number'] ?? null),
             'assignee' => self::text($meta['assignee']['name'] ?? null),
+            // Chatwoot's agents are not CRM users.
+            'assignee_id' => null,
             'unread_count' => (int) ($row['unread_count'] ?? 0),
             // Outside WhatsApp's 24-hour window Chatwoot answers false: only an approved template may be sent.
             'can_reply' => (bool) ($row['can_reply'] ?? true),

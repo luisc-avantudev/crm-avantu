@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, ExternalLink, MessageCircle, Paperclip, RefreshCw, Search, SendHorizontal } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, FileText, MessageCircle, Paperclip, RefreshCw, RotateCcw, Search, SendHorizontal } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ReplyTemplateModal } from "@/components/communications/ReplyTemplateModal";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, LoadingOverlay, Spinner } from "@/components/ui/feedback";
@@ -12,6 +13,7 @@ import { EmptyState, Notice, PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
 import {
+  ASSIGNED_FILTERS,
   type Conversation,
   type ConversationMessage,
   CONVERSATION_STATUSES,
@@ -25,7 +27,8 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
-type ListMeta = { total: number; has_more: boolean; inbox_name: string; phone: string | null; provider: string; chatwoot_url: string | null };
+type ListMeta = { total: number; has_more: boolean; inbox_name: string; phone: string | null; provider: string; chatwoot_url: string | null; can_manage: boolean };
+type Agent = { id: number; name: string };
 type Thread = { data: ConversationMessage[]; meta: { has_more: boolean; conversation: Conversation } };
 
 /** How often the open screen asks for news (nothing is pushed to the browser yet). */
@@ -37,6 +40,7 @@ function Conversations() {
   const [items, setItems] = useState<Conversation[] | null>(null);
   const [meta, setMeta] = useState<ListMeta | null>(null);
   const [status, setStatus] = useState("open");
+  const [assigned, setAssigned] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -49,6 +53,7 @@ function Conversations() {
       const current = ++request.current;
       if (!quiet) setLoading(true);
       const params = new URLSearchParams({ status, page: String(page) });
+      if (assigned) params.set("assigned", assigned);
       if (search) params.set("search", search);
       try {
         const result = await requestApi<{ data: Conversation[]; meta: ListMeta }>(`/conversations?${params}`);
@@ -62,7 +67,7 @@ function Conversations() {
         if (current === request.current) setLoading(false);
       }
     },
-    [status, search, page],
+    [status, assigned, search, page],
   );
 
   useEffect(() => {
@@ -117,6 +122,17 @@ function Conversations() {
                 options={meta?.provider === "bridge" ? CRM_CONVERSATION_STATUSES : CONVERSATION_STATUSES}
                 disabled={search !== ""}
               />
+              {meta?.can_manage && (
+                <Select
+                  aria-label="Agente"
+                  value={assigned}
+                  onChange={(value) => {
+                    setPage(1);
+                    setAssigned(value);
+                  }}
+                  options={ASSIGNED_FILTERS}
+                />
+              )}
               <form className="flex gap-2" onSubmit={submitSearch} role="search">
                 <input className="input" type="search" name="search" placeholder="Buscar en los mensajes" aria-label="Buscar en los mensajes" maxLength={100} />
                 <button type="submit" className="btn-secondary px-3" aria-label="Buscar">
@@ -182,7 +198,7 @@ function Conversations() {
                 Elige una conversación para leerla.
               </div>
             ) : (
-              <ConversationThread key={selected} id={selected} onBack={() => setSelected(null)} onSent={() => void load(true)} />
+              <ConversationThread key={selected} id={selected} manageable={meta?.can_manage ?? false} onBack={() => setSelected(null)} onChanged={() => void load(true)} />
             )}
           </div>
         </div>
@@ -191,7 +207,18 @@ function Conversations() {
   );
 }
 
-function ConversationThread({ id, onBack, onSent }: { id: number; onBack: () => void; onSent: () => void }) {
+function ConversationThread({
+  id,
+  manageable,
+  onBack,
+  onChanged,
+}: {
+  id: number;
+  /** Agents, status and templates are handled here (Bridge) and not in Chatwoot. */
+  manageable: boolean;
+  onBack: () => void;
+  onChanged: () => void;
+}) {
   const { tenant } = useTenantSession();
   const canReply = useCan("accounts.manage");
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -201,6 +228,11 @@ function ConversationThread({ id, onBack, onSent }: { id: number; onBack: () => 
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [draft, setDraft] = useState("");
   const sending = useAction();
+  const updating = useAction();
+  const [writingTemplate, setWritingTemplate] = useState(false);
+  const canManage = canReply && manageable;
+  const canSeeUsers = useCan("users.view");
+  const [agents, setAgents] = useState<Agent[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const lastId = messages[messages.length - 1]?.id;
 
@@ -258,8 +290,31 @@ function ConversationThread({ id, onBack, onSent }: { id: number; onBack: () => 
     );
     if (ok) {
       setDraft("");
-      onSent();
+      onChanged();
     }
+  }
+
+  useEffect(() => {
+    if (!canManage || !canSeeUsers) return;
+    requestApi<{ data: Agent[] }>("/users?per_page=100")
+      .then((result) => setAgents(result.data))
+      .catch(() => setAgents([]));
+  }, [canManage, canSeeUsers]);
+
+  async function change(changes: { status?: string; assigned_to?: number | null }, success: string) {
+    const ok = await updating.run(
+      async () => {
+        const result = await requestApi<{ data: Conversation }>(`/conversations/${id}`, { method: "PATCH", body: JSON.stringify(changes) });
+        setConversation(result.data);
+      },
+      { success, fallback: "No se pudo actualizar la conversación." },
+    );
+    if (ok) onChanged();
+  }
+
+  const agentOptions = [{ value: "", label: "Sin asignar" }, ...agents.map((agent) => ({ value: String(agent.id), label: agent.name }))];
+  if (conversation?.assignee_id && !agents.some((agent) => agent.id === conversation.assignee_id)) {
+    agentOptions.push({ value: String(conversation.assignee_id), label: conversation.assignee ?? "Otro agente" });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -271,17 +326,43 @@ function ConversationThread({ id, onBack, onSent }: { id: number; onBack: () => 
 
   return (
     <>
-      <header className="flex items-center gap-3 border-b border-line px-4 py-3">
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <button type="button" className="btn-ghost px-2 py-1.5 lg:hidden" onClick={onBack} aria-label="Volver a la lista">
           <ArrowLeft className="size-4" aria-hidden="true" />
         </button>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-40 flex-1">
           <h2 className="truncate font-semibold text-ink">{conversation ? contactLabel(conversation) : "Cargando…"}</h2>
           <p className="truncate text-xs text-muted">
             {conversation?.contact_phone ?? ""}
-            {conversation?.assignee ? ` · Atiende ${conversation.assignee}` : ""}
+            {conversation?.assignee && !(canManage && canSeeUsers) ? ` · Atiende ${conversation.assignee}` : ""}
+            {conversation?.status === "resolved" ? " · Resuelta" : ""}
           </p>
         </div>
+        {conversation && canManage && canSeeUsers && (
+          <div className="w-44">
+            <Select
+              aria-label="Agente que atiende"
+              value={String(conversation.assignee_id ?? "")}
+              options={agentOptions}
+              disabled={updating.pending}
+              onChange={(value) => void change({ assigned_to: value ? Number(value) : null }, value ? "Conversación asignada." : "Conversación sin agente.")}
+            />
+          </div>
+        )}
+        {conversation && canManage && (
+          <ActionButton
+            type="button"
+            className="btn-secondary px-3 py-1.5"
+            pending={updating.pending}
+            pendingLabel="Guardando…"
+            icon={conversation.status === "resolved" ? <RotateCcw className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
+            onClick={() =>
+              void (conversation.status === "resolved" ? change({ status: "open" }, "Conversación reabierta.") : change({ status: "resolved" }, "Conversación resuelta."))
+            }
+          >
+            {conversation.status === "resolved" ? "Reabrir" : "Resolver"}
+          </ActionButton>
+        )}
         {conversation?.account ? (
           <Link className="btn-secondary px-3 py-1.5" href={`/cuentas?cuenta=${conversation.account.id}`}>
             Ver cuenta
@@ -336,11 +417,30 @@ function ConversationThread({ id, onBack, onSent }: { id: number; onBack: () => 
               </ActionButton>
             </form>
           ) : (
-            <p className="text-sm text-muted">
-              Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo permite escribirle con una plantilla aprobada.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="min-w-60 flex-1 text-sm text-muted">
+                Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo permite escribirle con una plantilla aprobada.
+              </p>
+              {manageable && (
+                <button type="button" className="btn-primary" onClick={() => setWritingTemplate(true)}>
+                  <FileText className="size-4" aria-hidden="true" />
+                  Responder con plantilla
+                </button>
+              )}
+            </div>
           )}
         </footer>
+      )}
+      {writingTemplate && (
+        <ReplyTemplateModal
+          conversationId={id}
+          onClose={() => setWritingTemplate(false)}
+          onSent={(message) => {
+            setMessages((current) => mergeMessages(current, [message]));
+            setWritingTemplate(false);
+            onChanged();
+          }}
+        />
       )}
     </>
   );

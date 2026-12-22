@@ -4,13 +4,16 @@ namespace App\Domain\Communications\WhatsApp;
 
 use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeError;
+use App\Domain\Communications\Bridge\BridgeMessages;
 use App\Domain\Communications\Bridge\BridgeSettings;
+use App\Domain\Communications\Bridge\WhatsAppTemplate;
 use App\Domain\Communications\Models\WhatsAppConversation;
 use App\Domain\Communications\Models\WhatsAppMessage;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /** Conversations of the company's Bridge line, stored in the CRM. Replies go out through Bridge. */
 final class BridgeConversations extends ConversationProvider
@@ -22,9 +25,14 @@ final class BridgeConversations extends ConversationProvider
     public function __construct(private readonly Tenant $tenant, private readonly BridgeLine $line) {}
 
     /** A search looks in every status, like Chatwoot's. */
-    public function conversations(string $status, ?string $search, int $page): array
+    public function conversations(string $status, ?string $search, int $page, ?string $assigned = null, ?User $viewer = null): array
     {
-        $query = $this->query();
+        $query = $this->query()->with('assignee:id,name');
+        match ($assigned) {
+            'me' => $query->where('assigned_to', $viewer?->id),
+            'none' => $query->whereNull('assigned_to'),
+            default => null,
+        };
         if ($search !== null && $search !== '') {
             $like = '%'.addcslashes($search, '\\%_').'%';
             $query->where(fn (Builder $where) => $where->where('contact_name', 'ilike', $like)->orWhere('contact_id', 'like', $like)
@@ -62,28 +70,75 @@ final class BridgeConversations extends ConversationProvider
         ];
     }
 
+    public function send(int $id, string $content, User $author): array
+    {
+        return $this->deliver($id, $author, 'text', $content, ['type' => 'text', 'text' => ['body' => $content]]);
+    }
+
+    public function update(int $id, array $changes): array
+    {
+        $conversation = $this->find($id);
+        $conversation->fill($changes)->save();
+
+        return self::row($conversation->load('assignee:id,name'));
+    }
+
+    public function templates(array $conversation): array
+    {
+        self::refuseOptedOut($conversation['contact_phone']);
+
+        return app(ReplyTemplates::class)->for($this->tenant, $this->line->id, $conversation);
+    }
+
+    /** The template is read again from Bridge: it may have changed or been paused since the agent chose it. */
+    public function sendTemplate(int $id, string $templateId, array $values, User $author): array
+    {
+        self::refuseOptedOut($this->find($id)->phone());
+        $template = ReplyTemplates::find($this->client(), $this->line->id, $templateId)
+            ?? throw ValidationException::withMessages(['template_id' => 'Esta plantilla ya no se puede enviar. Elige otra.']);
+        $clean = [];
+        foreach ($template['variables'] as $name) {
+            $clean[$name] = WhatsAppTemplate::parameter($values[$name] ?? '');
+            if ($clean[$name] === '') {
+                throw ValidationException::withMessages(["values.{$name}" => "Escribe el texto de {$name}: WhatsApp no acepta variables vacías."]);
+            }
+        }
+
+        return $this->deliver($id, $author, 'template', ReplyTemplates::text($template, $clean), [
+            'type' => 'template',
+            'template' => [
+                'name' => $template['name'],
+                'language' => ['code' => $template['language']],
+                'components' => BridgeMessages::components(['header_text' => $template['header']['text'], 'body' => $template['body']], $clean),
+            ],
+        ]);
+    }
+
     /**
      * The message is saved before asking Bridge, so a status that arrives at once
      * finds it. If Bridge refuses it, or does not answer, it stays as not delivered.
+     *
+     * @param  array<string, mixed>  $payload  the message as Bridge takes it
+     * @return array<string, mixed>
      */
-    public function send(int $id, string $content, User $author): array
+    private function deliver(int $id, User $author, string $type, string $body, array $payload): array
     {
-        $message = DB::transaction(function () use ($id, $content, $author): WhatsAppMessage {
+        [$message, $contactId] = DB::transaction(function () use ($id, $author, $type, $body): array {
             $conversation = $this->query()->lockForUpdate()->findOrFail($id);
             $message = $conversation->messages()->create([
-                'sent_by' => $author->id, 'direction' => 'outgoing', 'type' => 'text', 'body' => $content, 'status' => 'queued', 'occurred_at' => now(),
+                'sent_by' => $author->id, 'direction' => 'outgoing', 'type' => $type, 'body' => $body, 'status' => 'queued', 'occurred_at' => now(),
             ]);
             $conversation->showLast($message);
             $conversation->save();
 
-            return $message;
+            return [$message, $conversation->contact_id];
         });
         try {
-            $response = BridgeClient::forSettings(BridgeSettings::of($this->tenant))->post('/messages', [
+            $response = $this->client()->post('/messages', [
                 'phone_number_id' => $this->line->id,
-                'to' => $this->find($id)->contact_id,
+                'to' => $contactId,
                 'dispatch_to_integrations' => false,
-                'message' => ['type' => 'text', 'biz_opaque_callback_data' => IngestBridgeEvent::CALLBACK_PREFIX.$message->id, 'text' => ['body' => $content]],
+                'message' => [...$payload, 'biz_opaque_callback_data' => IngestBridgeEvent::CALLBACK_PREFIX.$message->id],
             ]);
         } catch (BridgeError $error) {
             $message->refresh();
@@ -102,12 +157,22 @@ final class BridgeConversations extends ConversationProvider
 
     public function describe(): array
     {
-        return ['provider' => WhatsAppSettings::BRIDGE, 'inbox_name' => $this->line->name, 'phone' => $this->line->phone, 'chatwoot_url' => null];
+        return ['provider' => WhatsAppSettings::BRIDGE, 'inbox_name' => $this->line->name, 'phone' => $this->line->phone, 'chatwoot_url' => null, 'can_manage' => true];
+    }
+
+    private static function refuseOptedOut(?string $phone): void
+    {
+        abort_if(ReplyTemplates::optedOut($phone), 422, 'Este cliente pidió no recibir mensajes de WhatsApp. Solo puedes responderle si vuelve a escribir.');
+    }
+
+    private function client(): BridgeClient
+    {
+        return BridgeClient::forSettings(BridgeSettings::of($this->tenant));
     }
 
     private function find(int $id): WhatsAppConversation
     {
-        return $this->query()->findOrFail($id);
+        return $this->query()->with('assignee:id,name')->findOrFail($id);
     }
 
     /** @return Builder<WhatsAppConversation> */
@@ -124,7 +189,8 @@ final class BridgeConversations extends ConversationProvider
             'status' => $conversation->status,
             'contact_name' => $conversation->contact_name,
             'contact_phone' => $conversation->phone(),
-            'assignee' => null,
+            'assignee' => $conversation->assignee?->name,
+            'assignee_id' => $conversation->assigned_to,
             'unread_count' => $conversation->unread_count,
             'can_reply' => $conversation->canReply(),
             'last_activity_at' => $conversation->last_message_at?->toIso8601String(),

@@ -3,7 +3,9 @@
 namespace App\Domain\Communications\Models;
 
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -16,12 +18,14 @@ use Illuminate\Support\Carbon;
  * @property string $contact_id
  * @property string|null $contact_name
  * @property string $status open|resolved
+ * @property int|null $assigned_to
  * @property int $unread_count
  * @property Carbon|null $last_inbound_at
  * @property Carbon|null $last_message_at
  * @property string|null $last_message_preview
  * @property string|null $last_message_direction
  * @property bool $last_message_has_attachments
+ * @property-read User|null $assignee
  */
 class WhatsAppConversation extends Model
 {
@@ -32,7 +36,7 @@ class WhatsAppConversation extends Model
 
     protected $table = 'whatsapp_conversations';
 
-    protected $fillable = ['phone_number_id', 'contact_id', 'contact_name', 'status', 'unread_count', 'last_inbound_at', 'last_message_at', 'last_message_preview', 'last_message_direction', 'last_message_has_attachments'];
+    protected $fillable = ['phone_number_id', 'contact_id', 'contact_name', 'status', 'assigned_to', 'unread_count', 'last_inbound_at', 'last_message_at', 'last_message_preview', 'last_message_direction', 'last_message_has_attachments'];
 
     protected $attributes = ['status' => 'open', 'unread_count' => 0, 'last_message_has_attachments' => false];
 
@@ -45,6 +49,12 @@ class WhatsAppConversation extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(WhatsAppMessage::class, 'conversation_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     public function canReply(): bool

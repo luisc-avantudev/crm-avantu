@@ -2473,6 +2473,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations/{conversation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Resolves or reopens a conversation, or changes who answers it (only when conversations go through Bridge) */
+        patch: operations["conversation.update"];
+        trace?: never;
+    };
+    "/conversations/{conversation}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approved templates to write to this customer, with their variables filled from the CRM */
+        get: operations["conversation.templates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/conversations/{conversation}/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Writes to the customer with an approved template, the only way after 24 hours without a message from them */
+        post: operations["conversation.sendTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/communications/bridge": {
         parameters: {
             query?: never;
@@ -14512,6 +14563,7 @@ export interface operations {
             query?: {
                 status?: "open" | "pending" | "snoozed" | "resolved" | "all" | null;
                 search?: string | null;
+                assigned?: "me" | "none" | null;
                 page?: number | null;
             };
             header: {
@@ -14535,6 +14587,7 @@ export interface operations {
                             contact_name: string | null;
                             contact_phone: string | null;
                             assignee: string | null;
+                            assignee_id: number | null;
                             unread_count: number;
                             can_reply: boolean;
                             last_activity_at: string | null;
@@ -14555,6 +14608,7 @@ export interface operations {
                             phone: string | null;
                             chatwoot_url: string | null;
                             provider: string;
+                            can_manage: boolean;
                         };
                     };
                 };
@@ -14609,6 +14663,7 @@ export interface operations {
                                 contact_name: string | null;
                                 contact_phone: string | null;
                                 assignee: string | null;
+                                assignee_id: number | null;
                                 unread_count: number;
                                 can_reply: boolean;
                                 last_activity_at: string | null;
@@ -14647,6 +14702,156 @@ export interface operations {
             content: {
                 "application/json": {
                     content: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            content: string | null;
+                            /** @enum {string} */
+                            direction: "incoming" | "outgoing" | "activity";
+                            private: boolean;
+                            status: string | null;
+                            error: string | null;
+                            sender: string | null;
+                            created_at: string | null;
+                            attachments: {
+                                type: string;
+                                url: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "conversation.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                conversation: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status?: "open" | "resolved";
+                    assigned_to?: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            status: string;
+                            contact_name: string | null;
+                            contact_phone: string | null;
+                            assignee: string | null;
+                            assignee_id: number | null;
+                            unread_count: number;
+                            can_reply: boolean;
+                            last_activity_at: string | null;
+                            last_message: {
+                                content: string;
+                                direction: string;
+                                has_attachments: boolean;
+                            } | null;
+                            account: {
+                                id: number;
+                                name: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "conversation.templates": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                conversation: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: string;
+                            name: string;
+                            language: string;
+                            text: string;
+                            variables: {
+                                name: string;
+                                value: string;
+                                example: string | null;
+                            }[];
+                        }[];
+                        meta: {
+                            hidden: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "conversation.sendTemplate": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                conversation: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    template_id: string;
+                    values: {
+                        [key: string]: string | null;
+                    };
                 };
             };
         };

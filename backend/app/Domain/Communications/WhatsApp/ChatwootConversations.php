@@ -14,7 +14,7 @@ final class ChatwootConversations extends ConversationProvider
         $this->client = ChatwootClient::forSettings($settings);
     }
 
-    public function conversations(string $status, ?string $search, int $page): array
+    public function conversations(string $status, ?string $search, int $page, ?string $assigned = null, ?User $viewer = null): array
     {
         return $this->client->conversations($this->settings->inboxId, $status, $search, $page);
     }
@@ -42,6 +42,7 @@ final class ChatwootConversations extends ConversationProvider
             'inbox_name' => $this->settings->inboxName,
             'phone' => $this->settings->phone,
             'chatwoot_url' => "{$this->settings->baseUrl}/app/accounts/{$this->settings->accountId}/inbox/{$this->settings->inboxId}",
+            'can_manage' => false,
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Identity\Actions;
 
+use App\Domain\Communications\Models\WhatsAppConversation;
 use App\Domain\Identity\Permissions;
 use App\Domain\Tenancy\TenantContext;
 use App\Models\User;
@@ -26,6 +27,8 @@ final readonly class RemoveUserFromTenant
         $user->syncRoles([]);
         $user->syncPermissions([]);
         $tenant->users()->detach($user);
+        // Their conversations go back to the ones nobody answers.
+        WhatsAppConversation::query()->where('assigned_to', $user->id)->update(['assigned_to' => null]);
 
         activity('users')
             ->performedOn($user)
