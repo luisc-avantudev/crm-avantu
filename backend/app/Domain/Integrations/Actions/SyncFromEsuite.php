@@ -9,6 +9,7 @@ use App\Domain\Insights\Jobs\RecalculateAccountInsightsJob;
 use App\Domain\Integrations\Esuite\EsuiteClient;
 use App\Domain\Integrations\Esuite\EsuiteConfig;
 use App\Domain\Integrations\Esuite\EsuiteMapper;
+use App\Domain\Integrations\Esuite\EsuitePriceList;
 use App\Domain\Integrations\Models\Integration;
 use App\Domain\Integrations\Models\IntegrationRun;
 use App\Domain\Integrations\Support\ConnectorUnavailable;
@@ -73,7 +74,7 @@ final class SyncFromEsuite
             };
             try {
                 match ($part) {
-                    'products' => $this->syncProducts($integration, $client, $stats, $report),
+                    'products' => $this->syncProducts($integration, $config, $client, $stats, $report),
                     'customers' => $this->syncCustomers($client, $stats, $errors, $report),
                     'invoices' => $this->syncInvoices($integration, $config, $client, $stats, $errors, $report, $fromInvoiceId, $maxInvoices),
                 };
@@ -95,15 +96,18 @@ final class SyncFromEsuite
     }
 
     /** @param Stats $stats */
-    private function syncProducts(Integration $integration, EsuiteClient $client, array &$stats, Closure $progress): void
+    private function syncProducts(Integration $integration, EsuiteConfig $config, EsuiteClient $client, array &$stats, Closure $progress): void
     {
         $startedAt = now();
+        $list = EsuitePriceList::resolve($client, $config);
         // eSuite answers 422 to a bare date and 500 to a timestamp with a zone ("Z" or "+00:00"):
         // it wants the local time without a zone. A few minutes of overlap cost nothing (upserts).
-        $saved = $this->cursor($integration, 'items_since');
+        // When the price list changes every product is read again: their prices did, their updated_at did not.
+        $sameList = $this->cursor($integration, 'items_price_list') === ($list === null ? null : (string) $list);
+        $saved = $sameList ? $this->cursor($integration, 'items_since') : null;
         $since = $saved === null ? null : Carbon::parse($saved)->setTimezone($this->context->getOrFail()->timezone)->subMinutes(10)->format('Y-m-d\TH:i:s');
-        foreach ($client->pages('/items', ['updated_since' => $since]) as $rows) {
-            $mapped = array_values(array_filter(array_map(fn (array $row) => $this->mapper->product($row), $rows)));
+        foreach ($client->pages('/items', ['updated_since' => $since, 'listaprecio_id' => $list]) as $rows) {
+            $mapped = array_values(array_filter(array_map(fn (array $row) => $this->mapper->product($row, $list), $rows)));
             $stats['read'] += count($rows);
             $stats['failed'] += count($rows) - count($mapped);
             if ($mapped !== []) {
@@ -115,6 +119,7 @@ final class SyncFromEsuite
         }
         // Only a complete pass moves the cursor, so an interrupted one is repeated.
         $this->saveCursor($integration, 'items_since', $startedAt->toIso8601String());
+        $this->saveCursor($integration, 'items_price_list', $list ?? '');
     }
 
     /**

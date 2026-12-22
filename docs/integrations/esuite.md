@@ -8,11 +8,11 @@ No es lógica especial de un cliente: es un tipo de conector (`provider = esuite
 
 | Parte | Endpoint de eSuite | Destino en el CRM | Frecuencia |
 | --- | --- | --- | --- |
-| Productos | `GET /api/v1/items?updated_since=…` (paginado, 500) | `products` (source `esuite`, `external_id` = `codigointerno`) | cada hora (`:40`) |
+| Productos | `GET /api/v1/items?updated_since=…&listaprecio_id=…` (paginado, 500) | `products` (source `esuite`, `external_id` = `codigointerno`) | cada hora (`:40`) |
 | Clientes | `GET /api/v1/providers?vinculocomercial=CLIENTE` (paginado; campos reales `tipodocumento`, `contactoemail`, `telefonocelular`) | `accounts`, por documento (índice en memoria, sin una consulta por cliente) | cada noche (01:30) |
 | Facturas | `GET /api/v1/invoices/?id=N`, una por una | `orders` + `order_items` (source `esuite`) | cada hora (`:40`) |
 | Stock en vivo | `GET /api/v1/inventory/stock?codigointerno=…&bodega_id=…` o `stock_total` de `/items/{codigo}` | revisión de stock antes de recordar una recompra | al enviar |
-| Precio en vivo | `GET /api/v1/items/{codigo}?listaprecio_id=…` | precio del mensaje de recompra | al enviar |
+| Precio en vivo | `GET /api/v1/items/{codigo}?listaprecio_id=…` | precio del mensaje de recompra y de las cotizaciones | al enviar o cotizar |
 
 Reglas que sigue (las mismas del autopago y de la guía de eSuite):
 
@@ -29,6 +29,16 @@ Reglas que sigue (las mismas del autopago y de la guía de eSuite):
 - **Factura**: `numero_factura` (o prefijo + consecutivo) → `external_id`; `recibo.fecha` → `occurred_at`; `recibo.tercero` → cliente; `recibo.lineas[]` → líneas (`codigo`, `descripcion`, `cantidad`, `valorunidad`, `valortotal`). Las ventas a consumidor final (documento `222222222222`, configurable en `final_consumer_ids`) quedan sin cliente. Si la factura trae `anulada` o un `estado` con "ANUL", queda como `cancelled`.
 
 Para no duplicar, una carga manual del historial (Excel/CSV por `POST /api/integrations/orders/sync`) debe usar `source = esuite` y el mismo número de factura como `external_id`.
+
+## Lista de precios
+
+eSuite solo llena `listas_precio` cuando la petición lleva `listaprecio_id`, y no se conoce un endpoint que liste las listas. Cada entrada trae `listaprecio_id`, `nombre`, `valorventa`, `valorventa_con_impuestos` y `maxtasadesc` (verificado el 2026-12-22).
+
+- Si en Integraciones hay una lista configurada, se usa esa.
+- Si está vacía, se prueban los ids 1 a 20 en orden y se usa la primera que traiga precios. El resultado se recuerda un día.
+- Si el producto no está en la lista (o su precio es 0), se usa `precio_venta_con_impuestos`.
+
+Vale igual para la sincronización de productos y para el precio en vivo. Cuando cambia la lista usada, la siguiente sincronización vuelve a leer todo el catálogo (`config.cursors.items_price_list`).
 
 ## Recorrido de facturas
 
@@ -58,7 +68,7 @@ La guía de eSuite (verificada el 2026-11-24) deja abiertos puntos que este cone
 2. Cómo se marca una factura anulada y si aparecen otros tipos de documento.
 3. ~~El formato que acepta `updated_since`~~ Verificado el 2026-12-09: acepta `2026-12-09T09:50:00` y `2026-12-09 09:50:00`; responde 422 a una fecha sola y 500 si lleva zona (`Z` o `+00:00`). El conector envía la hora local del tenant sin zona, con 10 minutos de solape.
 4. Los nombres de campos del listado de `/providers` (se leen `nombre`, `identificacion`, `correo`, `celular`, `ciudad`) y del saldo en `/inventory/stock` (`saldo`).
-5. La forma de `listas_precio` en `/items/{codigo}`.
+5. ~~La forma de `listas_precio` en `/items/{codigo}`~~ Verificada el 2026-12-22 (ver «Lista de precios»). Falta confirmar si cambiar un precio de lista actualiza el `updated_at` del producto; si no, la sincronización no lo vería hasta que el producto cambie.
 6. El límite exacto de peticiones por minuto (hoy se sabe que existe y que 100 ms entre llamadas lo supera).
 
 Pendiente del lado de eSuite (pedido sugerido): un `GET /invoices` con listado y filtros por fecha, cliente y `updated_since`, que reemplazaría el recorrido id por id.

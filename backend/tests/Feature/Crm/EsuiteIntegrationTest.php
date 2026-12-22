@@ -36,6 +36,7 @@ beforeEach(function () {
         6 => esuiteInvoice('FE6', '2026-11-01', '222222222222', 'CONSUMIDOR FINAL', [['SNK-1', 1, 12000]]),
     ];
     $this->expireTokenOnce = false;
+    $this->priceLists = [7 => 140000]; // list id → price with tax; ALI-2 is not in any
     $this->throttleInvoice = function (int $id) {
         // A negative number means "always".
         if ($this->throttle[$id] > 0) {
@@ -43,6 +44,19 @@ beforeEach(function () {
         }
 
         return Http::response(['detail' => 'Too Many Requests'], 429, ['Retry-After' => '3']);
+    };
+
+    // Like eSuite: null without listaprecio_id, empty when the list has no price for the product.
+    $this->listed = function (string $code, array $query): ?array {
+        if (! isset($query['listaprecio_id'])) {
+            return null;
+        }
+        $id = (int) $query['listaprecio_id'];
+        if (! isset($this->priceLists[$id]) || $code === 'ALI-2') {
+            return [];
+        }
+
+        return [['listaprecio_id' => $id, 'nombre' => 'Lista '.$id, 'valorventa' => '117647.06', 'valorventa_con_impuestos' => $this->priceLists[$id].'.00', 'maxtasadesc' => null]];
     };
 
     Http::fake([ESUITE.'/*' => function (HttpRequest $request) {
@@ -65,10 +79,10 @@ beforeEach(function () {
         }
 
         return match (true) {
-            $path === '/api/v1/items' => Http::response(esuitePage((int) $query['page'], [
+            $path === '/api/v1/items' => Http::response(esuitePage((int) $query['page'], array_map(fn ($rows) => array_map(fn ($row) => [...$row, 'listas_precio' => ($this->listed)($row['codigointerno'] ?? '', $query)], $rows), [
                 1 => [esuiteItem('ALI-1', 'AGILITY GOLD GATOS X 1.5 KG', 'GATO'), esuiteItem('ALI-2', 'CHUNKY ADULTO X 4 KG', 'PERRO')],
                 2 => [esuiteItem('SNK-1', 'SNACK DENTAL', 'PERRO'), ['nombre' => 'sin código']],
-            ])),
+            ]))),
             $path === '/api/v1/providers' => Http::response(esuitePage((int) $query['page'], [1 => [
                 ['identificacion' => '1010', 'tipodocumento' => 'CC', 'nombre' => 'Ana Prueba', 'ciudad' => 'Bogotá', 'telefonocelular' => '3000000001', 'contactoemail' => 'ana@example.com', 'activo' => true],
                 ['identificacion' => '3030', 'tipodocumento' => 'CC', 'nombre' => 'Carla Sin Compras', 'ciudad' => 'Chía', 'telefonocelular' => '3000000003', 'contactoemail' => 'no-es-correo'],
@@ -81,7 +95,7 @@ beforeEach(function () {
             $path === '/api/v1/inventory/stock' => Http::response(['data' => [['codigointerno' => $query['codigointerno'], 'bodega_id' => 3, 'lote' => 'A', 'saldo' => 4], ['codigointerno' => $query['codigointerno'], 'bodega_id' => 3, 'lote' => 'B', 'saldo' => 2]]]),
             str_starts_with($path, '/api/v1/items/') => basename($path) === 'NOPE'
                 ? Http::response(['detail' => 'no'], 404)
-                : Http::response([...esuiteItem(basename($path), 'X', 'GATO'), 'stock_total' => 9, 'listas_precio' => isset($query['listaprecio_id']) ? [['listaprecio_id' => 7, 'precio_con_impuestos' => 140000]] : null]),
+                : Http::response([...esuiteItem(basename($path), 'X', 'GATO'), 'stock_total' => 9, 'listas_precio' => ($this->listed)(basename($path), $query)]),
             default => Http::response(['detail' => 'not found'], 404),
         };
     }]);
@@ -242,9 +256,43 @@ it('answers stock and prices live from eSuite', function () {
     configureEsuite($this, ['warehouse_id' => null, 'price_list_id' => null]);
     ($this->api)()->postJson('/api/integrations/connector/test', ['key' => 'ALI-1'])
         ->assertJsonPath('data.quantity', 9)
-        ->assertJsonPath('data.price', 150000);
+        ->assertJsonPath('data.price', 140000); // no list configured: the first one with prices
+    ($this->api)()->postJson('/api/integrations/connector/test', ['key' => 'ALI-2'])
+        ->assertJsonPath('data.price', 150000); // not in the list: its normal price
     ($this->api)()->postJson('/api/integrations/connector/test', ['key' => 'NOPE'])
         ->assertJsonPath('data.ok', true)->assertJsonPath('data.found', false);
+});
+
+it('uses the normal price when eSuite has no price lists', function () {
+    $this->priceLists = [];
+    configureEsuite($this, ['price_list_id' => null]);
+
+    foreach ([1, 2] as $time) {
+        ($this->api)()->postJson('/api/integrations/connector/test', ['key' => 'ALI-1'])->assertJsonPath('data.price', 150000);
+    }
+    // The search is remembered, not repeated on every price.
+    expect(Http::recorded(fn (HttpRequest $request) => str_contains($request->url(), 'per_page=50&') || str_ends_with($request->url(), 'per_page=50')))->toHaveCount(20);
+});
+
+it('syncs products with the first price list and reads all of them again when the list changes', function () {
+    $this->priceLists = [5 => 130000, 7 => 140000];
+    configureEsuite($this, ['price_list_id' => null]);
+    $sync = fn () => asTenant($this->tenant, fn () => Artisan::call('esuite:sync', ['--only' => 'products']));
+    $price = fn (string $code, string $field = 'price') => asTenant($this->tenant, fn () => (float) Product::query()->where('external_id', $code)->sole()->attributes[$field]);
+    $since = fn () => Http::recorded(fn (HttpRequest $request) => str_contains($request->url(), 'updated_since'))->count();
+
+    expect($sync())->toBe(0)
+        ->and($price('ALI-1'))->toBe(130000.0)
+        ->and($price('ALI-1', 'price_before_tax'))->toBe(117647.06)
+        ->and($price('ALI-2'))->toBe(150000.0); // not in the list
+
+    configureEsuite($this, ['price_list_id' => 7]);
+    $sync();
+    expect($price('ALI-1'))->toBe(140000.0)->and($since())->toBe(0);
+
+    // Same list: back to reading only what changed.
+    $sync();
+    expect($since())->toBeGreaterThan(0);
 });
 
 it('queues a sync from the screen only for a tenant connected to eSuite', function () {

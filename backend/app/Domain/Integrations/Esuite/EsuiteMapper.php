@@ -13,12 +13,13 @@ final class EsuiteMapper
     /**
      * /items row → product row for SyncProducts. Leaves out the fields the CRM
      * owns (recurrence type, cycle days, substitute group) so a sync never
-     * overwrites what the team configured.
+     * overwrites what the team configured. The price is the one of the given
+     * list, or the normal one when the product is not in it.
      *
      * @param  array<string, mixed>  $item
      * @return array<string, mixed>|null
      */
-    public function product(array $item): ?array
+    public function product(array $item, ?int $priceListId = null): ?array
     {
         $code = $this->text($item['codigointerno'] ?? null);
         $name = $this->text($item['nombre'] ?? null) ?? $this->text($item['alias'] ?? null);
@@ -29,6 +30,9 @@ final class EsuiteMapper
             ->filter(fn ($tag) => is_array($tag) && mb_strtoupper((string) ($tag['tipo'] ?? '')) === 'ESPECIE')
             ->map(fn (array $tag) => $this->text($tag['nombre'] ?? null))
             ->filter()->unique()->values()->all();
+        $listed = EsuitePriceList::price($item, $priceListId);
+        $price = $listed === null ? ($item['precio_venta_con_impuestos'] ?? null) : $listed['price'];
+        $beforeTax = $listed === null ? ($item['precio_venta'] ?? null) : $listed['before_tax'];
 
         return array_filter([
             'external_id' => $code,
@@ -42,8 +46,8 @@ final class EsuiteMapper
                 'barcode' => $this->text($item['codigo_barras'] ?? null),
                 'category_path' => $this->path($item['categoria_ruta'] ?? null),
                 'species' => $species,
-                'price' => is_numeric($item['precio_venta_con_impuestos'] ?? null) ? (float) $item['precio_venta_con_impuestos'] : null,
-                'price_before_tax' => is_numeric($item['precio_venta'] ?? null) ? (float) $item['precio_venta'] : null,
+                'price' => is_numeric($price) ? (float) $price : null,
+                'price_before_tax' => is_numeric($beforeTax) ? (float) $beforeTax : null,
                 'tax_rate' => is_numeric($item['tasa_impuesto_total'] ?? null) ? (float) $item['tasa_impuesto_total'] : null,
             ], fn ($value) => $value !== null && $value !== []),
         ], fn ($value) => $value !== null);
