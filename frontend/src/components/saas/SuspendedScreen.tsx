@@ -4,7 +4,7 @@ import { LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { CurrentTenant } from "@/components/session";
-import { BrandMark } from "@/components/ui/Brand";
+import { BrandTile } from "@/components/ui/Brand";
 import { Notice } from "@/components/ui/PageHeader";
 import { errorMessage, requestApi } from "@/lib/api/client";
 import { formatMoney } from "@/lib/format";
@@ -35,9 +35,7 @@ export function SuspendedScreen({ tenant, onLogout }: { tenant: CurrentTenant; o
     <div className="min-h-dvh bg-gradient-to-br from-brand-950 via-brand-900 to-brand-800 px-4 py-10 sm:px-8">
       <div className="card mx-auto w-full max-w-3xl overflow-hidden">
         <div className="flex items-center gap-4 border-b border-line px-6 py-5">
-          <div className="rounded-xl bg-brand-900 p-2.5">
-            <BrandMark className="size-7" />
-          </div>
+          <BrandTile />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold tracking-wide text-red-700 uppercase">Cuenta suspendida</p>
             <h1 className="font-display text-2xl font-semibold text-ink">{tenant.name}</h1>

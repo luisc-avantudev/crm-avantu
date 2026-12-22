@@ -3,6 +3,7 @@
 import { Download, FileArchive } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 
+import { BrandingSettings } from "@/components/BrandingSettings";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useTenantSession } from "@/components/session";
 import { ActionButton, FieldError } from "@/components/ui/feedback";
@@ -101,7 +102,8 @@ function SettingsScreen() {
           </div>
         </form>
       </Panel>
-      <Panel title="Exportación de datos" description="Descarga una copia de las cuentas, contactos, objetos, actividades, configuraciones y datos del tenant.">
+      <BrandingSettings />
+      <Panel className="mt-6" title="Exportación de datos" description="Descarga una copia de las cuentas, contactos, objetos, actividades, configuraciones y datos del tenant.">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-sm text-muted">
             {exportJob === null && "El archivo se prepara en segundo plano y queda disponible aquí para descargar."}

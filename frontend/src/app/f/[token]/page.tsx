@@ -3,6 +3,8 @@
 import { CheckCircle2, Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { type FormEvent, use, useEffect, useState } from "react";
 
+import { useBranding } from "@/components/BrandingProvider";
+import { CompanyLogo } from "@/components/ui/Brand";
 import { ActionButton, Spinner } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/Select";
 import { apiBaseUrl, currentTenantSlug } from "@/lib/api/client";
@@ -62,6 +64,7 @@ const CLOSED: Record<string, string> = {
 
 export default function PublicFormPage({ params }: PageProps<"/f/[token]">) {
   const { token } = use(params);
+  const { logoUrl } = useBranding();
   const [intro, setIntro] = useState<Intro | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Questions | null>(null);
@@ -140,6 +143,11 @@ export default function PublicFormPage({ params }: PageProps<"/f/[token]">) {
   return (
     <main className="min-h-screen bg-canvas px-4 py-8 sm:py-14">
       <div className="mx-auto max-w-xl">
+        {logoUrl && (
+          <div className="mb-3 flex justify-center">
+            <CompanyLogo url={logoUrl} className="h-16 max-w-56 px-3 py-2" />
+          </div>
+        )}
         {intro && (
           <p className="mb-3 text-center text-sm font-semibold tracking-wide text-brand-800 uppercase">{intro.company}</p>
         )}

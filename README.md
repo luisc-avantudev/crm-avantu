@@ -149,6 +149,7 @@ crm-avantu/
 | [docs/integrations/bridge.md](docs/integrations/bridge.md) | Campañas por Bridge (WhatsApp, correo, SMS) |
 | [docs/formularios.md](docs/formularios.md) | Formularios con enlace personal |
 | [docs/dominio-propio.md](docs/dominio-propio.md) | Dominio propio por empresa (DNS, Nginx, certificado) |
+| [docs/personalizacion.md](docs/personalizacion.md) | Color principal y logo por empresa |
 | [docs/integrations/esuite.md](docs/integrations/esuite.md) | Conector de eSuite |
 | [docs/integrations/order-ingestion.md](docs/integrations/order-ingestion.md) | Ingesta de órdenes y productos |
 | [docs/integrations/inventory-and-repurchase.md](docs/integrations/inventory-and-repurchase.md) | Inventario y recompra |

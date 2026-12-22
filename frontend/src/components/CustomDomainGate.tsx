@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { apiBaseUrl, setCustomDomainSlug } from "@/lib/api/client";
 import { isCustomDomainHost, rootDomain } from "@/lib/tenant";
 
+import { BrandingProvider } from "./BrandingProvider";
 import { ScreenMessage } from "./ui/ScreenMessage";
 
 const CACHE_PREFIX = "crm.custom-domain:";
@@ -61,7 +62,7 @@ export function CustomDomainGate({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (state === "ready") return children;
+  if (state === "ready") return <BrandingProvider>{children}</BrandingProvider>;
   if (state === "pending") return null;
   if (state === "resolving") return <ScreenMessage loading>Cargando…</ScreenMessage>;
   if (state === "unknown") return <ScreenMessage>Este dominio no está asociado a ninguna empresa.</ScreenMessage>;

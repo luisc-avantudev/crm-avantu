@@ -37,6 +37,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $custom_domain
  * @property string|null $custom_domain_token
  * @property Carbon|null $custom_domain_verified_at
+ * @property string|null $brand_color
+ * @property string|null $brand_logo_path
  * @property Carbon|null $trial_ends_at
  * @property Carbon $created_at
  * @property Carbon $updated_at

@@ -16,4 +16,9 @@ return [
     'custom_domain_not_verified' => 'The DNS record for :domain was not found yet. Create a CNAME to :target (it now points to: :found) or the TXT record shown, then verify again. DNS can take a few minutes to propagate.',
     'custom_domain_nothing' => 'no CNAME',
     'custom_domain_unknown' => 'This domain is not linked to any company.',
+    'brand_color_invalid' => 'Choose a valid color, such as #1c4bb0.',
+    'brand_logo_type' => 'The logo must be a PNG, JPG or WebP image.',
+    'brand_logo_size' => 'The logo can be up to 1 MB.',
+    'brand_logo_dimensions' => 'The logo must be between 32 and 4000 pixels per side.',
+    'brand_logo_not_saved' => 'The logo could not be saved. Try again.',
 ];

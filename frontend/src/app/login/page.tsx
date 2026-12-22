@@ -4,16 +4,17 @@ import { KeyRound, Lock, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
-import { BrandMark } from "@/components/ui/Brand";
+import { useBranding } from "@/components/BrandingProvider";
+import { BrandMark, BrandName, BrandTile, CompanyLogo } from "@/components/ui/Brand";
 import { ActionButton } from "@/components/ui/feedback";
 import { api, ApiError, errorMessage, tokenStore, unwrap } from "@/lib/api/client";
-import { PRODUCT_NAME } from "@/lib/product";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
 
 type Step = { kind: "password" } | { kind: "two-factor"; challenge: string; useRecovery: boolean };
 
 export default function LoginPage() {
   const router = useRouter();
+  const { logoUrl } = useBranding();
   const [step, setStep] = useState<Step>({ kind: "password" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,10 +76,14 @@ export default function LoginPage() {
         <div aria-hidden="true" className="pointer-events-none absolute -right-32 -bottom-32 size-[420px] rounded-full bg-accent-400/20 blur-3xl" />
 
         <div className="relative flex items-center gap-3">
-          <BrandMark className="size-10" />
-          <div className="leading-none">
-            <div className="text-xl font-semibold tracking-[0.18em] uppercase">{PRODUCT_NAME}</div>
-          </div>
+          {logoUrl ? (
+            <CompanyLogo url={logoUrl} className="h-16 max-w-56 px-3 py-2" />
+          ) : (
+            <>
+              <BrandMark className="size-10" />
+              <BrandName onDark className="text-2xl" />
+            </>
+          )}
         </div>
 
         <div className="relative mt-auto max-w-md">
@@ -91,10 +96,8 @@ export default function LoginPage() {
       <section className="flex items-center justify-center bg-canvas p-6 sm:p-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="rounded-xl bg-brand-900 p-2">
-              <BrandMark className="size-7" />
-            </div>
-            <span className="text-lg font-semibold tracking-[0.18em] text-brand-900 uppercase">{PRODUCT_NAME}</span>
+            <BrandTile />
+            {!logoUrl && <BrandName className="text-2xl" />}
           </div>
 
           <h1 className="font-display text-4xl font-semibold tracking-tight text-ink">
