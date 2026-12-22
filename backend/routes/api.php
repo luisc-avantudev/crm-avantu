@@ -389,6 +389,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('plans', [PlanController::class, 'index']);
         Route::get('tenants', [TenantAdminController::class, 'index']);
         Route::get('users', [UserAdminController::class, 'index']);
+        Route::patch('users/{user}', [UserAdminController::class, 'update'])->whereNumber('user');
         Route::post('tenants', [TenantAdminController::class, 'store']);
         Route::get('tenants/{tenant}', [TenantAdminController::class, 'show']);
         Route::patch('tenants/{tenant}', [TenantAdminController::class, 'update']);

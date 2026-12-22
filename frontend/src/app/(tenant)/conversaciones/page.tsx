@@ -30,7 +30,7 @@ import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
 type ListMeta = { total: number; has_more: boolean; inbox_name: string; phone: string | null; provider: string; chatwoot_url: string | null; can_manage: boolean; counts: { all: number; assigned: number; none: number } };
-type Agent = { id: number; name: string };
+type Agent = { id: number; name: string; active: boolean };
 type Thread = { data: ConversationMessage[]; meta: { has_more: boolean; conversation: Conversation } };
 
 /** How often the open screen asks for news (nothing is pushed to the browser yet). */
@@ -334,7 +334,7 @@ function ConversationThread({
   useEffect(() => {
     if (!canManage || !canSeeUsers) return;
     requestApi<{ data: Agent[] }>("/users?per_page=100")
-      .then((result) => setAgents(result.data))
+      .then((result) => setAgents(result.data.filter((agent) => agent.active)))
       .catch(() => setAgents([]));
   }, [canManage, canSeeUsers]);
 

@@ -3,6 +3,7 @@
 return [
     'failed' => 'These credentials do not match our records.',
     'password' => 'The provided password is incorrect.',
+    'deactivated' => 'This account is turned off. Contact the administrator.',
     'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
     'two_factor_invalid' => 'The code is not valid.',
     'two_factor_expired' => 'The verification expired. Sign in again.',

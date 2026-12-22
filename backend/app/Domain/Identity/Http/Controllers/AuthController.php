@@ -48,6 +48,8 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 
+        $this->ensureActive($user);
+
         if ($user->hasTwoFactorEnabled()) {
             $challenge = Str::random(64);
             Cache::put($this->challengeKey($challenge), [
@@ -116,6 +118,8 @@ class AuthController extends Controller
 
     private function issueToken(User $user, Request $request): JsonResponse
     {
+        $this->ensureActive($user);
+
         $token = $user->createToken($request->string('device_name', 'web')->toString() ?: 'web')->plainTextToken;
 
         activity('auth')
@@ -129,6 +133,16 @@ class AuthController extends Controller
             'token' => $token,
             'user' => new MeResource($user),
         ]);
+    }
+
+    /**
+     * Checked after the password, so it does not reveal which accounts exist.
+     */
+    private function ensureActive(User $user): void
+    {
+        if (! $user->isActive()) {
+            throw ValidationException::withMessages(['email' => __('auth.deactivated')]);
+        }
     }
 
     private function challengeKey(string $challenge): string

@@ -1,6 +1,6 @@
 "use client";
 
-import { UserPlus } from "lucide-react";
+import { Pencil, UserPlus } from "lucide-react";
 import { type FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -8,12 +8,14 @@ import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
+import { EditMemberModal } from "@/components/users/EditMemberModal";
 import { PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { api, errorMessage, type Schemas, tenantParams, unwrap } from "@/lib/api/client";
 import { ROLE_LABELS } from "@/lib/labels";
 import { useAction } from "@/lib/useAction";
 import { useModalParam } from "@/lib/useModalParam";
+import { assignableRoles, canManageMember } from "@/lib/users";
 
 type User = Schemas["UserResource"];
 
@@ -24,10 +26,12 @@ function UsersScreen() {
   const { me, tenant } = useTenantSession();
   const allowedDomains = (tenant.allowed_email_domains ?? []).map((domain) => `@${domain}`);
   const canManage = useCan("users.manage");
+  const actor = { roles: tenant.roles, superadmin: me.is_superadmin };
   const [users, setUsers] = useState<User[] | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
+  const [editing, setEditing] = useState<User | null>(null);
   const adding = useAction();
   const addModal = useModalParam();
 
@@ -117,12 +121,12 @@ function UsersScreen() {
       defaultValue={props.defaultValue}
       disabled={props.disabled}
       key={props.defaultValue !== undefined ? roles.join(",") : undefined}
-      options={roles.map((role) => ({ value: role, label: ROLE_LABELS[role] ?? role }))}
+      options={assignableRoles(actor, roles).map((role) => ({ value: role, label: ROLE_LABELS[role] ?? role }))}
       onChange={props.onChange}
     />
   );
 
-  const columns = canManage ? 5 : 4;
+  const columns = canManage ? 6 : 5;
 
   return (
     <div className="screen-fit space-y-6">
@@ -139,7 +143,8 @@ function UsersScreen() {
         }
       />
 
-      <Panel className="screen-fill"
+      <Panel
+        className="screen-fill"
         title="Personas con acceso"
         description={users === null ? "Cargando…" : `${users.length} ${users.length === 1 ? "persona" : "personas"}`}
         bodyClassName="table-scroll"
@@ -157,6 +162,7 @@ function UsersScreen() {
               <th>Nombre</th>
               <th>Correo</th>
               <th>Rol</th>
+              <th>Acceso</th>
               <th>2FA</th>
               {canManage && <th className="w-0" />}
             </tr>
@@ -175,7 +181,7 @@ function UsersScreen() {
                   </td>
                   <td className="text-muted">{user.email}</td>
                   <td>
-                    {canManage && user.id !== me.id
+                    {canManage && user.id !== me.id && canManageMember(actor, user)
                       ? roleSelect({
                           value: user.roles?.[0] ?? "",
                           disabled: rowBusy,
@@ -197,6 +203,11 @@ function UsersScreen() {
                       : (user.roles ?? []).map((role) => ROLE_LABELS[role] ?? role).join(", ")}
                   </td>
                   <td>
+                    <span className={`badge ${user.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-700"}`}>
+                      {user.active ? "Activo" : "Sin acceso"}
+                    </span>
+                  </td>
+                  <td>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                         user.two_factor_enabled ? "bg-emerald-50 text-emerald-700" : "bg-canvas text-muted"
@@ -207,32 +218,45 @@ function UsersScreen() {
                   </td>
                   {canManage && (
                     <td>
-                      {user.id !== me.id && (
-                        <ActionButton
-                          type="button"
-                          className="btn-danger px-3 py-1.5"
-                          pending={rowBusy && busy?.kind === "remove"}
-                          disabled={rowBusy}
-                          pendingLabel="Quitando…"
-                          onClick={() =>
-                            void change(
-                              user,
-                              "remove",
-                              async () => {
-                                const { error: failed, response } = await api.DELETE("/users/{user}", {
-                                  params: { ...tenantParams(), path: { user: user.id } },
-                                });
-                                if (failed !== undefined || !response.ok) {
-                                  unwrap({ error: failed ?? {}, response });
-                                }
-                              },
-                              `${user.name} ya no tiene acceso.`,
-                            )
-                          }
-                        >
-                          Quitar
-                        </ActionButton>
-                      )}
+                      <div className="flex justify-end gap-2">
+                        {canManageMember(actor, user) && (
+                          <button
+                            type="button"
+                            className="btn-secondary px-3 py-1.5"
+                            disabled={rowBusy}
+                            onClick={() => setEditing(user)}
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                            Editar
+                          </button>
+                        )}
+                        {user.id !== me.id && canManageMember(actor, user) && (
+                          <ActionButton
+                            type="button"
+                            className="btn-danger px-3 py-1.5"
+                            pending={rowBusy && busy?.kind === "remove"}
+                            disabled={rowBusy}
+                            pendingLabel="Quitando…"
+                            onClick={() =>
+                              void change(
+                                user,
+                                "remove",
+                                async () => {
+                                  const { error: failed, response } = await api.DELETE("/users/{user}", {
+                                    params: { ...tenantParams(), path: { user: user.id } },
+                                  });
+                                  if (failed !== undefined || !response.ok) {
+                                    unwrap({ error: failed ?? {}, response });
+                                  }
+                                },
+                                `${user.name} ya no tiene acceso.`,
+                              )
+                            }
+                          >
+                            Quitar
+                          </ActionButton>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -241,6 +265,10 @@ function UsersScreen() {
           </tbody>
         </table>
       </Panel>
+
+      {editing && (
+        <EditMemberModal user={editing} roles={assignableRoles(actor, roles)} onClose={() => setEditing(null)} onSaved={load} />
+      )}
 
       {canManage && (
         <Modal
@@ -261,7 +289,9 @@ function UsersScreen() {
                 placeholder={allowedDomains.length > 0 ? `nombre${allowedDomains[0]}` : undefined}
               />
               {allowedDomains.length > 0 && (
-                <span className="text-xs font-normal text-muted">Esta empresa solo permite correos {allowedDomains.join(", ")}.</span>
+                <span className="text-xs font-normal text-muted">
+                  Esta empresa solo permite correos {allowedDomains.join(", ")}.
+                </span>
               )}
               <FieldError message={adding.error?.field("email")} />
             </label>
@@ -281,9 +311,7 @@ function UsersScreen() {
               <FieldError message={adding.error?.field("role")} />
             </label>
             <div className="sm:col-span-2">
-              <ModalActions
-                error={adding.error && Object.keys(adding.error.errors).length === 0 ? adding.error.message : null}
-              >
+              <ModalActions error={adding.error && Object.keys(adding.error.errors).length === 0 ? adding.error.message : null}>
                 <button type="button" className="btn-secondary" disabled={adding.pending} onClick={closeAdd}>
                   Cancelar
                 </button>

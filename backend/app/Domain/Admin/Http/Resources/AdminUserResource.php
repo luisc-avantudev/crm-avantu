@@ -23,14 +23,18 @@ class AdminUserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            /** False when the platform administrator turned the account off. */
+            'active' => $this->isActive(),
             'is_superadmin' => $this->is_superadmin,
             'two_factor_enabled' => $this->hasTwoFactorEnabled(),
-            /** @var list<array{id: int, slug: string, name: string, status: string}> */
+            /** @var list<array{id: int, slug: string, name: string, status: string, role: string|null, active: bool}> */
             'tenants' => $this->tenants->map(fn (Tenant $tenant) => [
                 'id' => $tenant->id,
                 'slug' => $tenant->slug,
                 'name' => $tenant->name,
                 'status' => $tenant->status,
+                'role' => $tenant->getAttribute('member_role'),
+                'active' => $tenant->getRelationValue('pivot')?->getAttribute('deactivated_at') === null,
             ])->values()->all(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
