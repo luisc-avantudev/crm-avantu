@@ -3,6 +3,7 @@
 namespace App\Domain\Admin\Http\Controllers;
 
 use App\Domain\Communications\WhatsApp\ChatwootClient;
+use App\Domain\Communications\WhatsApp\ChatwootError;
 use App\Domain\Communications\WhatsApp\WhatsAppSettings;
 use App\Domain\Integrations\Support\SafeUrl;
 use App\Domain\Tenancy\Models\Tenant;
@@ -32,7 +33,7 @@ class TenantWhatsAppController extends Controller
     {
         $data = $request->validate($this->accessRules(), [], $this->names());
 
-        return response()->json(['data' => (new ChatwootClient($data['base_url'], (int) $data['account_id'], $this->token($data, $tenant)))->inboxes()]);
+        return response()->json(['data' => $this->availableInboxes($data, $this->token($data, $tenant))]);
     }
 
     public function update(Request $request, Tenant $tenant): JsonResponse
@@ -43,7 +44,7 @@ class TenantWhatsAppController extends Controller
             'inbox_id' => ['required', 'integer', 'min:1'],
         ], [], $this->names());
         $token = $this->token($data, $tenant);
-        $inbox = collect((new ChatwootClient($data['base_url'], (int) $data['account_id'], $token))->inboxes())->firstWhere('id', (int) $data['inbox_id']);
+        $inbox = collect($this->availableInboxes($data, $token))->firstWhere('id', (int) $data['inbox_id']);
         if ($inbox === null) {
             throw ValidationException::withMessages(['inbox_id' => 'Esa bandeja no existe en la cuenta de Chatwoot.']);
         }
@@ -67,6 +68,43 @@ class TenantWhatsAppController extends Controller
         WhatsAppSettings::save($tenant, null);
 
         return response()->json(['data' => WhatsAppSettings::toAdminArray(null)]);
+    }
+
+    /**
+     * The account's inboxes. When Chatwoot refuses, it is asked which accounts
+     * the token does have, so the error lands on the field that is wrong.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<array{id: int, name: string, phone: string|null, is_whatsapp: bool}>
+     */
+    private function availableInboxes(array $data, string $token): array
+    {
+        $client = new ChatwootClient($data['base_url'], (int) $data['account_id'], $token);
+        try {
+            return $client->inboxes();
+        } catch (ChatwootError $error) {
+            if (! in_array($error->upstreamStatus, [401, 404], true)) {
+                throw $error;
+            }
+        }
+        try {
+            $accounts = $client->accounts();
+        } catch (ChatwootError $error) {
+            throw match ($error->upstreamStatus) {
+                401 => ValidationException::withMessages(['token' => 'Chatwoot no reconoce este token. Cópialo de nuevo desde la configuración del perfil.']),
+                404 => ValidationException::withMessages(['base_url' => 'En esa dirección no responde Chatwoot. Revisa la URL.']),
+                default => $error,
+            };
+        }
+        if ($accounts === []) {
+            throw ValidationException::withMessages(['token' => 'El usuario de este token no pertenece a ninguna cuenta de Chatwoot.']);
+        }
+        if (in_array((int) $data['account_id'], array_column($accounts, 'id'), true)) {
+            throw new ChatwootError('Chatwoot reconoce el token y la cuenta, pero no dejó ver las bandejas. Revisa los permisos de ese usuario.', 422);
+        }
+        $options = implode(', ', array_map(fn (array $account): string => "{$account['id']} ({$account['name']})", array_slice($accounts, 0, 5)));
+
+        throw ValidationException::withMessages(['account_id' => "Esta cuenta no existe o el token no tiene acceso. Puedes usar: {$options}."]);
     }
 
     /** @return array<string, list<mixed>> */

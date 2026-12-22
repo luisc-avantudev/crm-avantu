@@ -45,6 +45,9 @@ function fakeChatwoot(array $extra = []): void
                 ['id' => 3, 'name' => 'WhatsApp Holanda', 'channel_type' => 'Channel::Whatsapp', 'phone_number' => '+573000000000', 'provider_config' => ['api_key' => 'leak-meta-token']],
             ]])
             : Http::response(['errors' => ['Invalid Access Token']], 401),
+        'https://chatwoot.example.com/api/v1/profile' => fn (HttpRequest $request) => $request->hasHeader('api-access-token', 'cw-secret-token-9876')
+            ? Http::response(['access_token' => 'cw-secret-token-9876', 'accounts' => [['id' => 7, 'name' => 'Holanda Pets']]])
+            : Http::response(['error' => 'Invalid Access Token'], 401),
         CHATWOOT.'/conversations?*' => Http::response(['data' => ['meta' => ['all_count' => 30], 'payload' => [
             chatwootConversation(),
             chatwootConversation(['id' => 13, 'meta' => ['sender' => ['name' => 'Desconocido', 'phone_number' => '+573119998877']]]),
@@ -72,7 +75,7 @@ it('lets the superadmin test the access and choose an inbox without leaking cred
     ($this->admin)()->getJson($this->url)->assertOk()->assertJsonPath('data', ['provider' => null, 'chatwoot' => null]);
 
     ($this->admin)()->postJson("{$this->url}/inboxes", [...$this->access, 'token' => 'wrong'])
-        ->assertUnprocessable()->assertJsonPath('message', 'Chatwoot rechazó el acceso. Revisa el token y el número de cuenta.');
+        ->assertJsonValidationErrors(['token' => 'no reconoce este token']);
     $inboxes = ($this->admin)()->postJson("{$this->url}/inboxes", $this->access)->assertOk()
         ->assertJsonPath('data', [
             ['id' => 3, 'name' => 'WhatsApp Holanda', 'phone' => '+573000000000', 'is_whatsapp' => true],
@@ -92,6 +95,22 @@ it('lets the superadmin test the access and choose an inbox without leaking cred
 
     ($this->admin)()->deleteJson($this->url)->assertOk()->assertJsonPath('data.provider', null);
     ($this->api)()->getJson('/api/tenant')->assertJsonPath('data.features.conversations', false);
+});
+
+it('says which part of the access is wrong', function () {
+    // A phone number typed as the account number: Chatwoot answers 404, or 401 when the account is someone else's.
+    fakeChatwoot([
+        'https://chatwoot.example.com/api/v1/accounts/3104646168/inboxes' => Http::response(['error' => 'Resource could not be found'], 404),
+        'https://chatwoot.example.com/api/v1/accounts/8/inboxes' => Http::response(['error' => 'You are not authorized to access this account'], 401),
+        'https://web.example.com/*' => Http::response('Not found', 404),
+    ]);
+    foreach ([3104646168, 8] as $account) {
+        $response = ($this->admin)()->postJson("{$this->url}/inboxes", [...$this->access, 'account_id' => $account])
+            ->assertJsonValidationErrors(['account_id' => 'Puedes usar: 7 (Holanda Pets).']);
+        expect($response->getContent())->not->toContain('cw-secret');
+    }
+    ($this->admin)()->putJson($this->url, [...$this->access, 'provider' => 'chatwoot', 'account_id' => 8, 'inbox_id' => 3])->assertJsonValidationErrors('account_id');
+    ($this->admin)()->postJson("{$this->url}/inboxes", [...$this->access, 'base_url' => 'https://web.example.com'])->assertJsonValidationErrors('base_url');
 });
 
 it('reuses the saved token only with the server it was given for', function () {

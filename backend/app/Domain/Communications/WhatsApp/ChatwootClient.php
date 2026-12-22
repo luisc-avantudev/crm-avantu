@@ -68,6 +68,20 @@ final class ChatwootClient
     }
 
     /**
+     * The accounts the token's user belongs to, to tell which part of the access
+     * is wrong: this call does not depend on the account number.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    public function accounts(): array
+    {
+        return array_map(
+            fn (array $row): array => ['id' => (int) ($row['id'] ?? 0), 'name' => (string) ($row['name'] ?? '')],
+            self::rows($this->call('GET', '/api/v1/profile')['accounts'] ?? null),
+        );
+    }
+
+    /**
      * One page of an inbox's conversations, most recent first.
      *
      * @return array{items: list<array<string, mixed>>, total: int, has_more: bool}
@@ -122,6 +136,15 @@ final class ChatwootClient
      */
     private function request(string $method, string $path, array $options = []): array
     {
+        return $this->call($method, "/api/v1/accounts/{$this->accountId}{$path}", $options);
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<mixed>
+     */
+    private function call(string $method, string $path, array $options = []): array
+    {
         // Checked on every call: the host's DNS may change after it was saved.
         if (($problem = SafeUrl::problem($this->baseUrl)) !== null) {
             throw new ChatwootError($problem, 422);
@@ -131,7 +154,7 @@ final class ChatwootClient
             // underscores, but Nginx drops those by default; with hyphens Rails reads the same header.
             $response = Http::withHeaders(['api-access-token' => $this->token])->acceptJson()
                 ->withoutRedirecting()->connectTimeout(5)->timeout($this->timeout)
-                ->send($method, "{$this->baseUrl}/api/v1/accounts/{$this->accountId}{$path}", $options);
+                ->send($method, $this->baseUrl.$path, $options);
         } catch (Throwable $error) {
             throw new ChatwootError('Chatwoot no respondió. Revisa la dirección o intenta de nuevo en unos minutos.', 502, $error);
         }
@@ -148,15 +171,17 @@ final class ChatwootClient
 
     private static function failure(Response $response): ChatwootError
     {
-        return match (true) {
-            $response->status() === 401 => new ChatwootError('Chatwoot rechazó el acceso. Revisa el token y el número de cuenta.', 422),
-            $response->status() === 403 => new ChatwootError('El usuario del token no tiene permiso para esto en Chatwoot.', 422),
-            $response->status() === 404 => new ChatwootError('Chatwoot no encontró lo solicitado.', 404),
-            $response->status() === 422 => new ChatwootError('Chatwoot rechazó los datos.', 422),
-            $response->status() === 429 => new ChatwootError('Chatwoot está recibiendo demasiadas solicitudes. Intenta en un momento.', 503),
-            $response->redirect() => new ChatwootError('Esa dirección redirige a otra. Escribe la URL final de Chatwoot.', 422),
-            default => new ChatwootError("Chatwoot respondió con un error ({$response->status()})."),
+        [$status, $message] = match (true) {
+            $response->status() === 401 => [422, 'Chatwoot rechazó el acceso. Revisa el token y el número de cuenta.'],
+            $response->status() === 403 => [422, 'El usuario del token no tiene permiso para esto en Chatwoot.'],
+            $response->status() === 404 => [404, 'Chatwoot no encontró lo solicitado.'],
+            $response->status() === 422 => [422, 'Chatwoot rechazó los datos.'],
+            $response->status() === 429 => [503, 'Chatwoot está recibiendo demasiadas solicitudes. Intenta en un momento.'],
+            $response->redirect() => [422, 'Esa dirección redirige a otra. Escribe la URL final de Chatwoot.'],
+            default => [502, "Chatwoot respondió con un error ({$response->status()})."],
         };
+
+        return new ChatwootError($message, $status, upstreamStatus: $response->status());
     }
 
     /**
