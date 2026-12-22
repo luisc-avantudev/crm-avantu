@@ -3,6 +3,7 @@
 namespace App\Domain\Admin\Http\Resources;
 
 use App\Domain\Billing\Http\Resources\SubscriptionResource;
+use App\Domain\Communications\WhatsApp\WhatsAppSettings;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Plans;
 use Illuminate\Http\Request;
@@ -51,6 +52,8 @@ class AdminTenantResource extends JsonResource
             /** The company's own domain (e.g. crm.laholandapets.com); it serves the company only once verified. */
             'custom_domain' => $this->custom_domain,
             'custom_domain_verified' => $this->custom_domain_verified_at !== null,
+            /** Service that handles the company's WhatsApp conversations (`chatwoot`), or null. */
+            'whatsapp_provider' => WhatsAppSettings::providerOf($this->resource),
             'industry_pack' => $this->industry_pack,
             'pack_applied_at' => $this->pack_applied_at?->toIso8601String(),
             'trial_ends_at' => $this->trial_ends_at?->toIso8601String(),

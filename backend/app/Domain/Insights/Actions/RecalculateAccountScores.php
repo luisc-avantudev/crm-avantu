@@ -67,7 +67,7 @@ metrics AS (
            order_stats.last_order_at,
            COALESCE(cycle_stats.average_cycle_days, 0) AS average_cycle_days,
            CASE WHEN order_stats.last_order_at IS NULL OR COALESCE(cycle_stats.average_cycle_days, 0) <= 0 THEN 0
-                ELSE LEAST(100, GREATEST(0, (((extract(epoch FROM (now() - order_stats.last_order_at)) / 86400.0) / cycle_stats.average_cycle_days) - 1) * 100 / ?::numeric)) END AS churn_risk,
+                ELSE LEAST(100, GREATEST(0, (((extract(epoch FROM (?::timestamptz - order_stats.last_order_at)) / 86400.0) / cycle_stats.average_cycle_days) - 1) * 100 / ?::numeric)) END AS churn_risk,
            CASE WHEN COALESCE(order_stats.total_orders, 0) = 0 THEN 0
                 WHEN order_stats.total_orders = 1 THEN repeat_rate.probability
                 ELSE 100 END AS second_purchase_probability,
@@ -107,6 +107,6 @@ ON CONFLICT (tenant_id, account_id) DO UPDATE SET
     components = EXCLUDED.components,
     calculated_at = now(),
     updated_at = now()
-SQL, [$tenantId, $tenantId, $prior, $tenantId, $tenantId, $churnCycles, (float) $weights['churn_risk'], (float) $weights['second_purchase_probability'], (float) $weights['promo_sensitivity'], $tenantId, $churnCycles, $prior]);
+SQL, [$tenantId, $tenantId, $prior, $tenantId, $tenantId, now()->toIso8601String(), $churnCycles, (float) $weights['churn_risk'], (float) $weights['second_purchase_probability'], (float) $weights['promo_sensitivity'], $tenantId, $churnCycles, $prior]);
     }
 }

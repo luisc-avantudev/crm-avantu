@@ -22,6 +22,7 @@ use App\Domain\Admin\Http\Controllers\TenantAdminController;
 use App\Domain\Admin\Http\Controllers\TenantBillingController;
 use App\Domain\Admin\Http\Controllers\TenantBridgeController;
 use App\Domain\Admin\Http\Controllers\TenantDomainController;
+use App\Domain\Admin\Http\Controllers\TenantWhatsAppController;
 use App\Domain\Admin\Http\Controllers\UserAdminController;
 use App\Domain\Admin\Http\Middleware\EnsureSuperadmin;
 use App\Domain\Analytics\Http\Controllers\AnalyticsController;
@@ -39,6 +40,7 @@ use App\Domain\Communications\Http\Controllers\CommunicationMessageController;
 use App\Domain\Communications\Http\Controllers\CommunicationSettingsController;
 use App\Domain\Communications\Http\Controllers\CommunicationTemplateController;
 use App\Domain\Communications\Http\Controllers\CommunicationWebhookController;
+use App\Domain\Communications\Http\Controllers\ConversationController;
 use App\Domain\Forms\Http\Controllers\DataFormController;
 use App\Domain\Forms\Http\Controllers\PublicDataFormController;
 use App\Domain\Identity\Http\Controllers\AuthController;
@@ -212,6 +214,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('communications/settings', [CommunicationSettingsController::class, 'show']);
         Route::put('communications/settings', [CommunicationSettingsController::class, 'update']);
         Route::post('communications/settings/rotate-webhook-secret', [CommunicationSettingsController::class, 'rotateWebhookSecret']);
+        // WhatsApp conversations of the company's provider. See docs/integrations/chatwoot.md.
+        Route::get('conversations', [ConversationController::class, 'index'])->middleware('throttle:120,1');
+        Route::get('conversations/{conversation}/messages', [ConversationController::class, 'messages'])->whereNumber('conversation')->middleware('throttle:120,1');
+        Route::post('conversations/{conversation}/messages', [ConversationController::class, 'reply'])->whereNumber('conversation')->middleware('throttle:30,1');
         Route::get('communications/bridge', [BridgeConnectionController::class, 'show']);
         Route::get('communications/bridge/numbers', [BridgeConnectionController::class, 'numbers']);
         Route::post('communications/bridge/webhook', [BridgeConnectionController::class, 'registerWebhook'])->middleware('throttle:10,1');
@@ -377,6 +383,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('tenants/{tenant}/bridge', [TenantBridgeController::class, 'show']);
         Route::put('tenants/{tenant}/bridge', [TenantBridgeController::class, 'update']);
         Route::delete('tenants/{tenant}/bridge', [TenantBridgeController::class, 'destroy']);
+        Route::get('tenants/{tenant}/whatsapp', [TenantWhatsAppController::class, 'show']);
+        Route::post('tenants/{tenant}/whatsapp/inboxes', [TenantWhatsAppController::class, 'inboxes'])->middleware('throttle:20,1');
+        Route::put('tenants/{tenant}/whatsapp', [TenantWhatsAppController::class, 'update'])->middleware('throttle:20,1');
+        Route::delete('tenants/{tenant}/whatsapp', [TenantWhatsAppController::class, 'destroy']);
         Route::get('tenants/{tenant}/domain', [TenantDomainController::class, 'show']);
         Route::put('tenants/{tenant}/domain', [TenantDomainController::class, 'update']);
         Route::post('tenants/{tenant}/domain/verify', [TenantDomainController::class, 'verify']);

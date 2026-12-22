@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+
+import { contactLabel, type ConversationMessage, mergeMessages, previewText } from "./conversations";
+
+const message = (id: number, extra: Partial<ConversationMessage> = {}): ConversationMessage => ({
+  id,
+  content: `m${id}`,
+  direction: "incoming",
+  private: false,
+  status: "sent",
+  error: null,
+  sender: null,
+  created_at: null,
+  attachments: [],
+  ...extra,
+});
+
+describe("mergeMessages", () => {
+  it("keeps order without duplicates and takes the newest delivery status", () => {
+    const merged = mergeMessages([message(5), message(6)], [message(3), message(6, { status: "read" }), message(7)]);
+    expect(merged.map((item) => item.id)).toEqual([3, 5, 6, 7]);
+    expect(merged[2]!.status).toBe("read");
+  });
+});
+
+describe("labels", () => {
+  it("falls back to the phone when the contact has no name", () => {
+    expect(contactLabel({ contact_name: null, contact_phone: "+573001234567" })).toBe("+573001234567");
+  });
+
+  it("previews the last message", () => {
+    expect(previewText({ last_message: null })).toBe("Sin mensajes");
+    expect(previewText({ last_message: { content: "Hola", direction: "outgoing", has_attachments: false } })).toBe("Empresa: Hola");
+    expect(previewText({ last_message: { content: "", direction: "incoming", has_attachments: true } })).toBe("Archivo adjunto");
+  });
+});
