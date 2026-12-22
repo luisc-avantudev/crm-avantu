@@ -40,14 +40,15 @@ final class EsuiteConnector implements CreditProvider, InventoryProvider, OrderS
     public function prices(array $keys, ?string $accountRef = null): array
     {
         $result = [];
+        $list = $keys === [] ? null : EsuitePriceList::resolve($this->client, $this->config);
         foreach (array_values(array_unique($keys)) as $key) {
-            $item = $this->client->get('/items/'.rawurlencode($key), ['listaprecio_id' => $this->config->priceListId]);
+            $item = $this->client->get('/items/'.rawurlencode($key), ['listaprecio_id' => $list]);
             if ($item === null) {
                 continue;
             }
             $item = $this->unwrap($item);
             $base = $this->number($item['precio_venta_con_impuestos'] ?? null) ?? $this->number($item['precio_venta'] ?? null);
-            $listed = $this->listPrice($item['listas_precio'] ?? null);
+            $listed = EsuitePriceList::price($item, $list)['price'] ?? null;
             $price = $listed ?? $base;
             if ($price !== null) {
                 $result[$key] = new ProductPrice($key, $price, $listed !== null && $base !== null && $base > $listed ? $base : null, null, 'COP');
@@ -110,28 +111,6 @@ final class EsuiteConnector implements CreditProvider, InventoryProvider, OrderS
             fn (array $row) => $this->number($row['saldo'] ?? $row['cantidad'] ?? $row['existencia'] ?? null) ?? 0.0,
             $rows,
         ));
-    }
-
-    private function listPrice(mixed $lists): ?float
-    {
-        if (! is_array($lists)) {
-            return null;
-        }
-        foreach ($lists as $entry) {
-            if (! is_array($entry)) {
-                continue;
-            }
-            $id = $entry['listaprecio_id'] ?? $entry['id'] ?? null;
-            if ($this->config->priceListId !== null && is_numeric($id) && (int) $id !== $this->config->priceListId) {
-                continue;
-            }
-            $price = $this->number($entry['precio_con_impuestos'] ?? null) ?? $this->number($entry['precio'] ?? null) ?? $this->number($entry['valor'] ?? null);
-            if ($price !== null) {
-                return $price;
-            }
-        }
-
-        return null;
     }
 
     /**
