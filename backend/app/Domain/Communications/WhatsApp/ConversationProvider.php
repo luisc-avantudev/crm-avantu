@@ -70,6 +70,16 @@ abstract class ConversationProvider
         $this->unavailable();
     }
 
+    /**
+     * Sends a file; it leaves once Bridge finishes loading it.
+     *
+     * @return array<string, mixed> the message as it was saved
+     */
+    public function sendFile(int $id, OutgoingFile $file, ?string $caption, User $author): array
+    {
+        $this->unavailable();
+    }
+
     private function unavailable(): never
     {
         abort(422, 'Esto se hace en Chatwoot mientras las conversaciones de la empresa estén allá.');

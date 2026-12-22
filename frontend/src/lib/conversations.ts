@@ -24,7 +24,7 @@ export type ConversationMessage = {
   sender: string | null;
   created_at: string | null;
   /** Without an address the CRM only knows that a file came (Bridge cannot download them yet). */
-  attachments: { type: string; url: string | null }[];
+  attachments: { type: string; url: string | null; name: string | null }[];
 };
 
 export const CONVERSATION_STATUSES = [
@@ -56,6 +56,28 @@ export type ReplyTemplate = {
 /** The text the customer gets; a variable still empty stays visible. */
 export function fillTemplate(text: string, values: Record<string, string>): string {
   return text.replace(/{{\s*([a-z][a-z0-9_]*)\s*}}/g, (placeholder, name: string) => values[name]?.trim() || placeholder);
+}
+
+/** What WhatsApp accepts; the API checks the content and the size again. */
+export const SENDABLE_FILES: Record<string, { extensions: string[]; maxMb: number }> = {
+  image: { extensions: ["jpg", "jpeg", "png"], maxMb: 5 },
+  audio: { extensions: ["mp3", "m4a", "aac", "amr", "ogg"], maxMb: 16 },
+  video: { extensions: ["mp4", "3gp"], maxMb: 16 },
+  document: { extensions: ["pdf", "txt", "doc", "docx", "xls", "xlsx", "ppt", "pptx"], maxMb: 16 },
+};
+
+export const SENDABLE_EXTENSIONS = Object.values(SENDABLE_FILES)
+  .flatMap((kind) => kind.extensions.map((extension) => `.${extension}`))
+  .join(",");
+
+/** The kind a file is sent as, or why it can't be sent. */
+export function checkFile(file: { name: string; size: number }): { kind: string; error: null } | { kind: null; error: string } {
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const found = Object.entries(SENDABLE_FILES).find(([, rule]) => rule.extensions.includes(extension));
+  if (!found) return { kind: null, error: "WhatsApp no acepta este tipo de archivo. Usa JPG, PNG, PDF, Word, Excel, PowerPoint, TXT, MP3, M4A, OGG o MP4." };
+  const [kind, rule] = found;
+  if (file.size > rule.maxMb * 1024 * 1024) return { kind: null, error: `El archivo es muy pesado para WhatsApp: el máximo es ${rule.maxMb} MB.` };
+  return { kind, error: null };
 }
 
 export const FILE_LABELS: Record<string, string> = { image: "Imagen", sticker: "Sticker", audio: "Audio", video: "Video", document: "Documento" };

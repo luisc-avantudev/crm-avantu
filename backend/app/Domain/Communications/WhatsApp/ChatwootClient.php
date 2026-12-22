@@ -253,7 +253,7 @@ final class ChatwootClient
                 $url = self::text($file['data_url'] ?? null);
 
                 return $url !== null && preg_match('#^https?://#i', $url) === 1
-                    ? ['type' => (string) ($file['file_type'] ?? 'file'), 'url' => $url]
+                    ? ['type' => (string) ($file['file_type'] ?? 'file'), 'url' => $url, 'name' => null]
                     : null;
             }, self::rows($row['attachments'] ?? null)))),
         ];

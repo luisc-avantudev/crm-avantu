@@ -157,7 +157,7 @@ it('shows messages, marks internal notes and drops unsafe links', function () {
     connectChatwoot($this);
     ($this->api)()->getJson('/api/conversations/12/messages')->assertOk()
         ->assertJsonPath('data.0.direction', 'incoming')
-        ->assertJsonPath('data.0.attachments', [['type' => 'image', 'url' => 'https://chatwoot.example.com/foto.jpg']])
+        ->assertJsonPath('data.0.attachments', [['type' => 'image', 'url' => 'https://chatwoot.example.com/foto.jpg', 'name' => null]])
         ->assertJsonPath('data.1.private', true)
         ->assertJsonPath('meta.conversation.can_reply', true);
 });

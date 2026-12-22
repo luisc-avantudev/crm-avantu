@@ -7,6 +7,7 @@ use App\Domain\Communications\Bridge\BridgeError;
 use App\Domain\Communications\Bridge\BridgeMessages;
 use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Bridge\WhatsAppTemplate;
+use App\Domain\Communications\Jobs\SendWhatsAppFile;
 use App\Domain\Communications\Models\WhatsAppConversation;
 use App\Domain\Communications\Models\WhatsAppMessage;
 use App\Domain\Tenancy\Models\Tenant;
@@ -118,25 +119,85 @@ final class BridgeConversations extends ConversationProvider
         ]);
     }
 
+    /** The file is loaded into Meta by Bridge in the background; SendWhatsAppFile sends the message when it is ready. */
+    public function sendFile(int $id, OutgoingFile $file, ?string $caption, User $author): array
+    {
+        $this->find($id);
+        $json = $this->client()->upload('/media', ['phone_number_id' => $this->line->id], $file->contents, $file->name);
+        $job = WhatsAppTemplate::job((array) ($json['item'] ?? $json['job'] ?? $json));
+        if ($job['id'] === '') {
+            throw new BridgeError('Bridge no confirmó la carga del archivo. Intenta de nuevo.', 502);
+        }
+        [$message] = $this->save($id, $author, $file->kind, $caption, ['filename' => $file->name]);
+        SendWhatsAppFile::dispatch($message->id, $job['id'])->afterCommit();
+
+        return self::message($message->load('sender:id,name'));
+    }
+
+    /** @return bool false while Bridge is still loading the file */
+    public function sendUploaded(WhatsAppMessage $message, string $jobId): bool
+    {
+        $json = $this->client()->get('/meta-management-jobs/'.rawurlencode($jobId));
+        $item = (array) ($json['item'] ?? $json['data'] ?? $json);
+        $job = WhatsAppTemplate::job($item);
+        $mediaId = $item['result']['media']['id'] ?? $item['result']['id'] ?? null;
+        if (! is_scalar($mediaId) || (string) $mediaId === '') {
+            if (in_array($job['status'], ['failed', 'error', 'rejected', 'cancelled', 'succeeded', 'completed'], true)) {
+                throw new BridgeError('Meta no aceptó el archivo.'.($job['error'] === null ? '' : " ({$job['error']})"), 422);
+            }
+
+            return false;
+        }
+        // Claimed first: if the worker dies while Bridge answers, the file is not sent twice.
+        $claimed = WhatsAppMessage::query()->whereKey($message->id)->whereNull('media->id')
+            ->update(['media' => json_encode([...($message->media ?? []), 'id' => (string) $mediaId])]);
+        if ($claimed === 0) {
+            throw new BridgeError('No se supo si el archivo salió. Revísalo antes de repetirlo.', 502);
+        }
+        $this->post($message, $message->conversation()->firstOrFail()->contact_id, OutgoingFile::payload($message->type, (string) $mediaId, $message->body, self::fileName($message)));
+
+        return true;
+    }
+
     /**
-     * The message is saved before asking Bridge, so a status that arrives at once
-     * finds it. If Bridge refuses it, or does not answer, it stays as not delivered.
-     *
      * @param  array<string, mixed>  $payload  the message as Bridge takes it
      * @return array<string, mixed>
      */
     private function deliver(int $id, User $author, string $type, string $body, array $payload): array
     {
-        [$message, $contactId] = DB::transaction(function () use ($id, $author, $type, $body): array {
+        [$message, $contactId] = $this->save($id, $author, $type, $body);
+
+        return $this->post($message, $contactId, $payload);
+    }
+
+    /**
+     * The message is saved before asking Bridge, so a status that arrives at once finds it.
+     *
+     * @param  array<string, scalar>|null  $media
+     * @return array{WhatsAppMessage, string} the message and who it is for
+     */
+    private function save(int $id, User $author, string $type, ?string $body, ?array $media = null): array
+    {
+        return DB::transaction(function () use ($id, $author, $type, $body, $media): array {
             $conversation = $this->query()->lockForUpdate()->findOrFail($id);
             $message = $conversation->messages()->create([
-                'sent_by' => $author->id, 'direction' => 'outgoing', 'type' => $type, 'body' => $body, 'status' => 'queued', 'occurred_at' => now(),
+                'sent_by' => $author->id, 'direction' => 'outgoing', 'type' => $type, 'body' => $body, 'media' => $media, 'status' => 'queued', 'occurred_at' => now(),
             ]);
             $conversation->showLast($message);
             $conversation->save();
 
             return [$message, $conversation->contact_id];
         });
+    }
+
+    /**
+     * If Bridge refuses it, or does not answer, the message stays as not delivered.
+     *
+     * @param  array<string, mixed>  $payload  the message as Bridge takes it
+     * @return array<string, mixed>
+     */
+    private function post(WhatsAppMessage $message, string $contactId, array $payload): array
+    {
         try {
             $response = $this->client()->post('/messages', [
                 'phone_number_id' => $this->line->id,
@@ -206,6 +267,13 @@ final class BridgeConversations extends ConversationProvider
         ];
     }
 
+    private static function fileName(WhatsAppMessage $message): ?string
+    {
+        $name = $message->media['filename'] ?? null;
+
+        return is_string($name) && $name !== '' ? $name : null;
+    }
+
     /** @return array<string, mixed> */
     private static function message(WhatsAppMessage $message): array
     {
@@ -219,7 +287,7 @@ final class BridgeConversations extends ConversationProvider
             'sender' => $message->sender?->name,
             'created_at' => $message->occurred_at->toIso8601String(),
             // Bridge has no way to download a file yet, so there is no address to open it.
-            'attachments' => $message->hasFile() ? [['type' => $message->type, 'url' => null]] : [],
+            'attachments' => $message->hasFile() ? [['type' => $message->type, 'url' => null, 'name' => self::fileName($message)]] : [],
         ];
     }
 }

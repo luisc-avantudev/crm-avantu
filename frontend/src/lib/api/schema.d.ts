@@ -2493,6 +2493,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations/{conversation}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends the customer an image, document, audio or video, with an optional text. It leaves in the background */
+        post: operations["conversation.sendFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/conversations/{conversation}": {
         parameters: {
             query?: never;
@@ -14780,6 +14797,7 @@ export interface operations {
                             attachments: {
                                 type: string;
                                 url: string | null;
+                                name: string | null;
                             }[];
                         }[];
                         meta: {
@@ -14852,6 +14870,59 @@ export interface operations {
                             attachments: {
                                 type: string;
                                 url: string | null;
+                                name: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "conversation.sendFile": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                conversation: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    caption?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            content: string | null;
+                            /** @enum {string} */
+                            direction: "incoming" | "outgoing" | "activity";
+                            private: boolean;
+                            status: string | null;
+                            error: string | null;
+                            sender: string | null;
+                            created_at: string | null;
+                            attachments: {
+                                type: string;
+                                url: string | null;
+                                name: string | null;
                             }[];
                         };
                     };
@@ -15002,6 +15073,7 @@ export interface operations {
                             attachments: {
                                 type: string;
                                 url: string | null;
+                                name: string | null;
                             }[];
                         };
                     };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contactLabel, CRM_CONVERSATION_STATUSES, type ConversationMessage, fillTemplate, mergeMessages, previewText } from "./conversations";
+import { checkFile, contactLabel, CRM_CONVERSATION_STATUSES, type ConversationMessage, fillTemplate, mergeMessages, previewText } from "./conversations";
 
 const message = (id: number, extra: Partial<ConversationMessage> = {}): ConversationMessage => ({
   id,
@@ -26,6 +26,14 @@ describe("mergeMessages", () => {
 describe("fillTemplate", () => {
   it("fills each variable and leaves the empty ones visible", () => {
     expect(fillTemplate("Hola {{nombre}}, tu pedido {{ pedido }}", { nombre: " Ana ", pedido: " " })).toBe("Hola Ana, tu pedido {{ pedido }}");
+  });
+});
+
+describe("checkFile", () => {
+  it("accepts what WhatsApp takes, with its size limits", () => {
+    expect(checkFile({ name: "Catalogo.PDF", size: 1000 }).kind).toBe("document");
+    expect(checkFile({ name: "foto.jpg", size: 6 * 1024 * 1024 }).error).toContain("5 MB");
+    expect(checkFile({ name: "programa.exe", size: 10 }).error).toContain("no acepta");
   });
 });
 

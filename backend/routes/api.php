@@ -231,6 +231,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('conversations/{conversation}/messages', [ConversationController::class, 'reply'])->whereNumber('conversation')->middleware('throttle:30,1');
         Route::patch('conversations/{conversation}', [ConversationController::class, 'update'])->whereNumber('conversation')->middleware('throttle:60,1');
         Route::get('conversations/{conversation}/templates', [ConversationController::class, 'templates'])->whereNumber('conversation')->middleware('throttle:60,1');
+        Route::post('conversations/{conversation}/files', [ConversationController::class, 'sendFile'])->whereNumber('conversation')->middleware('throttle:30,1');
         Route::post('conversations/{conversation}/template', [ConversationController::class, 'sendTemplate'])->whereNumber('conversation')->middleware('throttle:30,1');
         Route::get('communications/bridge', [BridgeConnectionController::class, 'show']);
         Route::get('communications/bridge/numbers', [BridgeConnectionController::class, 'numbers']);
