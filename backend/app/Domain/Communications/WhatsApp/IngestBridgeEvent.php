@@ -13,8 +13,8 @@ use Throwable;
  * the company sent from its phone, or the delivery status of a reply. The same
  * event may arrive several times (webhook and periodic fetch) and is kept once.
  *
- * Bridge does not document the payload. The fields read here are the ones Avantu's
- * other CRM receives; see docs/integrations/bridge.md.
+ * The payload is not in Bridge's OpenAPI; docs/integrations/bridge.md has the samples
+ * its team gave.
  */
 final class IngestBridgeEvent
 {
@@ -47,6 +47,12 @@ final class IngestBridgeEvent
         $event = self::normalized($payload);
 
         return is_array($event['message'] ?? null) || is_array($event['status'] ?? null);
+    }
+
+    /** @param array<mixed> $payload */
+    public static function isStatus(array $payload): bool
+    {
+        return is_array(self::normalized($payload)['status'] ?? null);
     }
 
     /**

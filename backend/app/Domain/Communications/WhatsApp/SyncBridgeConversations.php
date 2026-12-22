@@ -4,6 +4,7 @@ namespace App\Domain\Communications\WhatsApp;
 
 use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeSettings;
+use App\Domain\Communications\Models\WhatsAppMessage;
 use App\Domain\Tenancy\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -18,6 +19,14 @@ final class SyncBridgeConversations
 
     /** Events that Bridge registers late are caught by asking again for the last minutes. */
     private const OVERLAP_MINUTES = 5;
+
+    /** Whether a reply sent a moment ago still waits for WhatsApp's id; until then its statuses cannot be matched. */
+    public static function awaitsId(BridgeLine $line): bool
+    {
+        return WhatsAppMessage::query()->where('direction', 'outgoing')->whereNull('provider_message_id')->whereNotNull('bridge_message_id')
+            ->where('status', 'queued')->where('occurred_at', '>=', now()->subMinutes(10))
+            ->whereHas('conversation', fn ($query) => $query->where('phone_number_id', $line->id))->exists();
+    }
 
     /** @return array{received: int, stored: int} */
     public function handle(Tenant $tenant, BridgeLine $line): array
@@ -54,8 +63,9 @@ final class SyncBridgeConversations
             }
             $complete[] = $event;
         }
-        // Bridge does not say in which order it lists them, and the screen shows them as stored.
-        usort($complete, fn (array $a, array $b): int => IngestBridgeEvent::time($a) <=> IngestBridgeEvent::time($b));
+        // Bridge does not say in which order it lists them, and the screen shows them as stored. Statuses go last:
+        // they only bring WhatsApp's id, which a reply gets from Bridge's notice of having sent it.
+        usort($complete, fn (array $a, array $b): int => [IngestBridgeEvent::isStatus($a), IngestBridgeEvent::time($a)] <=> [IngestBridgeEvent::isStatus($b), IngestBridgeEvent::time($b)]);
 
         $ingest = new IngestBridgeEvent($line);
         $stored = count(array_filter($complete, fn (array $event): bool => $ingest->handle($event)));

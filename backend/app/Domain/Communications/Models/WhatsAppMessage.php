@@ -49,6 +49,12 @@ class WhatsAppMessage extends Model
         return $this->belongsTo(User::class, 'sent_by');
     }
 
+    /** @return BelongsTo<WhatsAppConversation, $this> */
+    public function conversation(): BelongsTo
+    {
+        return $this->belongsTo(WhatsAppConversation::class, 'conversation_id');
+    }
+
     public function hasFile(): bool
     {
         return in_array($this->type, self::FILE_TYPES, true);

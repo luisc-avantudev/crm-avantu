@@ -266,9 +266,10 @@ Cada mensaje se guarda una sola vez (`whatsapp_messages.provider_message_id`). S
 
 ### Por confirmar con Bridge
 
-Su OpenAPI (1.9.0) no describe estos puntos. Se programaron según la colección Postman de Bridge y el otro CRM de Avantu, y se leen de forma tolerante (`IngestBridgeEvent`):
+El equipo de Bridge pasó ejemplos de `message` y `status`, y el sandbox devolvió un `notification` real; los tres están en `BridgeEventSamplesTest.php`. El `status` solo trae el id de WhatsApp (`wamid…`). El CRM conoce ese id por el evento `notification`, que no llega a la suscripción y se lee de `GET /events`; por eso, después de una respuesta, la consulta corre cada minuto hasta tenerlo.
 
-- La forma del evento `message` y `status`, y la del resultado de `GET /events`.
+Falta confirmar:
+
 - La firma: HMAC-SHA256 del cuerpo, sin marca de tiempo (la de campañas sí la lleva; se aceptan las dos).
 - Si con coexistencia llegan los mensajes enviados desde el celular. Si llegan con `direction: outbound` o desde el número de la línea, se guardan como enviados por la empresa.
 
