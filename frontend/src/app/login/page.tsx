@@ -5,10 +5,9 @@ import { useRouter } from "next/navigation";
 import { type CSSProperties, type FormEvent, useState } from "react";
 
 import { useBranding } from "@/components/BrandingProvider";
-import { AiCore } from "@/components/ui/AiCore";
 import { BrandMark, BrandName, CompanyLogo } from "@/components/ui/Brand";
+import { Constellation } from "@/components/ui/Constellation";
 import { ActionButton } from "@/components/ui/feedback";
-import { HexField } from "@/components/ui/HexField";
 import { api, ApiError, errorMessage, tokenStore, unwrap } from "@/lib/api/client";
 import { DEFAULT_PALETTE } from "@/lib/branding";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
@@ -75,18 +74,22 @@ export default function LoginPage() {
       className="relative isolate grid min-h-dvh overflow-hidden bg-gradient-to-br from-brand-950 via-brand-900 to-brand-950 text-white lg:grid-cols-[1.1fr_1fr]"
       style={DEFAULT_PALETTE as CSSProperties}
     >
-      <HexField radius={30} className="-z-10" />
+      <Constellation className="-z-10" />
 
       <section className="hidden flex-col p-12 lg:flex">
         <div className="flex items-center gap-3">
-          <BrandMark className="size-10" />
-          <BrandName onDark className="text-2xl" />
+          {logoUrl ? (
+            <CompanyLogo url={logoUrl} className="h-16 max-w-56 px-3 py-2" />
+          ) : (
+            <>
+              <BrandMark className="size-10" />
+              <BrandName onDark className="text-2xl" />
+            </>
+          )}
         </div>
 
         <div className="flex flex-1 items-center justify-center py-8">
-          <AiCore className="size-[min(38vh,22rem)]">
-            {logoUrl ? <CompanyLogo url={logoUrl} className="h-20 max-w-36 px-3 py-2" /> : <BrandMark className="size-[min(10vh,6rem)]" />}
-          </AiCore>
+          <div data-constellation-core className="size-[min(40vh,24rem)]" />
         </div>
 
         <div className="max-w-lg">

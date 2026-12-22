@@ -23,11 +23,13 @@ Configuración → **Personalización**. Se elige el color (con el selector o es
 
 ## Fondo animado
 
-- `HexField` (`frontend/src/components/ui/HexField.tsx`) dibuja en un `canvas` los hexágonos del menú y del ingreso. Se abren y se iluminan al pasar el cursor, y los que quedan detrás del módulo abierto (`aria-current="page"`) siguen encendidos. Usa `accent-400`, así que toma el color de la empresa.
-- `AiCore` son los anillos que giran alrededor del logo en el ingreso y en la pantalla de carga.
+- `HexField` (`frontend/src/components/ui/HexField.tsx`) dibuja en un `canvas` los hexágonos del menú. Se abren y se iluminan al pasar el cursor, y los que quedan detrás del módulo abierto (`aria-current="page"`) siguen encendidos. Usa `accent-400`, así que toma el color de la empresa.
+- `Constellation` dibuja en el ingreso una red de puntos y líneas con un hexágono que gira, hecho de las mismas formas. Los puntos cercanos se unen al cursor.
+- `AiCore` son los anillos que giran alrededor del logo en la pantalla de carga.
+- `animateCanvas` (`frontend/src/lib/animatedCanvas.ts`) mueve los dos fondos: tamaño, cursor, pausas y movimiento reducido.
 - **Rendimiento:** 24 cuadros por segundo en reposo; se detiene si el menú está oculto (en el celular) o la pestaña no está a la vista.
 - **Accesibilidad:** con la opción "reducir movimiento" del sistema todo queda quieto y el módulo abierto se marca con un hexágono y un brillo fijos. Los dibujos están ocultos para lectores de pantalla.
 
 ## Pruebas
 
-`backend/tests/Feature/Tenancy/TenantBrandingTest.php`, `frontend/src/lib/branding.test.ts` y `frontend/src/lib/hexGrid.test.ts`.
+`backend/tests/Feature/Tenancy/TenantBrandingTest.php`, `frontend/src/lib/branding.test.ts`, `hexGrid.test.ts` y `constellation.test.ts`.

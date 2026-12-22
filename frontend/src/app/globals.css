@@ -193,7 +193,7 @@
 /*
  * "Assistant" look: rings around the logo, the hexagon of the active module and
  * a light that crosses the top bar on every page change. The moving hexagon
- * background is components/ui/HexField.tsx. All of it stops with reduced motion.
+ * background is components/ui/HexField.tsx and the login's is Constellation.tsx. All of it stops with reduced motion.
  */
 @keyframes core-spin {
   to {

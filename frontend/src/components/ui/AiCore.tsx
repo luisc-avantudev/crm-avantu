@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Rings of light turning around the logo, like an assistant at work: login and loading screens. Decorative. */
+/** Rings of light turning around the logo, like an assistant at work: loading screens. Decorative. */
 export function AiCore({ children, className = "size-40" }: { children: ReactNode; className?: string }) {
   return (
     <div className={`relative flex items-center justify-center text-accent-400 ${className}`}>
