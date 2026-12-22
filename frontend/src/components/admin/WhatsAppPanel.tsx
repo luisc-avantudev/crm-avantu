@@ -165,7 +165,20 @@ export function WhatsAppPanel({ tenant, onBusyChange, onChanged, onClose }: Tena
             </label>
             <label className="field">
               Número de cuenta
-              <input className="input font-mono" name="account_id" type="number" min="1" required defaultValue={saved?.account_id} />
+              <input
+                className="input font-mono"
+                name="account_id"
+                inputMode="numeric"
+                autoComplete="off"
+                pattern="0*[1-9][0-9]*"
+                title="Solo números, mayor que cero."
+                required
+                defaultValue={saved?.account_id}
+                onChange={(event) => {
+                  const digits = event.target.value.replace(/\D/g, "");
+                  if (digits !== event.target.value) event.target.value = digits;
+                }}
+              />
               <FieldError message={fieldError("account_id")} />
             </label>
             <label className="field sm:col-span-2">
