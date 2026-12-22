@@ -3,30 +3,30 @@
 @import "@fontsource-variable/fraunces";
 
 /*
- * Visual language shared with the other Avantu Tech products: dark blue
- * sidebar, white cards with rounded corners, serif display headings and a
- * cyan accent. Every color in the app comes from these tokens. A company can
- * replace the brand and accent ones with its own (src/lib/branding.ts).
+ * Visual language of rayocrm.com: night blue menu (brand-900 and 950) and the
+ * green of the logo, with white cards and serif display headings inside.
+ * Every color in the app comes from these tokens. A company can replace the
+ * brand and accent ones with its own (src/lib/branding.ts).
  */
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
 
-  --color-brand-50: #eef3fc;
-  --color-brand-100: #dbe6f9;
-  --color-brand-200: #b9cdf2;
-  --color-brand-300: #8eaee8;
-  --color-brand-400: #5b86d9;
-  --color-brand-500: #2f62c7;
-  --color-brand-600: #1c4bb0;
-  --color-brand-700: #153d94;
-  --color-brand-800: #10327c;
-  --color-brand-900: #0c2866;
-  --color-brand-950: #081b49;
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-300: #6ee7b7;
+  --color-brand-400: #34d399;
+  --color-brand-500: #10b981;
+  --color-brand-600: #05825e;
+  --color-brand-700: #05805d;
+  --color-brand-800: #047857;
+  --color-brand-900: #0b1120;
+  --color-brand-950: #060911;
 
-  --color-accent-300: #67e8f9;
-  --color-accent-400: #22d3ee;
-  --color-accent-500: #06b6d4;
+  --color-accent-300: #6ee7b7;
+  --color-accent-400: #34d399;
+  --color-accent-500: #10b981;
 
   --color-canvas: #f2f5fa;
   --color-line: #e3e8f0;
@@ -188,6 +188,104 @@
   .row-running > td {
     animation: none;
   }
+}
+
+/*
+ * "Assistant" look: rings around the logo, the hexagon of the active module and
+ * a light that crosses the top bar on every page change. The moving hexagon
+ * background is components/ui/HexField.tsx. All of it stops with reduced motion.
+ */
+@keyframes core-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes core-pulse {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+}
+
+@keyframes route-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+
+.core-spin,
+.core-spin-back,
+.core-spin-fast {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: core-spin 40s linear infinite;
+}
+
+.core-spin-back {
+  animation-duration: 16s;
+  animation-direction: reverse;
+}
+
+.core-spin-fast {
+  animation-duration: 9s;
+}
+
+.core-pulse {
+  animation: core-pulse 4s ease-in-out infinite;
+}
+
+.route-sweep {
+  @apply pointer-events-none absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-accent-500 to-transparent;
+  transform: translateX(-100%);
+  animation: route-sweep 0.9s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .core-spin,
+  .core-spin-back,
+  .core-spin-fast,
+  .core-pulse,
+  .route-sweep {
+    animation: none;
+  }
+}
+
+/*
+ * Light of the active module. It fades out before its own edges, so it never
+ * looks like a box, and it also marks the module when the background is still.
+ */
+.nav-glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.nav-glow::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.6rem 25% -0.6rem -0.75rem;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-accent-400) 24%, transparent), transparent);
+}
+
+.nav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-accent-400) 35%, transparent) transparent;
+}
+
+/* Form controls over the dark login. The inset shadow covers the pale fill browsers put on saved passwords. */
+.login-form .input {
+  @apply border-white/15 bg-white/5 text-white focus:border-accent-400 focus:ring-accent-400/20;
+  color-scheme: dark;
+}
+
+.login-form .input:autofill {
+  -webkit-text-fill-color: #fff;
+  caret-color: #fff;
+  box-shadow: inset 0 0 0 100px #111a2e;
 }
 
 /* Content of the email editor (campaigns): close to how mail clients show it. */

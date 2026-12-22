@@ -7,7 +7,7 @@
  * darkened until they reach the WCAG AA contrast (4.5:1), so a company can
  * pick a bright yellow and the app stays readable.
  */
-export const DEFAULT_COLOR = "#10327c";
+export const DEFAULT_COLOR = "#10b981";
 
 export type Branding = { color: string | null; logo_path: string | null };
 
@@ -90,22 +90,22 @@ function readable(color: Oklch, background: string): Oklch {
 
 export type Palette = Record<`--color-${"brand" | "accent"}-${number}`, string>;
 
-/** The product's own tokens, as in globals.css (a test keeps both equal). */
+/** The product's own tokens, as in globals.css (a test keeps both equal): the green and the night blue of rayocrm.com. */
 export const DEFAULT_PALETTE: Palette = {
-  "--color-brand-50": "#eef3fc",
-  "--color-brand-100": "#dbe6f9",
-  "--color-brand-200": "#b9cdf2",
-  "--color-brand-300": "#8eaee8",
-  "--color-brand-400": "#5b86d9",
-  "--color-brand-500": "#2f62c7",
-  "--color-brand-600": "#1c4bb0",
-  "--color-brand-700": "#153d94",
-  "--color-brand-800": "#10327c",
-  "--color-brand-900": "#0c2866",
-  "--color-brand-950": "#081b49",
-  "--color-accent-300": "#67e8f9",
-  "--color-accent-400": "#22d3ee",
-  "--color-accent-500": "#06b6d4",
+  "--color-brand-50": "#ecfdf5",
+  "--color-brand-100": "#d1fae5",
+  "--color-brand-200": "#a7f3d0",
+  "--color-brand-300": "#6ee7b7",
+  "--color-brand-400": "#34d399",
+  "--color-brand-500": "#10b981",
+  "--color-brand-600": "#05825e",
+  "--color-brand-700": "#05805d",
+  "--color-brand-800": "#047857",
+  "--color-brand-900": "#0b1120",
+  "--color-brand-950": "#060911",
+  "--color-accent-300": "#6ee7b7",
+  "--color-accent-400": "#34d399",
+  "--color-accent-500": "#10b981",
 };
 
 export function brandPalette(hex: string): Palette {

@@ -2,12 +2,15 @@
 
 import { KeyRound, Lock, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type CSSProperties, type FormEvent, useState } from "react";
 
 import { useBranding } from "@/components/BrandingProvider";
-import { BrandMark, BrandName, BrandTile, CompanyLogo } from "@/components/ui/Brand";
+import { AiCore } from "@/components/ui/AiCore";
+import { BrandMark, BrandName, CompanyLogo } from "@/components/ui/Brand";
 import { ActionButton } from "@/components/ui/feedback";
+import { HexField } from "@/components/ui/HexField";
 import { api, ApiError, errorMessage, tokenStore, unwrap } from "@/lib/api/client";
+import { DEFAULT_PALETTE } from "@/lib/branding";
 import { isAdminHost, rootDomain } from "@/lib/tenant";
 
 type Step = { kind: "password" } | { kind: "two-factor"; challenge: string; useRecovery: boolean };
@@ -67,43 +70,50 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-brand-950 via-brand-900 to-brand-700 p-12 text-white lg:flex lg:flex-col">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:22px_22px]"
-        />
-        <div aria-hidden="true" className="pointer-events-none absolute -right-32 -bottom-32 size-[420px] rounded-full bg-accent-400/20 blur-3xl" />
+    // The login always has the look of rayocrm.com; the company adds only its logo.
+    <main
+      className="relative isolate grid min-h-dvh overflow-hidden bg-gradient-to-br from-brand-950 via-brand-900 to-brand-950 text-white lg:grid-cols-[1.1fr_1fr]"
+      style={DEFAULT_PALETTE as CSSProperties}
+    >
+      <HexField radius={30} className="-z-10" />
 
-        <div className="relative flex items-center gap-3">
-          {logoUrl ? (
-            <CompanyLogo url={logoUrl} className="h-16 max-w-56 px-3 py-2" />
-          ) : (
-            <>
-              <BrandMark className="size-10" />
-              <BrandName onDark className="text-2xl" />
-            </>
-          )}
+      <section className="hidden flex-col p-12 lg:flex">
+        <div className="flex items-center gap-3">
+          <BrandMark className="size-10" />
+          <BrandName onDark className="text-2xl" />
         </div>
 
-        <div className="relative mt-auto max-w-md">
+        <div className="flex flex-1 items-center justify-center py-8">
+          <AiCore className="size-[min(38vh,22rem)]">
+            {logoUrl ? <CompanyLogo url={logoUrl} className="h-20 max-w-36 px-3 py-2" /> : <BrandMark className="size-[min(10vh,6rem)]" />}
+          </AiCore>
+        </div>
+
+        <div className="max-w-lg">
           <p className="text-xs font-bold tracking-[0.18em] text-accent-300 uppercase">Tu operación comercial, en un solo lugar</p>
-          <h2 className="mt-4 font-display text-5xl leading-[1.05] font-semibold">Clientes, ventas y recurrencia sin hojas sueltas.</h2>
-          <p className="mt-5 text-brand-100">Cada empresa con su espacio, sus permisos y su formato regional.</p>
+          <h2 className="mt-4 text-4xl leading-[1.1] font-extrabold tracking-tight xl:text-5xl">
+            Clientes, ventas y recurrencia{" "}
+            <span className="bg-gradient-to-r from-blue-400 via-cyan-300 to-accent-400 bg-clip-text text-transparent">sin hojas sueltas.</span>
+          </h2>
+          <p className="mt-5 text-slate-300">Cada empresa con su espacio, sus permisos y su formato regional.</p>
         </div>
       </section>
 
-      <section className="flex items-center justify-center bg-canvas p-6 sm:p-12">
+      <section className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <BrandTile />
-            {!logoUrl && <BrandName className="text-2xl" />}
+            {logoUrl ? (
+              <CompanyLogo url={logoUrl} className="h-14 max-w-48" />
+            ) : (
+              <>
+                <BrandMark className="size-12 shrink-0" />
+                <BrandName onDark className="text-2xl" />
+              </>
+            )}
           </div>
 
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-ink">
-            {step.kind === "password" ? "Bienvenido" : "Verificación"}
-          </h1>
-          <p className="mt-2 text-sm text-muted">
+          <h1 className="text-4xl font-extrabold tracking-tight">{step.kind === "password" ? "Bienvenido" : "Verificación"}</h1>
+          <p className="mt-2 text-sm text-slate-300">
             {step.kind === "password"
               ? "Ingresa con tu correo y contraseña."
               : step.useRecovery
@@ -111,30 +121,30 @@ export default function LoginPage() {
                 : "Escribe el código de 6 dígitos de tu aplicación de autenticación."}
           </p>
 
-          <form className="card mt-8 flex flex-col gap-5 p-6 sm:p-7" onSubmit={submit}>
+          <form className="login-form mt-8 flex flex-col gap-5 rounded-2xl border border-white/10 bg-brand-900/85 p-6 shadow-2xl shadow-black/40 sm:p-7" onSubmit={submit}>
             {step.kind === "password" ? (
               <>
-                <label className="field">
+                <label className="field text-white">
                   Correo
                   <span className="relative">
-                    <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                    <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                     <input className="input pl-9" name="email" type="email" autoComplete="username" required autoFocus />
                   </span>
                 </label>
-                <label className="field">
+                <label className="field text-white">
                   Contraseña
                   <span className="relative">
-                    <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                    <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                     <input className="input pl-9" name="password" type="password" autoComplete="current-password" required />
                   </span>
                 </label>
               </>
             ) : (
               <>
-                <label className="field">
+                <label className="field text-white">
                   {step.useRecovery ? "Código de recuperación" : "Código"}
                   <span className="relative">
-                    <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                    <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                     <input
                       key={step.useRecovery ? "recovery" : "code"}
                       className="input pl-9 font-mono tracking-[0.3em]"
@@ -148,7 +158,7 @@ export default function LoginPage() {
                 </label>
                 <button
                   type="button"
-                  className="self-start text-sm font-medium text-brand-600 hover:text-brand-800"
+                  className="self-start text-sm font-medium text-accent-300 hover:text-white"
                   onClick={() => setStep({ ...step, useRecovery: !step.useRecovery })}
                 >
                   {step.useRecovery ? "Usar el código de la aplicación" : "Usar un código de recuperación"}
@@ -157,7 +167,7 @@ export default function LoginPage() {
             )}
 
             {error && (
-              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/15 px-3 py-2 text-sm text-red-200">
                 {error}
               </p>
             )}
