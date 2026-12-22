@@ -23,7 +23,7 @@ Configuración → **Personalización**. Se elige el color (con el selector o es
 
 ## Fondo animado
 
-- `HexField` (`frontend/src/components/ui/HexField.tsx`) dibuja en un `canvas` los hexágonos del menú. Se abren y se iluminan al pasar el cursor, y los que quedan detrás del módulo abierto (`aria-current="page"`) siguen encendidos. Usa `accent-400`, así que toma el color de la empresa.
+- `HexField` (`frontend/src/components/ui/HexField.tsx`) dibuja en un `canvas` los hexágonos del menú y, encima, la misma red de puntos y líneas del ingreso. Se abren y se iluminan al pasar el cursor, y los que quedan detrás del módulo abierto (`aria-current="page"`) siguen encendidos. Usa `accent-400`, así que toma el color de la empresa.
 - `Constellation` dibuja en el ingreso una red de puntos y líneas con un hexágono que gira, hecho de las mismas formas. Los puntos cercanos se unen al cursor.
 - `AiCore` son los anillos que giran alrededor del logo en la pantalla de carga.
 - `animateCanvas` (`frontend/src/lib/animatedCanvas.ts`) mueve los dos fondos: tamaño, cursor, pausas y movimiento reducido.

@@ -1,15 +1,20 @@
 import type { Point } from "./hexGrid";
 
-/** Geometry of the network of dots and lines behind the login (components/ui/Constellation.tsx). */
+/** Network of dots and lines of the login (components/ui/Constellation.tsx) and the menu (HexField.tsx). */
 export type Star = Point & { vx: number; vy: number; size: number };
 
-export const LINK_DISTANCE = 140;
-const AREA_PER_STAR = 13000;
+/** How far two dots are still joined, and how much area each dot gets. */
+export type Network = { link: number; areaPerStar: number };
+
+export const LOGIN_NETWORK: Network = { link: 140, areaPerStar: 13000 };
+/** The menu is narrow: more dots, closer to each other. */
+export const MENU_NETWORK: Network = { link: 85, areaPerStar: 5200 };
+
 const MAX_STARS = 120;
 
 /** Dots spread over the area, each drifting its own way. */
-export function scatterStars(width: number, height: number, random: () => number = Math.random): Star[] {
-  const count = Math.min(MAX_STARS, Math.round((width * height) / AREA_PER_STAR));
+export function scatterStars(width: number, height: number, { areaPerStar }: Network, random: () => number = Math.random): Star[] {
+  const count = Math.min(MAX_STARS, Math.round((width * height) / areaPerStar));
   return Array.from({ length: count }, () => {
     const angle = random() * Math.PI * 2;
     const speed = 0.12 + random() * 0.25;
@@ -32,5 +37,37 @@ export function hexagon(center: Point, radius: number, angle: number, tilt = 1):
   return Array.from({ length: 6 }, (_, corner) => {
     const at = angle + (Math.PI / 3) * corner;
     return { x: center.x + Math.cos(at) * radius * tilt, y: center.y + Math.sin(at) * radius };
+  });
+}
+
+export function drawLine(context: CanvasRenderingContext2D, from: Point, to: Point, alpha: number): void {
+  context.globalAlpha = alpha;
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(to.x, to.y);
+  context.stroke();
+}
+
+export function drawDot(context: CanvasRenderingContext2D, at: Point, size: number, alpha: number): void {
+  context.globalAlpha = alpha;
+  context.beginPath();
+  context.arc(at.x, at.y, size, 0, Math.PI * 2);
+  context.fill();
+}
+
+/** Draws the dots, the lines between the close ones and the lines to the pointer. */
+export function drawNetwork(context: CanvasRenderingContext2D, stars: Star[], pointer: Point | null, { link }: Network): void {
+  const reach = link * 1.35;
+  context.lineWidth = 1;
+  stars.forEach((star, index) => {
+    for (let other = index + 1; other < stars.length; other++) {
+      const distance = Math.hypot(star.x - stars[other]!.x, star.y - stars[other]!.y);
+      if (distance < link) drawLine(context, star, stars[other]!, 0.4 * (1 - distance / link));
+    }
+    if (pointer) {
+      const distance = Math.hypot(star.x - pointer.x, star.y - pointer.y);
+      if (distance < reach) drawLine(context, star, pointer, 0.75 * (1 - distance / reach));
+    }
+    drawDot(context, star, star.size, 0.65);
   });
 }

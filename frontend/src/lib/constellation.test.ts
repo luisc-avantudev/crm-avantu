@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { driftStar, hexagon, scatterStars } from "./constellation";
+import { driftStar, hexagon, LOGIN_NETWORK, scatterStars } from "./constellation";
 
 describe("scatterStars", () => {
   it("fills the area without overloading big screens", () => {
-    expect(scatterStars(390, 844).length).toBe(25);
-    expect(scatterStars(3840, 2160).length).toBe(120);
-    expect(scatterStars(0, 0)).toEqual([]);
+    expect(scatterStars(390, 844, LOGIN_NETWORK).length).toBe(25);
+    expect(scatterStars(3840, 2160, LOGIN_NETWORK).length).toBe(120);
+    expect(scatterStars(0, 0, LOGIN_NETWORK)).toEqual([]);
   });
 });
 
 it("keeps the drifting dots inside the area", () => {
-  const stars = scatterStars(400, 300);
+  const stars = scatterStars(400, 300, LOGIN_NETWORK);
   for (let step = 0; step < 5000; step++) for (const star of stars) driftStar(star, 400, 300, 3);
   for (const star of stars) {
     expect(star.x).toBeGreaterThan(-2);

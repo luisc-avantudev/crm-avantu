@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { useBranding } from "@/components/BrandingProvider";
 import { animateCanvas } from "@/lib/animatedCanvas";
+import { drawNetwork, driftStar, MENU_NETWORK, scatterStars, type Star } from "@/lib/constellation";
 import { type HexCell, hexGrid, moveCell } from "@/lib/hexGrid";
 
 const CORNERS = Array.from({ length: 6 }, (_, corner) => {
@@ -17,8 +18,9 @@ const SPARK_EVERY_MS = 700;
  * Animated hexagon background of the menu. It fills its parent, which must be
  * `relative`, and goes behind the content: the hexagons open up and light
  * under the pointer, and the ones behind the parent's `aria-current="page"`
- * link stay lit, so the light travels to the module being opened. Takes the
- * accent color, so it follows the company's.
+ * link stay lit, so the light travels to the module being opened. The login's
+ * network of dots and lines drifts over them. Takes the accent color, so it
+ * follows the company's.
  */
 export function HexField({ radius = 15, className = "" }: { radius?: number; className?: string }) {
   const { color } = useBranding();
@@ -29,6 +31,8 @@ export function HexField({ radius = 15, className = "" }: { radius?: number; cla
     if (!canvas) return;
 
     let cells: HexCell[] = [];
+    let stars: Star[] = [];
+    let area = { width: 0, height: 0 };
     let lastSpark = 0;
     // The lit row behind the active link: `glow` fades it in and out.
     let row: { y: number; left: number; right: number } | null = null;
@@ -54,6 +58,8 @@ export function HexField({ radius = 15, className = "" }: { radius?: number; cla
     return animateCanvas(canvas, {
       resize(width, height) {
         cells = hexGrid(width, height, radius);
+        stars = scatterStars(width, height, MENU_NETWORK);
+        area = { width, height };
         row = null;
         glow = 0;
       },
@@ -65,6 +71,7 @@ export function HexField({ radius = 15, className = "" }: { radius?: number; cla
             if (spark) spark.heat = Math.max(spark.heat, 0.7);
           }
           for (const cell of cells) moveCell(cell, frame.pointer, radius * 5.5, radius * 0.75, frame.frames);
+          for (const star of stars) driftStar(star, area.width, area.height, frame.frames);
           followActive(frame.frames);
         }
 
@@ -90,9 +97,10 @@ export function HexField({ radius = 15, className = "" }: { radius?: number; cla
             context.globalAlpha = Math.min(0.26, fill);
             context.fill();
           }
-          context.globalAlpha = Math.min(0.75, 0.09 + 0.035 * wave + 0.4 * cell.heat + 0.45 * active);
+          context.globalAlpha = Math.min(0.75, 0.06 + 0.025 * wave + 0.4 * cell.heat + 0.45 * active);
           context.stroke();
         }
+        drawNetwork(context, stars, frame?.pointer ?? null, MENU_NETWORK);
       },
     });
   }, [radius, color]);

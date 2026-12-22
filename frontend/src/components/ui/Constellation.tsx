@@ -3,8 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { animateCanvas } from "@/lib/animatedCanvas";
-import { driftStar, hexagon, LINK_DISTANCE, scatterStars, type Star } from "@/lib/constellation";
-import type { Point } from "@/lib/hexGrid";
+import { drawDot, drawLine, drawNetwork, driftStar, hexagon, LOGIN_NETWORK, scatterStars, type Star } from "@/lib/constellation";
 
 /** Rings of the hexagon, from the outside in: size, turning speed (radians per second) and how strong its lines are. */
 const RINGS = [
@@ -12,8 +11,6 @@ const RINGS = [
   { size: 0.68, speed: -0.26, alpha: 0.65 },
   { size: 0.36, speed: 0.42, alpha: 0.9 },
 ] as const;
-
-const POINTER_REACH = 190;
 
 /**
  * Network of drifting dots joined by lines, for the login. It fills its
@@ -31,21 +28,6 @@ export function Constellation({ className = "" }: { className?: string }) {
     let stars: Star[] = [];
     let width = 0;
     let height = 0;
-
-    function line(context: CanvasRenderingContext2D, from: Point, to: Point, alpha: number) {
-      context.globalAlpha = alpha;
-      context.beginPath();
-      context.moveTo(from.x, from.y);
-      context.lineTo(to.x, to.y);
-      context.stroke();
-    }
-
-    function dot(context: CanvasRenderingContext2D, at: Point, size: number, alpha: number) {
-      context.globalAlpha = alpha;
-      context.beginPath();
-      context.arc(at.x, at.y, size, 0, Math.PI * 2);
-      context.fill();
-    }
 
     /** The hexagon: three rings turning against each other, tied by lines that reach the nearby dots. */
     function drawCore(context: CanvasRenderingContext2D, seconds: number) {
@@ -76,44 +58,33 @@ export function Constellation({ className = "" }: { className?: string }) {
         for (const outer of rings[ring]!) {
           for (const inner of rings[ring + 1]!) {
             const distance = Math.hypot(outer.x - inner.x, outer.y - inner.y);
-            if (distance < reach) line(context, outer, inner, 0.5 * (1 - distance / reach) + 0.08);
+            if (distance < reach) drawLine(context, outer, inner, 0.5 * (1 - distance / reach) + 0.08);
           }
         }
       }
-      for (const inner of rings[2]!) line(context, center, inner, 0.3);
+      for (const inner of rings[2]!) drawLine(context, center, inner, 0.3);
       for (const outer of rings[0]!) {
         for (const star of stars) {
           const distance = Math.hypot(outer.x - star.x, outer.y - star.y);
-          if (distance < LINK_DISTANCE) line(context, outer, star, 0.45 * (1 - distance / LINK_DISTANCE));
+          if (distance < LOGIN_NETWORK.link) drawLine(context, outer, star, 0.45 * (1 - distance / LOGIN_NETWORK.link));
         }
       }
 
-      rings.forEach((corners, index) => corners.forEach((corner) => dot(context, corner, index === 0 ? 4 : 2.8, 1)));
-      dot(context, center, 5 + Math.sin(seconds * 2), 1);
-      dot(context, center, 12 + 2 * Math.sin(seconds * 2), 0.18);
+      rings.forEach((corners, index) => corners.forEach((corner) => drawDot(context, corner, index === 0 ? 4 : 2.8, 1)));
+      drawDot(context, center, 5 + Math.sin(seconds * 2), 1);
+      drawDot(context, center, 12 + 2 * Math.sin(seconds * 2), 0.18);
     }
 
     return animateCanvas(canvas, {
       resize(nextWidth, nextHeight) {
         width = nextWidth;
         height = nextHeight;
-        stars = scatterStars(width, height);
+        stars = scatterStars(width, height, LOGIN_NETWORK);
       },
       draw(context, frame) {
         if (frame) for (const star of stars) driftStar(star, width, height, frame.frames);
 
-        context.lineWidth = 1;
-        stars.forEach((star, index) => {
-          for (let other = index + 1; other < stars.length; other++) {
-            const distance = Math.hypot(star.x - stars[other]!.x, star.y - stars[other]!.y);
-            if (distance < LINK_DISTANCE) line(context, star, stars[other]!, 0.4 * (1 - distance / LINK_DISTANCE));
-          }
-          if (frame?.pointer) {
-            const distance = Math.hypot(star.x - frame.pointer.x, star.y - frame.pointer.y);
-            if (distance < POINTER_REACH) line(context, star, frame.pointer, 0.75 * (1 - distance / POINTER_REACH));
-          }
-          dot(context, star, star.size, 0.65);
-        });
+        drawNetwork(context, stars, frame?.pointer ?? null, LOGIN_NETWORK);
         drawCore(context, frame ? frame.now / 1000 : 0);
       },
     });
