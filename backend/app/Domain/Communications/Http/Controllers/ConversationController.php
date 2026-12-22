@@ -30,14 +30,14 @@ class ConversationController extends Controller
         $data = $request->validate([
             'status' => ['nullable', Rule::in(['open', 'pending', 'snoozed', 'resolved', 'all'])],
             'search' => ['nullable', 'string', 'max:100'],
-            'assigned' => ['nullable', Rule::in(['me', 'none'])],
+            'assigned' => ['nullable', Rule::in(['any', 'none', 'me'])],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
         $result = $provider->conversations($data['status'] ?? 'open', $data['search'] ?? null, (int) ($data['page'] ?? 1), $data['assigned'] ?? null, $user);
 
         return response()->json([
             'data' => ConversationAccounts::attach($result['items']),
-            'meta' => ['total' => $result['total'], 'has_more' => $result['has_more'], ...$provider->describe()],
+            'meta' => ['total' => $result['total'], 'has_more' => $result['has_more'], 'counts' => $result['counts'], ...$provider->describe()],
         ]);
     }
 

@@ -24129,8 +24129,9 @@
                                 "null"
                             ],
                             "enum": [
-                                "me",
+                                "any",
                                 "none",
+                                "me",
                                 null
                             ]
                         }
@@ -24288,6 +24289,25 @@
                                                 },
                                                 "can_manage": {
                                                     "type": "boolean"
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "all": {
+                                                            "type": "integer"
+                                                        },
+                                                        "assigned": {
+                                                            "type": "integer"
+                                                        },
+                                                        "none": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "all",
+                                                        "assigned",
+                                                        "none"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -24297,7 +24317,8 @@
                                                 "phone",
                                                 "chatwoot_url",
                                                 "provider",
-                                                "can_manage"
+                                                "can_manage",
+                                                "counts"
                                             ]
                                         }
                                     },

@@ -259,7 +259,7 @@ Cada mensaje se guarda una sola vez (`whatsapp_messages.provider_message_id`). S
 - Lista, búsqueda (nombre, teléfono y texto), hilo, no leídos y cuenta del CRM por teléfono. Abrir el hilo lo marca como leído.
 - Responder con texto dentro de las 24 horas (`POST /messages`), con estado: enviando, enviado, entregado, leído o no entregado. Si Bridge no contesta, el mensaje queda como no entregado y nunca se reintenta solo.
 - Pasadas las 24 horas, **Responder con plantilla**: lista las plantillas aprobadas de la línea con sus variables llenas con los datos del cliente (los elegidos en Comunicaciones → Plantillas; si no hay, por el nombre corto de la variable). El agente puede cambiarlas y el hilo guarda el texto final. No se ofrecen plantillas con archivo en el encabezado, enlace variable en un botón o variables numeradas (`{{1}}`). Tampoco se le puede escribir así a quien retiró su consentimiento de WhatsApp.
-- Asignar un agente (cualquier usuario de la empresa), filtrar por "Asignadas a mí" o "Sin asignar", y resolver o reabrir. Un mensaje nuevo del cliente reabre la conversación con el mismo agente. Al retirar un usuario de la empresa, sus conversaciones quedan sin asignar.
+- Asignar un agente (cualquier usuario de la empresa), filtrar con las pestañas Todas, Asignadas (con "Solo las asignadas a mí") y Sin asignar, y resolver o reabrir. Un mensaje nuevo del cliente reabre la conversación con el mismo agente. Al retirar un usuario de la empresa, sus conversaciones quedan sin asignar.
 - Todo lo anterior necesita el permiso `accounts.manage` y queda en la auditoría. Con solo `accounts.view` se leen las conversaciones.
 - Un mensaje entrante con archivo se muestra como "Imagen", "Audio", etc., sin poder abrirlo.
 - Lo que envían las campañas y los recordatorios no aparece en el hilo.
@@ -279,6 +279,6 @@ Su OpenAPI (1.9.0) no describe estos puntos. Se programaron según la colección
 ### API
 
 - Superadministrador: `GET /api/admin/tenants/{tenant}/whatsapp/lines` y `PUT …/whatsapp` con `provider: bridge` y `phone_number_id`.
-- Empresa: los mismos `GET /api/conversations` y `GET|POST /api/conversations/{id}/messages`. Solo con Bridge: `assigned=me|none` en la lista, `PATCH /api/conversations/{id}` (`status`: open o resolved, `assigned_to`), `GET …/{id}/templates` y `POST …/{id}/template` (`template_id`, `values`).
+- Empresa: los mismos `GET /api/conversations` y `GET|POST /api/conversations/{id}/messages`. La lista acepta `assigned=any|none` y devuelve `meta.counts`. Solo con Bridge: `assigned=me` en la lista, `PATCH /api/conversations/{id}` (`status`: open o resolved, `assigned_to`), `GET …/{id}/templates` y `POST …/{id}/template` (`template_id`, `values`).
 
 Pruebas: `backend/tests/Feature/Crm/BridgeConversationsTest.php` y `BridgeConversationActionsTest.php` (Bridge simulado con `Http::fake`).
