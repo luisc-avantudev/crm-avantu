@@ -142,7 +142,7 @@ it('stores each message once and shows it with its CRM account', function () {
     $id = $list->json('data.0.id');
     ($this->api)()->getJson("/api/conversations/{$id}/messages")->assertOk()
         ->assertJsonPath('data.0.content', '¿Tienen Dog Chow?')->assertJsonPath('data.0.direction', 'incoming')
-        ->assertJsonPath('data.1.attachments', [['type' => 'image', 'url' => null]]);
+        ->assertJsonPath('data.1.attachments', [['type' => 'image', 'url' => null, 'name' => null]]);
     ($this->api)()->getJson('/api/conversations?search=dog')->assertJsonCount(1, 'data')->assertJsonPath('data.0.unread_count', 0);
     ($this->api)()->getJson('/api/conversations?search=%25')->assertJsonCount(0, 'data');
     ($this->api)()->getJson('/api/conversations?status=resolved')->assertJsonCount(0, 'data');

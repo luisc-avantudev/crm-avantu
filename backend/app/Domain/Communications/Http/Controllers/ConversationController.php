@@ -4,15 +4,19 @@ namespace App\Domain\Communications\Http\Controllers;
 
 use App\Domain\Communications\WhatsApp\ConversationAccounts;
 use App\Domain\Communications\WhatsApp\ConversationProvider;
+use App\Domain\Communications\WhatsApp\OutgoingFile;
 use App\Domain\Identity\Permissions;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Closure;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * WhatsApp conversations of the company's provider: read live from Chatwoot, or
@@ -61,7 +65,7 @@ class ConversationController extends Controller
         $provider = $this->provider($context, manage: true);
         $data = $request->validate(['content' => ['required', 'string', 'max:4096']], [], ['content' => 'mensaje']);
         $found = $provider->conversation($conversation);
-        abort_unless($found['can_reply'], 422, 'Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo permite escribirle con una plantilla aprobada.');
+        self::requireOpenWindow($found);
 
         $message = $provider->send($conversation, $data['content'], $user);
         // Chatwoot only knows the token's owner, so the audit log keeps who really wrote.
@@ -114,6 +118,41 @@ class ConversationController extends Controller
             ->log('Plantilla de WhatsApp enviada desde una conversación');
 
         return response()->json(['data' => $message], 201);
+    }
+
+    /** Sends the customer an image, document, audio or video, with an optional text. It leaves in the background. */
+    public function sendFile(Request $request, TenantContext $context, #[CurrentUser] User $user, int $conversation): JsonResponse
+    {
+        $provider = $this->provider($context, manage: true);
+        $request->validate([
+            'file' => ['bail', 'required', 'file', function (string $attribute, mixed $value, Closure $fail): void {
+                if ($value instanceof UploadedFile && ($problem = OutgoingFile::problem($value)) !== null) {
+                    $fail($problem);
+                }
+            }],
+            'caption' => ['nullable', 'string', 'max:1024'],
+        ], [], ['file' => 'archivo', 'caption' => 'texto']);
+        self::requireOpenWindow($provider->conversation($conversation));
+
+        /** @var UploadedFile $upload */
+        $upload = $request->file('file');
+        $file = OutgoingFile::from($upload);
+        $caption = $request->string('caption')->trim()->toString();
+        if ($file->kind === 'audio' && $caption !== '') {
+            throw ValidationException::withMessages(['caption' => 'WhatsApp no permite texto junto a un audio. Envíalo en otro mensaje.']);
+        }
+        $message = $provider->sendFile($conversation, $file, $caption === '' ? null : $caption, $user);
+        activity('conversations')->causedBy($user)->event('whatsapp_file')
+            ->withProperties(['conversation_id' => $conversation, 'message_id' => $message['id'], 'type' => $file->kind])
+            ->log('Archivo de WhatsApp enviado desde el CRM');
+
+        return response()->json(['data' => $message], 201);
+    }
+
+    /** @param array<string, mixed> $conversation */
+    private static function requireOpenWindow(array $conversation): void
+    {
+        abort_unless($conversation['can_reply'], 422, 'Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo permite escribirle con una plantilla aprobada.');
     }
 
     private function provider(TenantContext $context, bool $manage = false): ConversationProvider

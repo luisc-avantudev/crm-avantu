@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, ExternalLink, FileText, MessageCircle, Paperclip, RefreshCw, RotateCcw, Search, SendHorizontal } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, FileText, MessageCircle, Paperclip, RefreshCw, RotateCcw, Search, SendHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import {
   ASSIGNED_FILTERS,
   type Conversation,
   type ConversationMessage,
+  checkFile,
   CONVERSATION_STATUSES,
   CRM_CONVERSATION_STATUSES,
   contactLabel,
@@ -23,6 +24,7 @@ import {
   FILE_LABELS,
   mergeMessages,
   previewText,
+  SENDABLE_EXTENSIONS,
 } from "@/lib/conversations";
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
@@ -249,6 +251,9 @@ function ConversationThread({
   const [error, setError] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [draft, setDraft] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
+  const isAudio = file !== null && checkFile(file).kind === "audio";
   const sending = useAction();
   const updating = useAction();
   const [writingTemplate, setWritingTemplate] = useState(false);
@@ -302,16 +307,26 @@ function ConversationThread({
 
   async function send() {
     const content = draft.trim();
-    if (!content || sending.pending) return;
+    if ((!content && !file) || sending.pending) return;
     const ok = await sending.run(
       async () => {
-        const result = await requestApi<{ data: ConversationMessage }>(`/conversations/${id}/messages`, { method: "POST", body: JSON.stringify({ content }) });
+        const form = new FormData();
+        if (file) {
+          form.set("file", file);
+          if (content && !isAudio) form.set("caption", content);
+        }
+        const result = await requestApi<{ data: ConversationMessage }>(
+          `/conversations/${id}/${file ? "files" : "messages"}`,
+          { method: "POST", body: file ? form : JSON.stringify({ content }) },
+        );
         setMessages((current) => mergeMessages(current, [result.data]));
       },
-      { fallback: "No se pudo enviar el mensaje." },
+      { fallback: file ? "No se pudo enviar el archivo." : "No se pudo enviar el mensaje." },
     );
     if (ok) {
-      setDraft("");
+      // Text typed before choosing an audio stays: WhatsApp does not take it with the file.
+      if (!isAudio) setDraft("");
+      setFile(null);
       onChanged();
     }
   }
@@ -337,6 +352,14 @@ function ConversationThread({
   const agentOptions = [{ value: "", label: "Sin asignar" }, ...agents.map((agent) => ({ value: String(agent.id), label: agent.name }))];
   if (conversation?.assignee_id && !agents.some((agent) => agent.id === conversation.assignee_id)) {
     agentOptions.push({ value: String(conversation.assignee_id), label: conversation.assignee ?? "Otro agente" });
+  }
+
+  function pickFile(picked: File | undefined) {
+    if (filePicker.current) filePicker.current.value = "";
+    if (!picked) return;
+    const { error: problem } = checkFile(picked);
+    if (problem) toast.error(problem);
+    else setFile(picked);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -417,24 +440,56 @@ function ConversationThread({
         <footer className="border-t border-line p-3">
           {conversation.can_reply ? (
             <form
-              className="flex items-end gap-2"
+              className="flex flex-wrap items-end gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 void send();
               }}
             >
+              {file && (
+                <p className="flex w-full items-center gap-2 text-sm text-ink">
+                  <Paperclip className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{file.name}</span>
+                  {isAudio && <span className="shrink-0 text-xs text-muted">El audio se envía sin texto</span>}
+                  <button type="button" className="btn-ghost px-2 py-1" onClick={() => setFile(null)} disabled={sending.pending} aria-label="Quitar archivo">
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                </p>
+              )}
+              {manageable && (
+                <>
+                  <input
+                    ref={filePicker}
+                    type="file"
+                    className="hidden"
+                    accept={SENDABLE_EXTENSIONS}
+                    aria-label="Archivo para enviar"
+                    onChange={(event) => pickFile(event.target.files?.[0])}
+                  />
+                  <button
+                    type="button"
+                    className="btn-secondary px-3"
+                    onClick={() => filePicker.current?.click()}
+                    disabled={sending.pending}
+                    aria-label="Adjuntar archivo"
+                    title="Adjuntar archivo"
+                  >
+                    <Paperclip className="size-4" aria-hidden="true" />
+                  </button>
+                </>
+              )}
               <textarea
-                className="input max-h-40"
+                className="input max-h-40 min-w-0 flex-1"
                 rows={2}
                 maxLength={4096}
                 value={draft}
                 disabled={sending.pending}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Escribe una respuesta. Enter envía, Mayús + Enter baja de línea."
+                placeholder={file && !isAudio ? "Texto que acompaña el archivo (opcional)" : "Escribe una respuesta. Enter envía, Mayús + Enter baja de línea."}
                 aria-label="Respuesta"
               />
-              <ActionButton type="submit" pending={sending.pending} pendingLabel="Enviando…" disabled={!draft.trim()} icon={<SendHorizontal className="size-4" aria-hidden="true" />}>
+              <ActionButton type="submit" pending={sending.pending} pendingLabel="Enviando…" disabled={!draft.trim() && !file} icon={<SendHorizontal className="size-4" aria-hidden="true" />}>
                 Enviar
               </ActionButton>
             </form>
@@ -483,7 +538,7 @@ function Message({ message, time }: { message: ConversationMessage; time: string
           {message.private && <p className="text-xs font-semibold">Nota interna: el cliente no la ve</p>}
           {message.content && <p className="break-words whitespace-pre-wrap">{message.content}</p>}
           {message.attachments.map((file, index) => (
-            <Attachment key={file.url ?? index} file={file} />
+            <Attachment key={file.url ?? index} file={file} sent={outgoing} />
           ))}
           {!message.content && message.attachments.length === 0 && <p className="italic opacity-80">Mensaje sin texto que el CRM no puede mostrar.</p>}
         </div>
@@ -496,12 +551,13 @@ function Message({ message, time }: { message: ConversationMessage; time: string
   );
 }
 
-function Attachment({ file }: { file: ConversationMessage["attachments"][number] }) {
+function Attachment({ file, sent }: { file: ConversationMessage["attachments"][number]; sent: boolean }) {
   if (file.url === null) {
     return (
       <p className="inline-flex items-center gap-1.5 italic opacity-80">
         <Paperclip className="size-4" aria-hidden="true" />
-        {FILE_LABELS[file.type] ?? "Archivo"}. El CRM todavía no puede abrir este archivo
+        {file.name ?? FILE_LABELS[file.type] ?? "Archivo"}
+        {sent ? "" : ". El CRM todavía no puede abrir este archivo"}
       </p>
     );
   }
