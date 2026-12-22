@@ -14563,7 +14563,7 @@ export interface operations {
             query?: {
                 status?: "open" | "pending" | "snoozed" | "resolved" | "all" | null;
                 search?: string | null;
-                assigned?: "me" | "none" | null;
+                assigned?: "any" | "none" | "me" | null;
                 page?: number | null;
             };
             header: {
@@ -14609,6 +14609,11 @@ export interface operations {
                             chatwoot_url: string | null;
                             provider: string;
                             can_manage: boolean;
+                            counts: {
+                                all: number;
+                                assigned: number;
+                                none: number;
+                            };
                         };
                     };
                 };

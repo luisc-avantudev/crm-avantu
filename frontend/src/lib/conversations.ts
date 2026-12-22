@@ -39,10 +39,10 @@ export const CONVERSATION_STATUSES = [
 export const CRM_CONVERSATION_STATUSES = CONVERSATION_STATUSES.filter((status) => ["open", "resolved", "all"].includes(status.value));
 
 export const ASSIGNED_FILTERS = [
-  { value: "", label: "De todos los agentes" },
-  { value: "me", label: "Asignadas a mí" },
-  { value: "none", label: "Sin asignar" },
-];
+  { value: "", label: "Todas", count: "all" },
+  { value: "any", label: "Asignadas", count: "assigned" },
+  { value: "none", label: "Sin asignar", count: "none" },
+] as const;
 
 /** A template approved by Meta with its variables filled for one customer (GET /conversations/{id}/templates). */
 export type ReplyTemplate = {

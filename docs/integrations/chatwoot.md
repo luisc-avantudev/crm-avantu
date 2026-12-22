@@ -22,7 +22,7 @@ La coexistencia (el mismo número en el teléfono y en la plataforma) se configu
 
 ## Qué hace
 
-- **Conversaciones** (menú Trabajo): lista por estado, búsqueda en los mensajes, hilo con adjuntos y notas internas, y respuesta con texto. Leer necesita `accounts.view`; responder, `accounts.manage`.
+- **Conversaciones** (menú Trabajo): lista por estado y con pestañas Todas, Asignadas y Sin asignar, búsqueda en los mensajes, hilo con adjuntos y notas internas, y respuesta con texto. Leer necesita `accounts.view`; responder, `accounts.manage`.
 - Relaciona cada conversación con su cuenta por el teléfono de la cuenta o de uno de sus contactos.
 - Si pasaron las 24 horas de WhatsApp (`can_reply` de Chatwoot es falso), no deja responder: solo se puede con una plantilla aprobada, desde Chatwoot.
 - Cada respuesta queda en Auditoría con el usuario del CRM que la escribió (sin el texto).

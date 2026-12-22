@@ -28,11 +28,6 @@ final class BridgeConversations extends ConversationProvider
     public function conversations(string $status, ?string $search, int $page, ?string $assigned = null, ?User $viewer = null): array
     {
         $query = $this->query()->with('assignee:id,name');
-        match ($assigned) {
-            'me' => $query->where('assigned_to', $viewer?->id),
-            'none' => $query->whereNull('assigned_to'),
-            default => null,
-        };
         if ($search !== null && $search !== '') {
             $like = '%'.addcslashes($search, '\\%_').'%';
             $query->where(fn (Builder $where) => $where->where('contact_name', 'ilike', $like)->orWhere('contact_id', 'like', $like)
@@ -40,12 +35,21 @@ final class BridgeConversations extends ConversationProvider
         } elseif ($status !== 'all') {
             $query->where('status', $status);
         }
+        $all = (clone $query)->count();
+        $none = (clone $query)->whereNull('assigned_to')->count();
+        match ($assigned) {
+            'any' => $query->whereNotNull('assigned_to'),
+            'me' => $query->where('assigned_to', $viewer?->id),
+            'none' => $query->whereNull('assigned_to'),
+            default => null,
+        };
         $result = $query->orderByRaw('last_message_at desc nulls last')->orderByDesc('id')->paginate(self::CONVERSATIONS_PER_PAGE, page: $page);
 
         return [
             'items' => array_values(array_map(self::row(...), $result->items())),
             'total' => $result->total(),
             'has_more' => $result->hasMorePages(),
+            'counts' => ['all' => $all, 'assigned' => $all - $none, 'none' => $none],
         ];
     }
 

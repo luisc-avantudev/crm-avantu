@@ -27,7 +27,7 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
-type ListMeta = { total: number; has_more: boolean; inbox_name: string; phone: string | null; provider: string; chatwoot_url: string | null; can_manage: boolean };
+type ListMeta = { total: number; has_more: boolean; inbox_name: string; phone: string | null; provider: string; chatwoot_url: string | null; can_manage: boolean; counts: { all: number; assigned: number; none: number } };
 type Agent = { id: number; name: string };
 type Thread = { data: ConversationMessage[]; meta: { has_more: boolean; conversation: Conversation } };
 
@@ -40,7 +40,8 @@ function Conversations() {
   const [items, setItems] = useState<Conversation[] | null>(null);
   const [meta, setMeta] = useState<ListMeta | null>(null);
   const [status, setStatus] = useState("open");
-  const [assigned, setAssigned] = useState("");
+  const [assigned, setAssigned] = useState<"" | "any" | "none">("");
+  const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -53,7 +54,7 @@ function Conversations() {
       const current = ++request.current;
       if (!quiet) setLoading(true);
       const params = new URLSearchParams({ status, page: String(page) });
-      if (assigned) params.set("assigned", assigned);
+      if (assigned) params.set("assigned", assigned === "any" && onlyMine ? "me" : assigned);
       if (search) params.set("search", search);
       try {
         const result = await requestApi<{ data: Conversation[]; meta: ListMeta }>(`/conversations?${params}`);
@@ -67,7 +68,7 @@ function Conversations() {
         if (current === request.current) setLoading(false);
       }
     },
-    [status, assigned, search, page],
+    [status, assigned, onlyMine, search, page],
   );
 
   useEffect(() => {
@@ -112,6 +113,38 @@ function Conversations() {
         <div className="grid min-h-0 flex-1 lg:grid-cols-[22rem_1fr]">
           <div className={`flex min-h-0 flex-col border-line lg:border-r ${selected !== null ? "max-lg:hidden" : ""}`}>
             <div className="space-y-2 border-b border-line p-3">
+              <div role="group" aria-label="Asignación" className="flex gap-1 rounded-xl bg-canvas p-1">
+                {ASSIGNED_FILTERS.map((filter) => (
+                  <button
+                    key={filter.value}
+                    type="button"
+                    aria-pressed={assigned === filter.value}
+                    onClick={() => {
+                      setPage(1);
+                      setAssigned(filter.value);
+                    }}
+                    className={`flex-auto rounded-lg px-2 py-1.5 text-sm font-medium whitespace-nowrap transition ${
+                      assigned === filter.value ? "bg-white text-brand-700 shadow-sm" : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    {filter.label}
+                    {meta && <span className="ml-1.5 text-xs font-normal">{meta.counts[filter.count]}</span>}
+                  </button>
+                ))}
+              </div>
+              {assigned === "any" && meta?.can_manage && (
+                <label className="flex items-center gap-2 text-sm text-ink">
+                  <input
+                    type="checkbox"
+                    checked={onlyMine}
+                    onChange={(event) => {
+                      setPage(1);
+                      setOnlyMine(event.target.checked);
+                    }}
+                  />
+                  Solo las asignadas a mí
+                </label>
+              )}
               <Select
                 aria-label="Estado de las conversaciones"
                 value={status}
@@ -122,17 +155,6 @@ function Conversations() {
                 options={meta?.provider === "bridge" ? CRM_CONVERSATION_STATUSES : CONVERSATION_STATUSES}
                 disabled={search !== ""}
               />
-              {meta?.can_manage && (
-                <Select
-                  aria-label="Agente"
-                  value={assigned}
-                  onChange={(value) => {
-                    setPage(1);
-                    setAssigned(value);
-                  }}
-                  options={ASSIGNED_FILTERS}
-                />
-              )}
               <form className="flex gap-2" onSubmit={submitSearch} role="search">
                 <input className="input" type="search" name="search" placeholder="Buscar en los mensajes" aria-label="Buscar en los mensajes" maxLength={100} />
                 <button type="submit" className="btn-secondary px-3" aria-label="Buscar">

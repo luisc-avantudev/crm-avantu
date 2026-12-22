@@ -84,22 +84,38 @@ final class ChatwootClient
     /**
      * One page of an inbox's conversations, most recent first.
      *
-     * @return array{items: list<array<string, mixed>>, total: int, has_more: bool}
+     * @param  string|null  $assigned  `any` or `none`
+     * @return array{items: list<array<string, mixed>>, total: int, has_more: bool, counts: array{all: int, assigned: int, none: int}}
      */
-    public function conversations(int $inboxId, string $status, ?string $search, int $page): array
+    public function conversations(int $inboxId, string $status, ?string $search, int $page, ?string $assigned = null): array
     {
-        $query = ['inbox_id' => $inboxId, 'assignee_type' => 'all', 'status' => $status, 'page' => $page];
+        $type = match ($assigned) {
+            'any' => 'assigned',
+            'none' => 'unassigned',
+            default => 'all',
+        };
+        $query = ['inbox_id' => $inboxId, 'assignee_type' => $type, 'status' => $status, 'page' => $page];
         if ($search !== null && $search !== '') {
             $query['q'] = $search;
         }
         $data = $this->request('GET', '/conversations', ['query' => $query])['data'] ?? [];
         $rows = self::rows(is_array($data) ? ($data['payload'] ?? null) : null);
-        $total = (int) (is_array($data) ? ($data['meta']['all_count'] ?? 0) : 0);
+        // Chatwoot counts every group on each request, whichever one was asked for.
+        $meta = is_array($data) && is_array($data['meta'] ?? null) ? $data['meta'] : [];
+        $all = (int) ($meta['all_count'] ?? 0);
+        $none = (int) ($meta['unassigned_count'] ?? 0);
+        $counts = ['all' => $all, 'assigned' => (int) ($meta['assigned_count'] ?? max(0, $all - $none)), 'none' => $none];
+        $total = match ($assigned) {
+            'any' => $counts['assigned'],
+            'none' => $counts['none'],
+            default => $counts['all'],
+        };
 
         return [
             'items' => array_map(self::conversation(...), $rows),
             'total' => $total,
             'has_more' => $rows !== [] && $total > $page * self::CONVERSATIONS_PER_PAGE,
+            'counts' => $counts,
         ];
     }
 

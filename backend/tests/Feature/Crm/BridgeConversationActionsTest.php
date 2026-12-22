@@ -124,7 +124,9 @@ it('assigns, resolves and reopens a conversation', function () {
     ($this->api)()->patchJson($url, ['assigned_to' => $agent->id])->assertOk()
         ->assertJsonPath('data.assignee', $agent->name)->assertJsonPath('data.assignee_id', $agent->id)->assertJsonPath('data.status', 'open');
 
-    ($this->api)()->getJson('/api/conversations?assigned=none')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.can_manage', true);
+    ($this->api)()->getJson('/api/conversations?assigned=none')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.can_manage', true)
+        ->assertJsonPath('meta.counts', ['all' => 1, 'assigned' => 1, 'none' => 0]);
+    ($this->api)()->getJson('/api/conversations?assigned=any')->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 1);
     ($this->api)()->getJson('/api/conversations?assigned=me')->assertJsonCount(0, 'data');
     actingInTenant($agent, $this->tenant)->getJson('/api/conversations?assigned=me')->assertJsonCount(1, 'data');
 

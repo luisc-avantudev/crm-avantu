@@ -23,8 +23,8 @@ abstract class ConversationProvider
     }
 
     /**
-     * @param  string|null  $assigned  `me` or `none`; only when the CRM manages the conversations
-     * @return array{items: list<array<string, mixed>>, total: int, has_more: bool} most recent first
+     * @param  string|null  $assigned  `any` (someone answers it), `none` or `me` (only when the CRM manages the conversations)
+     * @return array{items: list<array<string, mixed>>, total: int, has_more: bool, counts: array{all: int, assigned: int, none: int}} most recent first; `counts` has the status and search applied
      */
     abstract public function conversations(string $status, ?string $search, int $page, ?string $assigned = null, ?User $viewer = null): array;
 

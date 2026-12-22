@@ -48,7 +48,7 @@ function fakeChatwoot(array $extra = []): void
         'https://chatwoot.example.com/api/v1/profile' => fn (HttpRequest $request) => $request->hasHeader('api-access-token', 'cw-secret-token-9876')
             ? Http::response(['access_token' => 'cw-secret-token-9876', 'accounts' => [['id' => 7, 'name' => 'Holanda Pets']]])
             : Http::response(['error' => 'Invalid Access Token'], 401),
-        CHATWOOT.'/conversations?*' => Http::response(['data' => ['meta' => ['all_count' => 30], 'payload' => [
+        CHATWOOT.'/conversations?*' => Http::response(['data' => ['meta' => ['mine_count' => 0, 'assigned_count' => 22, 'unassigned_count' => 8, 'all_count' => 30], 'payload' => [
             chatwootConversation(),
             chatwootConversation(['id' => 13, 'meta' => ['sender' => ['name' => 'Desconocido', 'phone_number' => '+573119998877']]]),
         ]]]),
@@ -205,4 +205,15 @@ it('answers clearly when Chatwoot is down', function () {
     fakeChatwoot([CHATWOOT.'/conversations?*' => Http::response('oops', 500)]);
     connectChatwoot($this);
     ($this->api)()->getJson('/api/conversations')->assertStatus(502)->assertJsonPath('message', 'Chatwoot respondió con un error (500).');
+});
+
+it('separates assigned and unassigned conversations with their counts', function () {
+    fakeChatwoot();
+    connectChatwoot($this);
+    ($this->api)()->getJson('/api/conversations?assigned=none')->assertOk()
+        ->assertJsonPath('meta.total', 8)->assertJsonPath('meta.has_more', false)->assertJsonPath('meta.counts', ['all' => 30, 'assigned' => 22, 'none' => 8]);
+    ($this->api)()->getJson('/api/conversations?assigned=any')->assertOk()->assertJsonPath('meta.total', 22);
+    foreach (['unassigned', 'assigned'] as $type) {
+        Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), "assignee_type={$type}"));
+    }
 });
