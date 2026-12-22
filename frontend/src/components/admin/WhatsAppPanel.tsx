@@ -13,10 +13,10 @@ import { useAction } from "@/lib/useAction";
 import { REGIONAL } from "./data";
 import { type TenantPanelProps, useReportBusy } from "./modals";
 
-type Provider = "none" | "chatwoot" | "own";
+type Provider = "none" | "chatwoot" | "bridge" | "own";
 
 type Connection = {
-  provider: "chatwoot" | null;
+  provider: "chatwoot" | "bridge" | null;
   chatwoot: {
     base_url: string;
     account_id: number;
@@ -26,28 +26,36 @@ type Connection = {
     phone: string | null;
     connected_at: string;
   } | null;
+  bridge: { phone_number_id: string; name: string; phone: string | null; connected_at: string; instant: boolean } | null;
 };
 
 type Inbox = { id: number; name: string; phone: string | null; is_whatsapp: boolean };
+type Line = { id: string; name: string | null; phone: string | null };
 
 const PROVIDERS: { value: Provider; label: string; description: string; soon?: boolean }[] = [
   { value: "none", label: "Ninguno", description: "La empresa no ve conversaciones de WhatsApp en el CRM." },
   { value: "chatwoot", label: "Chatwoot", description: "Usa la cuenta de Chatwoot de la empresa: varios agentes y el mismo número en el teléfono." },
+  { value: "bridge", label: "Bridge", description: "Usa la misma clave de Bridge de las campañas. Las conversaciones se guardan y se responden en el CRM." },
   { value: "own", label: "WhatsApp propio", description: "Conexión directa con Meta, sin Chatwoot. Aún no está desarrollada.", soon: true },
 ];
 
+const lineLabel = (line: Line) => [line.name, line.phone].filter(Boolean).join(" · ") || line.id;
 const inboxLabel = (inbox: Inbox) => `${inbox.name}${inbox.phone ? ` · ${inbox.phone}` : ""}${inbox.is_whatsapp ? "" : " (canal API)"}`;
 
 /**
  * Which service handles a company's WhatsApp conversations: only the platform
  * administrator chooses it. The CRM checks the access before saving; the token
- * is stored encrypted and never shown again.
+ * is stored encrypted and never shown again. Bridge needs no access of its own:
+ * it uses the key saved in the Bridge tab.
  */
 export function WhatsAppPanel({ tenant, onBusyChange, onChanged, onClose }: TenantPanelProps) {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [provider, setProvider] = useState<Provider>("none");
   const [inboxes, setInboxes] = useState<Inbox[] | null>(null);
   const [inbox, setInbox] = useState("");
+  const [lines, setLines] = useState<Line[] | null>(null);
+  const [linesError, setLinesError] = useState<string | null>(null);
+  const [line, setLine] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const testing = useAction();
   const saving = useAction();
@@ -55,15 +63,18 @@ export function WhatsAppPanel({ tenant, onBusyChange, onChanged, onClose }: Tena
   const busy = testing.pending || saving.pending;
   useReportBusy(busy, onBusyChange);
   const saved = connection?.chatwoot ?? null;
+  const savedLine = connection?.bridge ?? null;
 
   const load = useCallback(async () => {
     setConnection(null);
     setInboxes(null);
     setInbox("");
+    setLines(null);
     try {
       const result = (await requestApi<{ data: Connection }>(`/admin/tenants/${tenantId}/whatsapp`)).data;
       setConnection(result);
       setProvider(result.provider ?? "none");
+      setLine(result.bridge?.phone_number_id ?? "");
     } catch (caught) {
       toast.error(errorMessage(caught, "No se pudo cargar la conexión de WhatsApp."));
     }
@@ -73,6 +84,27 @@ export function WhatsAppPanel({ tenant, onBusyChange, onChanged, onClose }: Tena
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  // The lines of the saved Bridge key, once that option is open.
+  const needsLines = connection !== null && provider === "bridge" && lines === null;
+  useEffect(() => {
+    if (!needsLines) return;
+    let current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLinesError(null);
+    requestApi<{ data: Line[] }>(`/admin/tenants/${tenantId}/whatsapp/lines`)
+      .then(({ data }) => {
+        if (!current) return;
+        setLines(data);
+        setLine((chosen) => chosen || (data.length === 1 ? data[0]!.id : ""));
+      })
+      .catch((caught: unknown) => {
+        if (current) setLinesError(errorMessage(caught, "No se pudieron cargar las líneas de Bridge."));
+      });
+    return () => {
+      current = false;
+    };
+  }, [needsLines, tenantId]);
 
   function access() {
     const data = new FormData(form.current!);
@@ -110,10 +142,17 @@ export function WhatsAppPanel({ tenant, onBusyChange, onChanged, onClose }: Tena
           `/admin/tenants/${tenant.id}/whatsapp`,
           provider === "chatwoot"
             ? { method: "PUT", body: JSON.stringify({ provider, ...access(), inbox_id: Number(inbox) }) }
-            : { method: "DELETE" },
+            : provider === "bridge"
+              ? { method: "PUT", body: JSON.stringify({ provider, phone_number_id: line }) }
+              : { method: "DELETE" },
         );
       },
-      { success: provider === "chatwoot" ? `${tenant.name} quedó conectada con Chatwoot.` : `${tenant.name} quedó sin proveedor de WhatsApp.` },
+      {
+        success:
+          provider === "none"
+            ? `${tenant.name} quedó sin proveedor de WhatsApp.`
+            : `${tenant.name} quedó conectada con ${provider === "bridge" ? "Bridge" : "Chatwoot"}.`,
+      },
     );
     if (ok) {
       await Promise.all([load(), onChanged()]);
@@ -127,7 +166,7 @@ export function WhatsAppPanel({ tenant, onBusyChange, onChanged, onClose }: Tena
     <p className="text-sm text-muted">Cargando…</p>
   ) : (
     <form ref={form} className="flex flex-1 flex-col gap-5" onSubmit={save}>
-      <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Proveedor de WhatsApp">
+      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Proveedor de WhatsApp">
         {PROVIDERS.map((option) => (
           <button
             key={option.value}
@@ -209,6 +248,38 @@ export function WhatsAppPanel({ tenant, onBusyChange, onChanged, onClose }: Tena
         </>
       )}
 
+      {provider === "bridge" && (
+        <>
+          {savedLine && (
+            <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              Conectada a {lineLabel({ id: savedLine.phone_number_id, name: savedLine.name, phone: savedLine.phone })} desde el{" "}
+              {formatDate(savedLine.connected_at, { ...REGIONAL, currency: "COP" })}.{" "}
+              {savedLine.instant ? "Bridge avisa cada mensaje al instante." : "Los mensajes se consultan cada minuto, porque este CRM no tiene una dirección pública con HTTPS."}
+            </p>
+          )}
+          {linesError ? (
+            <p className="error-text">{linesError}</p>
+          ) : lines === null ? (
+            <p className="text-sm text-muted">Cargando las líneas de Bridge…</p>
+          ) : lines.length === 0 ? (
+            <p className="error-text">La clave de Bridge de la empresa no tiene líneas de WhatsApp autorizadas.</p>
+          ) : (
+            <label className="field">
+              Línea de WhatsApp
+              <Select value={line} onChange={setLine} placeholder="Elige una línea…" options={lines.map((item) => ({ value: item.id, label: lineLabel(item) }))} />
+              <span className="text-xs font-normal text-muted">
+                Se guardan los mensajes que lleguen desde que la conectas. El historial anterior y las conversaciones de Chatwoot no se copian.
+              </span>
+              <FieldError message={fieldError("phone_number_id")} />
+            </label>
+          )}
+        </>
+      )}
+
+      {provider === "none" && savedLine && (
+        <p className="text-sm text-muted">Al guardar, la empresa deja de ver y recibir conversaciones. Las campañas siguen saliendo por Bridge.</p>
+      )}
+
       {provider === "none" && saved && (
         <p className="text-sm text-muted">Al guardar se borra el token y la empresa deja de ver Conversaciones. En Chatwoot no cambia nada.</p>
       )}
@@ -223,7 +294,7 @@ export function WhatsAppPanel({ tenant, onBusyChange, onChanged, onClose }: Tena
               Probar y ver bandejas
             </ActionButton>
           ) : (
-            <ActionButton type="submit" pending={saving.pending} pendingLabel="Guardando…" disabled={provider === "chatwoot" ? !inbox : connection.provider === null}>
+            <ActionButton type="submit" pending={saving.pending} pendingLabel="Guardando…" disabled={provider === "chatwoot" ? !inbox : provider === "bridge" ? !line || !lines : connection.provider === null}>
               Guardar
             </ActionButton>
           )}

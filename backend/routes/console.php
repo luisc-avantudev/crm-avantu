@@ -9,6 +9,8 @@ use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeMessages;
 use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Campaigns\SyncCampaigns;
+use App\Domain\Communications\WhatsApp\BridgeLine;
+use App\Domain\Communications\WhatsApp\SyncBridgeConversations;
 use App\Domain\Demo\Actions\DeletePurchaseDemo;
 use App\Domain\Demo\Actions\LoadPurchaseDemo;
 use App\Domain\Demo\PurchaseDemoData;
@@ -82,6 +84,18 @@ Artisan::command('communications:bridge-sync', function (TenantContext $context)
     }
 })->purpose('Refresh the delivery status of journey WhatsApp messages sent through Bridge');
 Schedule::command('tenants:run communications:bridge-sync')->everyFiveMinutes()->withoutOverlapping(30)->onOneServer();
+
+Artisan::command('conversations:bridge-sync', function (TenantContext $context, SyncBridgeConversations $sync): void {
+    $tenant = $context->getOrFail();
+    $line = BridgeLine::of($tenant);
+    // With Bridge's notifications on, this only recovers the lost ones.
+    if ($line === null || ($line->webhookSecret !== null && now()->minute % 5 !== 0) || ! Feature::active('b2c')) {
+        return;
+    }
+    $result = $sync->handle($tenant, $line);
+    $this->info("Conversations through Bridge: {$result['received']} event(s), {$result['stored']} new.");
+})->purpose('Fetch the WhatsApp messages of companies that answer through Bridge');
+Schedule::command('tenants:run conversations:bridge-sync')->everyMinute()->withoutOverlapping(10)->onOneServer();
 
 Artisan::command('integrations:check-stock', function (CheckStockAlerts $check): void {
     if (Feature::active('b2c')) {

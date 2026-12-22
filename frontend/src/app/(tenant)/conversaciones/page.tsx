@@ -15,18 +15,20 @@ import {
   type Conversation,
   type ConversationMessage,
   CONVERSATION_STATUSES,
+  CRM_CONVERSATION_STATUSES,
   contactLabel,
   DELIVERY_LABELS,
+  FILE_LABELS,
   mergeMessages,
   previewText,
 } from "@/lib/conversations";
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
-type ListMeta = { total: number; has_more: boolean; inbox_name: string; phone: string | null; chatwoot_url: string };
+type ListMeta = { total: number; has_more: boolean; inbox_name: string; phone: string | null; provider: string; chatwoot_url: string | null };
 type Thread = { data: ConversationMessage[]; meta: { has_more: boolean; conversation: Conversation } };
 
-/** How often the open screen asks for news (there is no push from Chatwoot yet). */
+/** How often the open screen asks for news (nothing is pushed to the browser yet). */
 const LIST_REFRESH_MS = 30_000;
 const THREAD_REFRESH_MS = 10_000;
 
@@ -82,14 +84,14 @@ function Conversations() {
     <div className="screen-fit space-y-6">
       <PageHeader
         title="Conversaciones"
-        description={meta ? `Mensajes de WhatsApp en Chatwoot · ${meta.inbox_name}${meta.phone ? ` · ${meta.phone}` : ""}` : "Mensajes de WhatsApp de la empresa en Chatwoot."}
+        description={meta ? `Mensajes de WhatsApp${meta.provider === "chatwoot" ? " en Chatwoot" : ""} · ${meta.inbox_name}${meta.phone ? ` · ${meta.phone}` : ""}` : "Mensajes de WhatsApp de la empresa."}
         actions={
           <>
             <button type="button" className="btn-secondary" onClick={() => void load()} disabled={loading}>
               <RefreshCw className="size-4" aria-hidden="true" />
               Actualizar
             </button>
-            {meta && (
+            {meta?.chatwoot_url && (
               <a className="btn-secondary" href={meta.chatwoot_url} target="_blank" rel="noreferrer">
                 <ExternalLink className="size-4" aria-hidden="true" />
                 Abrir Chatwoot
@@ -112,7 +114,7 @@ function Conversations() {
                   setPage(1);
                   setStatus(value);
                 }}
-                options={CONVERSATION_STATUSES}
+                options={meta?.provider === "bridge" ? CRM_CONVERSATION_STATUSES : CONVERSATION_STATUSES}
                 disabled={search !== ""}
               />
               <form className="flex gap-2" onSubmit={submitSearch} role="search">
@@ -335,7 +337,7 @@ function ConversationThread({ id, onBack, onSent }: { id: number; onBack: () => 
             </form>
           ) : (
             <p className="text-sm text-muted">
-              Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo permite escribirle con una plantilla aprobada, desde Chatwoot.
+              Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo permite escribirle con una plantilla aprobada.
             </p>
           )}
         </footer>
@@ -358,10 +360,10 @@ function Message({ message, time }: { message: ConversationMessage; time: string
         <div className={`space-y-2 rounded-xl px-3.5 py-2 text-sm ${tone}`}>
           {message.private && <p className="text-xs font-semibold">Nota interna: el cliente no la ve</p>}
           {message.content && <p className="break-words whitespace-pre-wrap">{message.content}</p>}
-          {message.attachments.map((file) => (
-            <Attachment key={file.url} file={file} />
+          {message.attachments.map((file, index) => (
+            <Attachment key={file.url ?? index} file={file} />
           ))}
-          {!message.content && message.attachments.length === 0 && <p className="italic opacity-80">Mensaje sin texto. Ábrelo en Chatwoot.</p>}
+          {!message.content && message.attachments.length === 0 && <p className="italic opacity-80">Mensaje sin texto que el CRM no puede mostrar.</p>}
         </div>
         <p className={`mt-1 text-xs ${failed ? "text-red-700" : "text-muted"} ${outgoing ? "text-right" : ""}`}>
           {[outgoing ? message.sender : null, time, outgoing && !message.private && message.status ? DELIVERY_LABELS[message.status] : null].filter(Boolean).join(" · ")}
@@ -373,6 +375,14 @@ function Message({ message, time }: { message: ConversationMessage; time: string
 }
 
 function Attachment({ file }: { file: ConversationMessage["attachments"][number] }) {
+  if (file.url === null) {
+    return (
+      <p className="inline-flex items-center gap-1.5 italic opacity-80">
+        <Paperclip className="size-4" aria-hidden="true" />
+        {FILE_LABELS[file.type] ?? "Archivo"}. El CRM todavía no puede abrir este archivo
+      </p>
+    );
+  }
   if (file.type === "image") {
     return (
       <a href={file.url} target="_blank" rel="noreferrer">

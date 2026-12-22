@@ -31,6 +31,7 @@ use App\Domain\Billing\Http\Controllers\BillingController;
 use App\Domain\Billing\Http\Controllers\BillingWebhookController;
 use App\Domain\Communications\Http\Controllers\AudienceController;
 use App\Domain\Communications\Http\Controllers\BridgeConnectionController;
+use App\Domain\Communications\Http\Controllers\BridgeConversationWebhookController;
 use App\Domain\Communications\Http\Controllers\BridgeSmtpProfileController;
 use App\Domain\Communications\Http\Controllers\BridgeTemplateController;
 use App\Domain\Communications\Http\Controllers\BridgeWebhookController;
@@ -94,6 +95,8 @@ Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookControll
 
 // Campaign events from Bridge (signed with X-Avantu-Signature). See docs/integrations/bridge.md.
 Route::post('webhooks/bridge/{tenantSlug}', BridgeWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
+// WhatsApp messages and delivery statuses from Bridge, when the company answers through it.
+Route::post('webhooks/bridge/{tenantSlug}/messages', BridgeConversationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
 
 // Payment confirmations from the subscription billing gateway (signed). See docs/billing.md.
 Route::post('webhooks/billing', BillingWebhookController::class)->middleware('throttle:webhooks');
@@ -385,6 +388,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('tenants/{tenant}/bridge', [TenantBridgeController::class, 'destroy']);
         Route::get('tenants/{tenant}/whatsapp', [TenantWhatsAppController::class, 'show']);
         Route::post('tenants/{tenant}/whatsapp/inboxes', [TenantWhatsAppController::class, 'inboxes'])->middleware('throttle:20,1');
+        Route::get('tenants/{tenant}/whatsapp/lines', [TenantWhatsAppController::class, 'lines'])->middleware('throttle:20,1');
         Route::put('tenants/{tenant}/whatsapp', [TenantWhatsAppController::class, 'update'])->middleware('throttle:20,1');
         Route::delete('tenants/{tenant}/whatsapp', [TenantWhatsAppController::class, 'destroy']);
         Route::get('tenants/{tenant}/domain', [TenantDomainController::class, 'show']);

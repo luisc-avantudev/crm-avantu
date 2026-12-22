@@ -2465,7 +2465,7 @@ export interface paths {
         /** The latest messages of a conversation, or the ones before `before`, oldest first */
         get: operations["conversation.messages"];
         put?: never;
-        /** Replies to the customer. Chatwoot shows it as sent by the user who owns the token */
+        /** Replies to the customer with text */
         post: operations["conversation.reply"];
         delete?: never;
         options?: never;
@@ -2582,7 +2582,7 @@ export interface paths {
         get: operations["tenantWhatsApp.show"];
         put: operations["tenantWhatsApp.update"];
         post?: never;
-        /** Leaves the company without a provider and forgets the token. Chatwoot is not touched */
+        /** Leaves the company without a provider and forgets the token. Chatwoot and the Bridge key are not touched */
         delete: operations["tenantWhatsApp.destroy"];
         options?: never;
         head?: never;
@@ -2600,6 +2600,23 @@ export interface paths {
         put?: never;
         /** Tests the access and lists the inboxes to choose from. Saves nothing */
         post: operations["tenantWhatsApp.inboxes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/whatsapp/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The WhatsApp lines of the company's saved Bridge key, to choose the one it answers */
+        get: operations["tenantWhatsApp.lines"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2885,6 +2902,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["communications.bridgeWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/bridge/{tenantSlug}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** WhatsApp messages and delivery statuses from Bridge */
+        post: operations["conversations.bridgeWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14519,7 +14553,8 @@ export interface operations {
                             has_more: boolean;
                             inbox_name: string;
                             phone: string | null;
-                            chatwoot_url: string;
+                            chatwoot_url: string | null;
+                            provider: string;
                         };
                     };
                 };
@@ -14563,7 +14598,7 @@ export interface operations {
                             created_at: string | null;
                             attachments: {
                                 type: string;
-                                url: string;
+                                url: string | null;
                             }[];
                         }[];
                         meta: {
@@ -14634,7 +14669,7 @@ export interface operations {
                             created_at: string | null;
                             attachments: {
                                 type: string;
-                                url: string;
+                                url: string | null;
                             }[];
                         };
                     };
@@ -15020,6 +15055,14 @@ export interface operations {
                                 phone: string | null;
                                 connected_at: string;
                             } | null;
+                            bridge: {
+                                phone_number_id: string;
+                                name: string;
+                                phone: string | null;
+                                connected_at: string;
+                                /** @description Bridge notifies each message; otherwise the CRM asks every minute. */
+                                instant: boolean;
+                            } | null;
                         };
                     };
                 };
@@ -15048,6 +15091,10 @@ export interface operations {
                     account_id: number;
                     token?: string | null;
                     inbox_id: number;
+                } | {
+                    /** @enum {string} */
+                    provider: "bridge";
+                    phone_number_id: string;
                 };
             };
         };
@@ -15068,6 +15115,14 @@ export interface operations {
                                 inbox_name: string;
                                 phone: string | null;
                                 connected_at: string;
+                            } | null;
+                            bridge: {
+                                phone_number_id: string;
+                                name: string;
+                                phone: string | null;
+                                connected_at: string;
+                                /** @description Bridge notifies each message; otherwise the CRM asks every minute. */
+                                instant: boolean;
                             } | null;
                         };
                     };
@@ -15106,6 +15161,14 @@ export interface operations {
                                 inbox_name: string;
                                 phone: string | null;
                                 connected_at: string;
+                            } | null;
+                            bridge: {
+                                phone_number_id: string;
+                                name: string;
+                                phone: string | null;
+                                connected_at: string;
+                                /** @description Bridge notifies each message; otherwise the CRM asks every minute. */
+                                instant: boolean;
                             } | null;
                         };
                     };
@@ -15154,6 +15217,36 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "tenantWhatsApp.lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: string;
+                            name: string | null;
+                            phone: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
         };
     };
     "bridgeTemplate.index": {
@@ -16192,6 +16285,69 @@ export interface operations {
         };
     };
     "communications.bridgeWebhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description An error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example
+                         */
+                        message: string;
+                    };
+                };
+            };
+            /** @description An error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Error overview.
+                         * @example
+                         */
+                        message: string;
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "conversations.bridgeWebhook": {
         parameters: {
             query?: never;
             header?: never;

@@ -9,11 +9,14 @@ use App\Domain\Tenancy\Models\Tenant;
  * tenants.settings.whatsapp (the whole settings column is encrypted). Only the
  * platform administrator chooses it. The access token is never sent back.
  *
- * It is separate from Bridge, which sends campaigns and journey reminders.
+ * An instance is a Chatwoot connection. When the provider is Bridge, the line is
+ * in BridgeLine and the key is the one campaigns already use (BridgeSettings).
  */
 final readonly class WhatsAppSettings
 {
     public const CHATWOOT = 'chatwoot';
+
+    public const BRIDGE = 'bridge';
 
     /** Avantu's own inbox over Meta's Cloud API: offered as "coming soon", not selectable yet. */
     public const OWN = 'own';
@@ -28,7 +31,7 @@ final readonly class WhatsAppSettings
         public string $connectedAt,
     ) {}
 
-    /** The company's connection, or null when no provider was chosen. */
+    /** The company's Chatwoot connection, or null when it uses another provider or none. */
     public static function of(Tenant $tenant): ?self
     {
         $settings = $tenant->settings['whatsapp'] ?? null;
@@ -48,10 +51,14 @@ final readonly class WhatsAppSettings
         );
     }
 
-    /** @return string|null `chatwoot`, or null when the company has no provider */
+    /** @return string|null `chatwoot`, `bridge`, or null when the company has no provider */
     public static function providerOf(Tenant $tenant): ?string
     {
-        return self::of($tenant) === null ? null : self::CHATWOOT;
+        return match (true) {
+            self::of($tenant) !== null => self::CHATWOOT,
+            BridgeLine::of($tenant) !== null => self::BRIDGE,
+            default => null,
+        };
     }
 
     public static function save(Tenant $tenant, ?self $settings): void
@@ -73,11 +80,13 @@ final readonly class WhatsAppSettings
         $tenant->save();
     }
 
-    /** @return array<string, mixed> what the superadmin sees: never the token itself */
-    public static function toAdminArray(?self $settings): array
+    /** @return array<string, mixed> what the superadmin sees: never the token or the secret */
+    public static function toAdminArray(Tenant $tenant): array
     {
+        $settings = self::of($tenant);
+
         return [
-            'provider' => $settings === null ? null : self::CHATWOOT,
+            'provider' => self::providerOf($tenant),
             'chatwoot' => $settings === null ? null : [
                 'base_url' => $settings->baseUrl,
                 'account_id' => $settings->accountId,
@@ -87,6 +96,7 @@ final readonly class WhatsAppSettings
                 'phone' => $settings->phone,
                 'connected_at' => $settings->connectedAt,
             ],
+            'bridge' => BridgeLine::of($tenant)?->toAdminArray(),
         ];
     }
 

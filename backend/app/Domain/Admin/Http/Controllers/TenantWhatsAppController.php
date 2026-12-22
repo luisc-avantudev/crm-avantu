@@ -2,6 +2,9 @@
 
 namespace App\Domain\Admin\Http\Controllers;
 
+use App\Domain\Communications\Bridge\BridgeClient;
+use App\Domain\Communications\Bridge\BridgeSettings;
+use App\Domain\Communications\WhatsApp\BridgeLineConnection;
 use App\Domain\Communications\WhatsApp\ChatwootClient;
 use App\Domain\Communications\WhatsApp\ChatwootError;
 use App\Domain\Communications\WhatsApp\WhatsAppSettings;
@@ -16,16 +19,18 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Superadmin: which service handles a company's WhatsApp conversations. The
- * connection is checked against Chatwoot before saving; the token is stored
- * encrypted and never returned.
+ * connection is checked against Chatwoot or Bridge before saving; the token is
+ * stored encrypted and never returned. Bridge uses the key the company already has.
  *
  * @tags Superadmin
  */
 class TenantWhatsAppController extends Controller
 {
+    public function __construct(private readonly BridgeLineConnection $bridge) {}
+
     public function show(Tenant $tenant): JsonResponse
     {
-        return response()->json(['data' => WhatsAppSettings::toAdminArray(WhatsAppSettings::of($tenant))]);
+        return response()->json(['data' => WhatsAppSettings::toAdminArray($tenant)]);
     }
 
     /** Tests the access and lists the inboxes to choose from. Saves nothing. */
@@ -36,10 +41,25 @@ class TenantWhatsAppController extends Controller
         return response()->json(['data' => $this->availableInboxes($data, $this->token($data, $tenant))]);
     }
 
+    /** The WhatsApp lines of the company's saved Bridge key, to choose the one it answers. */
+    public function lines(Tenant $tenant): JsonResponse
+    {
+        return response()->json(['data' => array_map(
+            fn (array $number): array => ['id' => $number['id'], 'name' => $number['name'], 'phone' => $number['phone']],
+            BridgeClient::forSettings(BridgeSettings::of($tenant))->numbers(),
+        )]);
+    }
+
     public function update(Request $request, Tenant $tenant): JsonResponse
     {
+        $provider = $request->validate(['provider' => ['required', Rule::in([WhatsAppSettings::CHATWOOT, WhatsAppSettings::BRIDGE])]])['provider'];
+        if ($provider === WhatsAppSettings::BRIDGE) {
+            $line = $request->validate(['phone_number_id' => ['required', 'string', 'max:60']], [], ['phone_number_id' => 'línea']);
+            $this->bridge->connect($tenant, $line['phone_number_id']);
+
+            return response()->json(['data' => WhatsAppSettings::toAdminArray($tenant)]);
+        }
         $data = $request->validate([
-            'provider' => ['required', Rule::in([WhatsAppSettings::CHATWOOT])],
             ...$this->accessRules(),
             'inbox_id' => ['required', 'integer', 'min:1'],
         ], [], $this->names());
@@ -57,17 +77,19 @@ class TenantWhatsAppController extends Controller
             phone: $inbox['phone'],
             connectedAt: now()->toIso8601String(),
         );
+        $this->bridge->release($tenant);
         WhatsAppSettings::save($tenant, $settings);
 
-        return response()->json(['data' => WhatsAppSettings::toAdminArray($settings)]);
+        return response()->json(['data' => WhatsAppSettings::toAdminArray($tenant)]);
     }
 
-    /** Leaves the company without a provider and forgets the token. Chatwoot is not touched. */
+    /** Leaves the company without a provider and forgets the token. Chatwoot and the Bridge key are not touched. */
     public function destroy(Tenant $tenant): JsonResponse
     {
+        $this->bridge->release($tenant);
         WhatsAppSettings::save($tenant, null);
 
-        return response()->json(['data' => WhatsAppSettings::toAdminArray(null)]);
+        return response()->json(['data' => WhatsAppSettings::toAdminArray($tenant)]);
     }
 
     /**
