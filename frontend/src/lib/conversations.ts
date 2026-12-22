@@ -21,7 +21,8 @@ export type ConversationMessage = {
   error: string | null;
   sender: string | null;
   created_at: string | null;
-  attachments: { type: string; url: string }[];
+  /** Without an address the CRM only knows that a file came (Bridge cannot download them yet). */
+  attachments: { type: string; url: string | null }[];
 };
 
 export const CONVERSATION_STATUSES = [
@@ -32,7 +33,12 @@ export const CONVERSATION_STATUSES = [
   { value: "all", label: "Todas" },
 ];
 
-export const DELIVERY_LABELS: Record<string, string> = { sent: "Enviado", delivered: "Entregado", read: "Leído", failed: "No se entregó" };
+/** Conversations kept in the CRM (Bridge) are only open or resolved. */
+export const CRM_CONVERSATION_STATUSES = CONVERSATION_STATUSES.filter((status) => ["open", "resolved", "all"].includes(status.value));
+
+export const FILE_LABELS: Record<string, string> = { image: "Imagen", sticker: "Sticker", audio: "Audio", video: "Video", document: "Documento" };
+
+export const DELIVERY_LABELS: Record<string, string> = { queued: "Enviando", sent: "Enviado", delivered: "Entregado", read: "Leído", failed: "No se entregó" };
 
 export function contactLabel(conversation: Pick<Conversation, "contact_name" | "contact_phone">): string {
   return conversation.contact_name ?? conversation.contact_phone ?? "Contacto sin nombre";

@@ -24256,6 +24256,12 @@
                                                     ]
                                                 },
                                                 "chatwoot_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider": {
                                                     "type": "string"
                                                 }
                                             },
@@ -24264,7 +24270,8 @@
                                                 "has_more",
                                                 "inbox_name",
                                                 "phone",
-                                                "chatwoot_url"
+                                                "chatwoot_url",
+                                                "provider"
                                             ]
                                         }
                                     },
@@ -24392,7 +24399,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "url": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -24542,7 +24552,7 @@
             },
             "post": {
                 "operationId": "conversation.reply",
-                "summary": "Replies to the customer. Chatwoot shows it as sent by the user who owns the token",
+                "summary": "Replies to the customer with text",
                 "tags": [
                     "Conversaciones",
                     "Conversation"
@@ -24649,7 +24659,10 @@
                                                                 "type": "string"
                                                             },
                                                             "url": {
-                                                                "type": "string"
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -25464,11 +25477,46 @@
                                                         "phone",
                                                         "connected_at"
                                                     ]
+                                                },
+                                                "bridge": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "phone_number_id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "phone": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "connected_at": {
+                                                            "type": "string"
+                                                        },
+                                                        "instant": {
+                                                            "type": "boolean",
+                                                            "description": "Bridge notifies each message; otherwise the CRM asks every minute."
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "phone_number_id",
+                                                        "name",
+                                                        "phone",
+                                                        "connected_at",
+                                                        "instant"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "provider",
-                                                "chatwoot"
+                                                "chatwoot",
+                                                "bridge"
                                             ]
                                         }
                                     },
@@ -25509,41 +25557,64 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "provider": {
-                                        "type": "string",
-                                        "enum": [
-                                            "chatwoot"
+                                "anyOf": [
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "provider": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "chatwoot"
+                                                ]
+                                            },
+                                            "base_url": {
+                                                "type": "string",
+                                                "format": "uri",
+                                                "maxLength": 255
+                                            },
+                                            "account_id": {
+                                                "type": "integer",
+                                                "minimum": 1
+                                            },
+                                            "token": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "pattern": "^\\S+$",
+                                                "maxLength": 512
+                                            },
+                                            "inbox_id": {
+                                                "type": "integer",
+                                                "minimum": 1
+                                            }
+                                        },
+                                        "required": [
+                                            "provider",
+                                            "base_url",
+                                            "account_id",
+                                            "inbox_id"
                                         ]
                                     },
-                                    "base_url": {
-                                        "type": "string",
-                                        "format": "uri",
-                                        "maxLength": 255
-                                    },
-                                    "account_id": {
-                                        "type": "integer",
-                                        "minimum": 1
-                                    },
-                                    "token": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
-                                        "pattern": "^\\S+$",
-                                        "maxLength": 512
-                                    },
-                                    "inbox_id": {
-                                        "type": "integer",
-                                        "minimum": 1
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "provider": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "bridge"
+                                                ]
+                                            },
+                                            "phone_number_id": {
+                                                "type": "string",
+                                                "maxLength": 60
+                                            }
+                                        },
+                                        "required": [
+                                            "provider",
+                                            "phone_number_id"
+                                        ]
                                     }
-                                },
-                                "required": [
-                                    "provider",
-                                    "base_url",
-                                    "account_id",
-                                    "inbox_id"
                                 ]
                             }
                         }
@@ -25606,11 +25677,46 @@
                                                         "phone",
                                                         "connected_at"
                                                     ]
+                                                },
+                                                "bridge": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "phone_number_id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "phone": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "connected_at": {
+                                                            "type": "string"
+                                                        },
+                                                        "instant": {
+                                                            "type": "boolean",
+                                                            "description": "Bridge notifies each message; otherwise the CRM asks every minute."
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "phone_number_id",
+                                                        "name",
+                                                        "phone",
+                                                        "connected_at",
+                                                        "instant"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "provider",
-                                                "chatwoot"
+                                                "chatwoot",
+                                                "bridge"
                                             ]
                                         }
                                     },
@@ -25634,7 +25740,7 @@
             },
             "delete": {
                 "operationId": "tenantWhatsApp.destroy",
-                "summary": "Leaves the company without a provider and forgets the token. Chatwoot is not touched",
+                "summary": "Leaves the company without a provider and forgets the token. Chatwoot and the Bridge key are not touched",
                 "tags": [
                     "Superadmin",
                     "TenantWhatsApp"
@@ -25707,11 +25813,46 @@
                                                         "phone",
                                                         "connected_at"
                                                     ]
+                                                },
+                                                "bridge": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "phone_number_id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "phone": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "connected_at": {
+                                                            "type": "string"
+                                                        },
+                                                        "instant": {
+                                                            "type": "boolean",
+                                                            "description": "Bridge notifies each message; otherwise the CRM asks every minute."
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "phone_number_id",
+                                                        "name",
+                                                        "phone",
+                                                        "connected_at",
+                                                        "instant"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "provider",
-                                                "chatwoot"
+                                                "chatwoot",
+                                                "bridge"
                                             ]
                                         }
                                     },
@@ -25830,6 +25971,78 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/tenants/{tenant}/whatsapp/lines": {
+            "get": {
+                "operationId": "tenantWhatsApp.lines",
+                "summary": "The WhatsApp lines of the company's saved Bridge key, to choose the one it answers",
+                "tags": [
+                    "Superadmin",
+                    "TenantWhatsApp"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "description": "The tenant ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "phone": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "name",
+                                                    "phone"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -28401,6 +28614,101 @@
                         }
                     }
                 }
+            }
+        },
+        "/webhooks/bridge/{tenantSlug}/messages": {
+            "post": {
+                "operationId": "conversations.bridgeWebhook",
+                "tags": [
+                    "Conversaciones",
+                    "BridgeConversationWebhook"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenantSlug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview.",
+                                            "examples": [
+                                                ""
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "summary": "WhatsApp messages and delivery statuses from Bridge"
             }
         },
         "/communications/bridge/webhook": {

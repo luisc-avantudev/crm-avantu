@@ -232,7 +232,7 @@ Los puertos de Docker se cambian en un `.env` en la raíz (ver `.env.example`). 
 
 ### Tareas programadas
 
-`backend/routes/console.php` define las tareas del `scheduler` (todas por empresa con `tenants:run`): recálculo de objetos personalizados (01:50), ciclos y puntajes (02:00), analítica (02:30), tareas de la bandeja (06:00), oportunidades B2B (06:15), recordatorios de recorridos (06:30), stock cada hora, sincronización de eSuite, campañas y Bridge cada 5 minutos, y `billing:run` (05:00). Después de cambiar código PHP reinicia `worker` y `scheduler`.
+`backend/routes/console.php` define las tareas del `scheduler` (todas por empresa con `tenants:run`): recálculo de objetos personalizados (01:50), ciclos y puntajes (02:00), analítica (02:30), tareas de la bandeja (06:00), oportunidades B2B (06:15), recordatorios de recorridos (06:30), stock cada hora, sincronización de eSuite, campañas y Bridge cada 5 minutos, conversaciones por Bridge cada minuto, y `billing:run` (05:00). Después de cambiar código PHP reinicia `worker` y `scheduler`.
 
 ### Pruebas y calidad
 
@@ -554,7 +554,7 @@ interface MessagingChannel  { public function send(OutboundMessage $msg): SendRe
   - Más adelante: registrarse como Tech Provider de Meta y ofrecer Embedded Signup.
 - **SMS:** proveedor y remitente por tenant.
 - **Email:** dominio propio por tenant con SPF y DKIM.
-- **Conversaciones de WhatsApp (diciembre de 2026):** el superadministrador elige por empresa quién atiende sus conversaciones: ninguno, Chatwoot o, más adelante, un desarrollo propio con Meta. El CRM las lee en vivo y no las guarda. Bridge sigue enviando campañas y recordatorios. Detalle en [docs/integrations/chatwoot.md](docs/integrations/chatwoot.md).
+- **Conversaciones de WhatsApp (diciembre de 2026):** el superadministrador elige por empresa quién atiende sus conversaciones: ninguno, Chatwoot, Bridge o, más adelante, un desarrollo propio con Meta. Con Chatwoot el CRM las lee en vivo y no las guarda; con Bridge las guarda y usa la misma clave de las campañas. Detalle en [docs/integrations/chatwoot.md](docs/integrations/chatwoot.md) y [docs/integrations/bridge.md](docs/integrations/bridge.md).
 - **Campañas por Bridge (diciembre de 2026):** las campañas masivas de WhatsApp, correo y SMS se envían por Bridge (Avantu Integration Hub). Cada empresa guarda su propia clave API, que la identifica en Bridge; el CRM arma la población y guarda una copia sincronizada de los resultados. Detalle y avance por fases en [docs/integrations/bridge.md](docs/integrations/bridge.md).
 
 ---

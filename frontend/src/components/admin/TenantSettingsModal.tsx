@@ -64,7 +64,7 @@ export function TenantSettingsModal({
     {
       value: "whatsapp",
       label: "WhatsApp",
-      description: "Elige con qué servicio atiende la empresa sus conversaciones de WhatsApp. Las campañas y los recordatorios siguen saliendo por Bridge.",
+      description: "Elige con qué servicio atiende la empresa sus conversaciones de WhatsApp. Las campañas y los recordatorios siempre salen por Bridge.",
       render: (props) => <WhatsAppPanel {...props} />,
     },
     {

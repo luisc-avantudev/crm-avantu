@@ -235,3 +235,48 @@ Los recordatorios de los recorridos con canal WhatsApp salen por Bridge cuando l
 ## Pendiente
 
 - Confirmar con Bridge los nombres de los estados por destinatario y la forma de `data` en los eventos (se aplican de forma tolerante), y los estados de `GET /messages/{id}`.
+
+## Conversaciones de WhatsApp (construida la primera parte)
+
+Bridge no trae una bandeja: entrega cada mensaje y envía las respuestas. El CRM guarda las conversaciones y las muestra en la misma pantalla **Conversaciones** que usa [Chatwoot](chatwoot.md) (`ConversationProvider` elige de dónde leer).
+
+### Conectar una empresa
+
+1. Empresas → Configurar → Bridge: guarda la clave (la misma de las campañas).
+2. Empresas → Configurar → WhatsApp: elige **Bridge**, la línea y guarda.
+
+La clave necesita `numbers:read`, `messages:send`, `events:read` y `events:subscribe`. Mientras la empresa converse por Bridge, la clave no se puede quitar; al cambiarla, la nueva debe tener la misma línea.
+
+### Cómo llegan los mensajes
+
+- **Al instante:** al conectar, el CRM crea en Bridge una suscripción (`POST /event-subscriptions`, eventos `message` y `status`) hacia `/api/webhooks/bridge/{empresa}/messages`. Solo si `APP_URL` es pública y HTTPS.
+- **Consulta periódica:** `conversations:bridge-sync` lee `GET /events` cada minuto si no hay suscripción (por ejemplo, en un equipo local) y cada 5 minutos si la hay, para recuperar avisos perdidos.
+
+Cada mensaje se guarda una sola vez (`whatsapp_messages.provider_message_id`). Solo hay mensajes desde que se conecta la línea.
+
+### Qué hace
+
+- Lista, búsqueda (nombre, teléfono y texto), hilo, no leídos y cuenta del CRM por teléfono. Abrir el hilo lo marca como leído.
+- Responder con texto dentro de las 24 horas (`POST /messages`), con estado: enviando, enviado, entregado, leído o no entregado. Si Bridge no contesta, el mensaje queda como no entregado y nunca se reintenta solo.
+- Un mensaje entrante con archivo se muestra como "Imagen", "Audio", etc., sin poder abrirlo.
+- Lo que envían las campañas y los recordatorios no aparece en el hilo.
+
+### Por confirmar con Bridge
+
+Su OpenAPI (1.9.0) no describe estos puntos. Se programaron según la colección Postman de Bridge y el otro CRM de Avantu, y se leen de forma tolerante (`IngestBridgeEvent`):
+
+- La forma del evento `message` y `status`, y la del resultado de `GET /events`.
+- La firma: HMAC-SHA256 del cuerpo, sin marca de tiempo (la de campañas sí la lleva; se aceptan las dos).
+- Si con coexistencia llegan los mensajes enviados desde el celular. Si llegan con `direction: outbound` o desde el número de la línea, se guardan como enviados por la empresa.
+
+### Pendiente
+
+- Responder con plantilla pasadas las 24 horas, asignar agente y resolver.
+- Abrir y enviar archivos y notas de voz (Bridge no documenta cómo descargarlos) e historial de coexistencia.
+
+### API
+
+- Superadministrador: `GET /api/admin/tenants/{tenant}/whatsapp/lines` y `PUT …/whatsapp` con `provider: bridge` y `phone_number_id`.
+- Empresa: los mismos `GET /api/conversations` y `GET|POST /api/conversations/{id}/messages`.
+
+Pruebas: `backend/tests/Feature/Crm/BridgeConversationsTest.php` (Bridge simulado con `Http::fake`).

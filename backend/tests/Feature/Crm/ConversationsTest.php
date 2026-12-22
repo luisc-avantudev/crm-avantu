@@ -72,7 +72,7 @@ function connectChatwoot(object $test, int $inbox = 3): void
 
 it('lets the superadmin test the access and choose an inbox without leaking credentials', function () {
     fakeChatwoot();
-    ($this->admin)()->getJson($this->url)->assertOk()->assertJsonPath('data', ['provider' => null, 'chatwoot' => null]);
+    ($this->admin)()->getJson($this->url)->assertOk()->assertJsonPath('data', ['provider' => null, 'chatwoot' => null, 'bridge' => null]);
 
     ($this->admin)()->postJson("{$this->url}/inboxes", [...$this->access, 'token' => 'wrong'])
         ->assertJsonValidationErrors(['token' => 'no reconoce este token']);
