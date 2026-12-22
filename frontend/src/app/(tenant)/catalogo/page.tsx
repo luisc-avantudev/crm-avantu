@@ -5,13 +5,14 @@ import { type FormEvent, Suspense, useCallback, useEffect, useState } from "reac
 
 import { ProductSelect } from "@/components/catalog/ProductSelect";
 import { RequirePermission } from "@/components/RequirePermission";
-import { useCan } from "@/components/session";
+import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, LoadingOverlay, SkeletonRows } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Pager } from "@/components/ui/Pager";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
+import { formatMoney } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
 type Product = {
@@ -26,6 +27,8 @@ type Product = {
   reminder_days: number | null;
   substitute_group: string | null;
   is_active: boolean;
+  /** Synced from the source system; `price` includes tax. */
+  attributes: { price?: number | null };
 };
 type PriceItem = { product_id: number; product_name: string; sku: string | null; unit_price: string };
 type PriceList = {
@@ -65,6 +68,7 @@ const statusOptions = [
 
 function CatalogScreen() {
   const canManage = useCan("accounts.manage");
+  const { tenant } = useTenantSession();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [productMeta, setProductMeta] = useState<Page<Product>["meta"]>();
   const [facets, setFacets] = useState<Facets>({ categories: [], brands: [] });
@@ -308,6 +312,7 @@ function CatalogScreen() {
                   <th>SKU</th>
                   <th>Categoría</th>
                   <th>Marca / presentación</th>
+                  <th>Precio (con IVA)</th>
                   <th>Recurrencia</th>
                   <th>Ciclo / aviso</th>
                   <th>Sustitutos</th>
@@ -315,7 +320,7 @@ function CatalogScreen() {
                 </tr>
               </thead>
               <tbody>
-                {products === null && <SkeletonRows columns={canManage ? 8 : 7} />}
+                {products === null && <SkeletonRows columns={canManage ? 9 : 8} />}
                 {products?.map((product) => (
                   <tr key={product.id}>
                     <td className="font-medium">
@@ -325,6 +330,9 @@ function CatalogScreen() {
                     <td>{product.sku || "—"}</td>
                     <td>{product.category || "—"}</td>
                     <td>{[product.brand, product.presentation].filter(Boolean).join(" · ") || "—"}</td>
+                    <td className="whitespace-nowrap">
+                      {typeof product.attributes.price === "number" ? formatMoney(product.attributes.price, tenant) : "—"}
+                    </td>
                     <td>{recurrence.find((item) => item.value === product.recurrence_type)?.label ?? product.recurrence_type}</td>
                     <td>{product.cycle_days ? `${product.cycle_days} d / ${product.reminder_days ?? 0} d antes` : "—"}</td>
                     <td>{product.substitute_group || "—"}</td>
@@ -344,7 +352,7 @@ function CatalogScreen() {
                 ))}
                 {products?.length === 0 && (
                   <tr>
-                    <td colSpan={canManage ? 8 : 7} className="py-8">
+                    <td colSpan={canManage ? 9 : 8} className="py-8">
                       {hasFilters ? (
                         <EmptyState
                           icon={<Box className="size-6" aria-hidden="true" />}
