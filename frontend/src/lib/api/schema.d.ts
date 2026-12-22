@@ -2438,6 +2438,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of conversations, most recent first, each with its CRM account when the phone matches */
+        get: operations["conversation.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/conversations/{conversation}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest messages of a conversation, or the ones before `before`, oldest first */
+        get: operations["conversation.messages"];
+        put?: never;
+        /** Replies to the customer. Chatwoot shows it as sent by the user who owns the token */
+        post: operations["conversation.reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/communications/bridge": {
         parameters: {
             query?: never;
@@ -2532,6 +2567,40 @@ export interface paths {
         put: operations["tenantBridge.update"];
         post?: never;
         delete: operations["tenantBridge.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tenantWhatsApp.show"];
+        put: operations["tenantWhatsApp.update"];
+        post?: never;
+        /** Leaves the company without a provider and forgets the token. Chatwoot is not touched */
+        delete: operations["tenantWhatsApp.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/whatsapp/inboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tests the access and lists the inboxes to choose from. Saves nothing */
+        post: operations["tenantWhatsApp.inboxes"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3039,6 +3108,8 @@ export interface components {
             /** @description The company's own domain (e.g. crm.laholandapets.com); it serves the company only once verified. */
             custom_domain: string | null;
             custom_domain_verified: boolean;
+            /** @description Service that handles the company's WhatsApp conversations (`chatwoot`), or null. */
+            whatsapp_provider: string | null;
             industry_pack: string | null;
             pack_applied_at: string | null;
             trial_ends_at: string | null;
@@ -14402,6 +14473,178 @@ export interface operations {
             };
         };
     };
+    "conversation.index": {
+        parameters: {
+            query?: {
+                status?: "open" | "pending" | "snoozed" | "resolved" | "all" | null;
+                search?: string | null;
+                page?: number | null;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            status: string;
+                            contact_name: string | null;
+                            contact_phone: string | null;
+                            assignee: string | null;
+                            unread_count: number;
+                            can_reply: boolean;
+                            last_activity_at: string | null;
+                            last_message: {
+                                content: string;
+                                direction: string;
+                                has_attachments: boolean;
+                            } | null;
+                            account: {
+                                id: number;
+                                name: string;
+                            } | null;
+                        }[];
+                        meta: {
+                            total: number;
+                            has_more: boolean;
+                            inbox_name: string;
+                            phone: string | null;
+                            chatwoot_url: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "conversation.messages": {
+        parameters: {
+            query?: {
+                before?: number | null;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                conversation: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            content: string | null;
+                            /** @enum {string} */
+                            direction: "incoming" | "outgoing" | "activity";
+                            private: boolean;
+                            status: string | null;
+                            error: string | null;
+                            sender: string | null;
+                            created_at: string | null;
+                            attachments: {
+                                type: string;
+                                url: string;
+                            }[];
+                        }[];
+                        meta: {
+                            has_more: boolean;
+                            conversation: {
+                                id: number;
+                                status: string;
+                                contact_name: string | null;
+                                contact_phone: string | null;
+                                assignee: string | null;
+                                unread_count: number;
+                                can_reply: boolean;
+                                last_activity_at: string | null;
+                                last_message: {
+                                    content: string;
+                                    direction: string;
+                                    has_attachments: boolean;
+                                } | null;
+                                account: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "conversation.reply": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                conversation: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            content: string | null;
+                            /** @enum {string} */
+                            direction: "incoming" | "outgoing" | "activity";
+                            private: boolean;
+                            status: string | null;
+                            error: string | null;
+                            sender: string | null;
+                            created_at: string | null;
+                            attachments: {
+                                type: string;
+                                url: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "bridgeConnection.show": {
         parameters: {
             query?: never;
@@ -14746,6 +14989,171 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "tenantWhatsApp.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            provider: string | null;
+                            chatwoot: {
+                                base_url: string;
+                                account_id: number;
+                                token_hint: string;
+                                inbox_id: number;
+                                inbox_name: string;
+                                phone: string | null;
+                                connected_at: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "tenantWhatsApp.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "chatwoot";
+                    /** Format: uri */
+                    base_url: string;
+                    account_id: number;
+                    token?: string | null;
+                    inbox_id: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            provider: string | null;
+                            chatwoot: {
+                                base_url: string;
+                                account_id: number;
+                                token_hint: string;
+                                inbox_id: number;
+                                inbox_name: string;
+                                phone: string | null;
+                                connected_at: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "tenantWhatsApp.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            provider: string | null;
+                            chatwoot: {
+                                base_url: string;
+                                account_id: number;
+                                token_hint: string;
+                                inbox_id: number;
+                                inbox_name: string;
+                                phone: string | null;
+                                connected_at: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "tenantWhatsApp.inboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tenant ID */
+                tenant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uri */
+                    base_url: string;
+                    account_id: number;
+                    token?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            name: string;
+                            phone: string | null;
+                            is_whatsapp: boolean;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "bridgeTemplate.index": {

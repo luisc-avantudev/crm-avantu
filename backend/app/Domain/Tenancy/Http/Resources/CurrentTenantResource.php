@@ -3,6 +3,7 @@
 namespace App\Domain\Tenancy\Http\Resources;
 
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Communications\WhatsApp\WhatsAppSettings;
 use App\Domain\Identity\Permissions;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Plans;
@@ -39,8 +40,15 @@ class CurrentTenantResource extends JsonResource
             'timezone' => $this->timezone,
             /** BCP 47, e.g. es-CO */
             'locale' => $this->locale,
-            /** @var array<string, bool> */
-            'features' => collect($modules)->mapWithKeys(fn (string $module) => [$module => Feature::active($module)])->all(),
+            /**
+             * Active modules, plus `conversations`: whether the platform connected a WhatsApp provider.
+             *
+             * @var array<string, bool>
+             */
+            'features' => [
+                ...collect($modules)->mapWithKeys(fn (string $module) => [$module => Feature::active($module)])->all(),
+                'conversations' => WhatsAppSettings::providerOf($this->resource) !== null,
+            ],
             /** @var list<string> */
             'permissions' => $user->is_superadmin
                 ? Permissions::all()

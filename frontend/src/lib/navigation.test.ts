@@ -20,6 +20,8 @@ describe("visibleNavItems", () => {
     expect(labels(["accounts.view"], { b2b: false })).not.toContain("Oportunidades");
     expect(labels(["accounts.view"], { b2c: true })).toContain("Bandeja comercial");
     expect(labels(["accounts.view"], { b2c: false })).not.toContain("Bandeja comercial");
+    expect(labels(["accounts.view"], { conversations: true })).toContain("Conversaciones");
+    expect(labels(["accounts.view"], {})).not.toContain("Conversaciones");
   });
 });
 

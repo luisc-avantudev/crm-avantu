@@ -145,6 +145,7 @@ crm-avantu/
 | [docs/clientes/holanda-pets.md](docs/clientes/holanda-pets.md) | Primer cliente: requerimientos y configuración |
 | [docs/commercial-inbox.md](docs/commercial-inbox.md) | Bandeja comercial de asesores |
 | [docs/communications.md](docs/communications.md) | Plantillas, recorridos, consentimiento y envíos |
+| [docs/integrations/chatwoot.md](docs/integrations/chatwoot.md) | Conversaciones de WhatsApp con Chatwoot y selector de proveedor por empresa |
 | [docs/integrations/bridge.md](docs/integrations/bridge.md) | Campañas por Bridge (WhatsApp, correo, SMS) |
 | [docs/formularios.md](docs/formularios.md) | Formularios con enlace personal |
 | [docs/dominio-propio.md](docs/dominio-propio.md) | Dominio propio por empresa (DNS, Nginx, certificado) |
@@ -553,6 +554,7 @@ interface MessagingChannel  { public function send(OutboundMessage $msg): SendRe
   - Más adelante: registrarse como Tech Provider de Meta y ofrecer Embedded Signup.
 - **SMS:** proveedor y remitente por tenant.
 - **Email:** dominio propio por tenant con SPF y DKIM.
+- **Conversaciones de WhatsApp (diciembre de 2026):** el superadministrador elige por empresa quién atiende sus conversaciones: ninguno, Chatwoot o, más adelante, un desarrollo propio con Meta. El CRM las lee en vivo y no las guarda. Bridge sigue enviando campañas y recordatorios. Detalle en [docs/integrations/chatwoot.md](docs/integrations/chatwoot.md).
 - **Campañas por Bridge (diciembre de 2026):** las campañas masivas de WhatsApp, correo y SMS se envían por Bridge (Avantu Integration Hub). Cada empresa guarda su propia clave API, que la identifica en Bridge; el CRM arma la población y guarda una copia sincronizada de los resultados. Detalle y avance por fases en [docs/integrations/bridge.md](docs/integrations/bridge.md).
 
 ---

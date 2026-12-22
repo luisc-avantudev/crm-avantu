@@ -27,7 +27,8 @@ export type NavIcon =
   | "billing"
   | "onboarding"
   | "packs"
-  | "forms";
+  | "forms"
+  | "conversations";
 
 export type NavItem = {
   href: string;
@@ -58,6 +59,7 @@ export const TENANT_NAV: readonly NavItem[] = [
   { href: "/inteligencia", label: "Inteligencia de compra", section: "Módulos", icon: "analytics", permission: "accounts.view", feature: "b2c" },
   { href: "/segmentos", label: "Segmentos", section: "Módulos", icon: "users", permission: "accounts.view", feature: "b2c" },
   { href: "/bandeja-comercial", label: "Bandeja comercial", section: "Trabajo", icon: "sales", permission: "accounts.view", feature: "b2c" },
+  { href: "/conversaciones", label: "Conversaciones", section: "Trabajo", icon: "conversations", permission: "accounts.view", feature: "conversations" },
   { href: "/comunicaciones", label: "Comunicaciones", section: "Módulos", icon: "orders", permission: "accounts.view", feature: "b2c" },
   { href: "/recompra", label: "Recompra e inventario", section: "Módulos", icon: "repurchase", permission: "accounts.view", feature: "b2c" },
   { href: "/analitica", label: "Analítica", section: "Módulos", icon: "analytics", permission: "accounts.view", feature: "analytics" },

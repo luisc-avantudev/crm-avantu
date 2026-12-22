@@ -1,11 +1,12 @@
 "use client";
 
-import { Blocks, Building2, CreditCard, Globe, PackagePlus, Plug, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Blocks, Building2, CreditCard, Globe, MessageCircle, PackagePlus, Plug, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { type FormEvent, Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { type Plan, REGIONAL, subscriptionOf, type Tenant, useAdminData } from "@/components/admin/data";
 import { ApplyPackModal, BillingModal, BridgeModal, CustomDomainModal, EmailDomainsModal, ModulesModal, parseEmailDomains } from "@/components/admin/modals";
+import { WhatsAppModal } from "@/components/admin/WhatsAppModal";
 import { StatusBadge } from "@/components/saas/InvoiceTable";
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
@@ -37,6 +38,7 @@ function TenantsAdmin() {
   const [billingTenant, setBillingTenant] = useState<Tenant | null>(null);
   const [packTenant, setPackTenant] = useState<Tenant | null>(null);
   const [bridgeTenant, setBridgeTenant] = useState<Tenant | null>(null);
+  const [whatsAppTenant, setWhatsAppTenant] = useState<Tenant | null>(null);
   const [modulesTenant, setModulesTenant] = useState<Tenant | null>(null);
   const [domainsTenant, setDomainsTenant] = useState<Tenant | null>(null);
   const [customDomainTenant, setCustomDomainTenant] = useState<Tenant | null>(null);
@@ -244,12 +246,12 @@ function TenantsAdmin() {
                 </td>
                 <td>{tenant.users_count}</td>
                 <td className="text-right whitespace-nowrap">
-                  <button type="button" className="btn-secondary mr-2 px-2.5 py-1.5" onClick={() => setBillingTenant(tenant)} aria-label={`Suscripción de ${tenant.name}`}>
+                  <button type="button" className="btn-secondary mr-1 px-2 py-1.5" onClick={() => setBillingTenant(tenant)} aria-label={`Suscripción de ${tenant.name}`}>
                     <CreditCard className="size-4" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    className="btn-secondary mr-2 px-2.5 py-1.5"
+                    className="btn-secondary mr-1 px-2 py-1.5"
                     onClick={() => setModulesTenant(tenant)}
                     aria-label={`Módulos de ${tenant.name}`}
                     title="Módulos"
@@ -258,7 +260,7 @@ function TenantsAdmin() {
                   </button>
                   <button
                     type="button"
-                    className={`btn-secondary mr-2 px-2.5 py-1.5 ${tenant.allowed_email_domains ? "text-emerald-700" : ""}`}
+                    className={`btn-secondary mr-1 px-2 py-1.5 ${tenant.allowed_email_domains ? "text-emerald-700" : ""}`}
                     onClick={() => setDomainsTenant(tenant)}
                     aria-label={`Dominios de correo de ${tenant.name}`}
                     title={tenant.allowed_email_domains ? `Solo correos ${tenant.allowed_email_domains.map((domain) => `@${domain}`).join(", ")}` : "Dominios de correo: cualquiera"}
@@ -267,17 +269,26 @@ function TenantsAdmin() {
                   </button>
                   <button
                     type="button"
-                    className={`btn-secondary mr-2 px-2.5 py-1.5 ${tenant.custom_domain_verified ? "text-emerald-700" : tenant.custom_domain ? "text-amber-700" : ""}`}
+                    className={`btn-secondary mr-1 px-2 py-1.5 ${tenant.custom_domain_verified ? "text-emerald-700" : tenant.custom_domain ? "text-amber-700" : ""}`}
                     onClick={() => setCustomDomainTenant(tenant)}
                     aria-label={`Dominio propio de ${tenant.name}`}
                     title={tenant.custom_domain ? `Dominio propio: ${tenant.custom_domain}${tenant.custom_domain_verified ? "" : " (sin verificar)"}` : "Dominio propio: no tiene"}
                   >
                     <Globe className="size-4" aria-hidden="true" />
                   </button>
-                  <button type="button" className="btn-secondary mr-2 px-2.5 py-1.5" onClick={() => setBridgeTenant(tenant)} aria-label={`Bridge de ${tenant.name}`} title="Conexión con Bridge">
+                  <button
+                    type="button"
+                    className={`btn-secondary mr-1 px-2 py-1.5 ${tenant.whatsapp_provider ? "text-emerald-700" : ""}`}
+                    onClick={() => setWhatsAppTenant(tenant)}
+                    aria-label={`WhatsApp de ${tenant.name}`}
+                    title={tenant.whatsapp_provider === "chatwoot" ? "WhatsApp: Chatwoot" : "WhatsApp: sin proveedor"}
+                  >
+                    <MessageCircle className="size-4" aria-hidden="true" />
+                  </button>
+                  <button type="button" className="btn-secondary mr-1 px-2 py-1.5" onClick={() => setBridgeTenant(tenant)} aria-label={`Bridge de ${tenant.name}`} title="Conexión con Bridge">
                     <Plug className="size-4" aria-hidden="true" />
                   </button>
-                  <button type="button" className="btn-danger px-2.5 py-1.5" onClick={() => setTenantToDelete(tenant)} aria-label={`Eliminar ${tenant.name}`}>
+                  <button type="button" className="btn-danger px-2 py-1.5" onClick={() => setTenantToDelete(tenant)} aria-label={`Eliminar ${tenant.name}`}>
                     <Trash2 className="size-4" aria-hidden="true" />
                   </button>
                 </td>
@@ -408,6 +419,7 @@ function TenantsAdmin() {
       </Modal>
 
       <BridgeModal tenant={bridgeTenant} onClose={() => setBridgeTenant(null)} />
+      <WhatsAppModal tenant={whatsAppTenant} onClose={() => setWhatsAppTenant(null)} onChanged={load} />
       <CustomDomainModal tenant={customDomainTenant} onClose={() => setCustomDomainTenant(null)} onChanged={load} />
       <EmailDomainsModal
         tenant={domainsTenant}

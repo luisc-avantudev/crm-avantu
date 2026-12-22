@@ -24,6 +24,7 @@ import {
   Rocket,
   Package,
   ClipboardList,
+  MessageCircle,
 } from "lucide-react";
 
 import type { NavIcon } from "@/lib/navigation";
@@ -33,6 +34,7 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   onboarding: Rocket,
   packs: Package,
   forms: ClipboardList,
+  conversations: MessageCircle,
   home: House,
   users: Users,
   audit: ScrollText,
