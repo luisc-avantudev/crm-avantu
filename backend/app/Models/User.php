@@ -27,6 +27,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property list<string>|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $deactivated_at the platform administrator turned the account off
+ * @property-read int|null $tenants_count
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
@@ -51,6 +53,7 @@ class User extends Authenticatable
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
+            'deactivated_at' => 'datetime',
         ];
     }
 
@@ -59,12 +62,35 @@ class User extends Authenticatable
      */
     public function tenants(): BelongsToMany
     {
-        return $this->belongsToMany(Tenant::class)->withTimestamps();
+        return $this->belongsToMany(Tenant::class)->withPivot('deactivated_at')->withTimestamps();
     }
 
     public function belongsToTenant(Tenant $tenant): bool
     {
         return $this->tenants()->whereKey($tenant->getKey())->exists();
+    }
+
+    /**
+     * Whether the person can enter this company: they belong to it and its
+     * administrators have not turned their access off.
+     */
+    public function isActiveIn(Tenant $tenant): bool
+    {
+        return $this->tenants()->whereKey($tenant->getKey())->wherePivotNull('deactivated_at')->exists();
+    }
+
+    public function isActive(): bool
+    {
+        return $this->deactivated_at === null;
+    }
+
+    /**
+     * Whether the account is used beyond one company (several companies, or
+     * the platform): one company's administrators can't change its name or email.
+     */
+    public function isSharedAccount(): bool
+    {
+        return $this->is_superadmin || ($this->tenants_count ?? $this->tenants()->count()) > 1;
     }
 
     public function hasTwoFactorEnabled(): bool

@@ -4,14 +4,18 @@ namespace App\Domain\Identity\Http\Controllers;
 
 use App\Domain\Identity\Actions\AddUserToTenant;
 use App\Domain\Identity\Actions\RemoveUserFromTenant;
+use App\Domain\Identity\Actions\UpdateTenantMember;
+use App\Domain\Identity\Actions\UpdateUserAccount;
 use App\Domain\Identity\Http\Requests\StoreTenantUserRequest;
 use App\Domain\Identity\Http\Requests\UpdateTenantUserRequest;
 use App\Domain\Identity\Http\Resources\UserResource;
 use App\Domain\Identity\Permissions;
+use App\Domain\Identity\TenantOwners;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -28,7 +32,7 @@ use Illuminate\Validation\ValidationException;
  */
 class TenantUserController extends Controller
 {
-    public function __construct(private readonly TenantContext $context) {}
+    public function __construct(private readonly TenantContext $context, private readonly TenantOwners $owners) {}
 
     /**
      * List the tenant's users.
@@ -39,6 +43,7 @@ class TenantUserController extends Controller
 
         $users = $this->tenant()->users()
             ->with('roles')
+            ->withCount('tenants')
             ->when($request->string('search')->trim()->toString(), fn ($query, string $search) => $query->where(
                 fn ($query) => $query->whereLike('name', "%{$search}%")->orWhereLike('email', "%{$search}%")
             ))
@@ -51,9 +56,10 @@ class TenantUserController extends Controller
     /**
      * Add a person to the tenant (creates the account if it does not exist).
      */
-    public function store(StoreTenantUserRequest $request, AddUserToTenant $addUser): JsonResponse
+    public function store(StoreTenantUserRequest $request, AddUserToTenant $addUser, #[CurrentUser] User $actor): JsonResponse
     {
         $tenant = $this->tenant();
+        $this->owners->authorize($actor, role: $request->string('role')->toString());
 
         $user = DB::transaction(function () use ($request, $tenant, $addUser) {
             $email = Str::lower($request->string('email')->toString());
@@ -76,41 +82,56 @@ class TenantUserController extends Controller
             return $user;
         });
 
-        return (new UserResource($user->load('roles')))->response()->setStatusCode(201);
+        return (new UserResource($this->member($user->id)))->response()->setStatusCode(201);
     }
 
     /**
-     * Change a user's role in this tenant.
+     * Edit a user of this tenant: name, email, role and access.
+     *
+     * Name and email belong to the account, so they are locked when the person
+     * also uses it in another company (`shared_account`).
      */
-    public function update(UpdateTenantUserRequest $request, int $user): UserResource
+    public function update(UpdateTenantUserRequest $request, int $user, UpdateUserAccount $account, UpdateTenantMember $updateMember, #[CurrentUser] User $actor): UserResource
     {
         $member = $this->member($user);
-        $role = $request->string('role')->toString();
+        $role = $request->filled('role') ? $request->string('role')->toString() : null;
+        $active = $request->has('active') ? $request->boolean('active') : null;
+        /** @var array{name?: string, email?: string} $data */
+        $data = $request->safe()->only(['name', 'email']);
 
-        if ($member->hasRole(Permissions::ROLE_OWNER) && $role !== Permissions::ROLE_OWNER
-            && User::role(Permissions::ROLE_OWNER)->whereHas('tenants', fn ($q) => $q->whereKey($this->tenant()->id))->count() <= 1) {
-            throw ValidationException::withMessages(['role' => __('tenancy.last_owner')]);
+        $this->owners->authorize($actor, $member, $role);
+
+        if ($active === false && $member->is($actor)) {
+            throw ValidationException::withMessages(['active' => __('tenancy.cannot_deactivate_self')]);
         }
 
-        $member->syncRoles([$role]);
+        if ($active === true && ! $member->isActive()) {
+            throw ValidationException::withMessages(['active' => __('tenancy.account_deactivated')]);
+        }
 
-        activity('users')
-            ->performedOn($member)
-            ->event('role_changed')
-            ->withProperties(['email' => $member->email, 'role' => $role])
-            ->log('Rol de usuario actualizado');
+        $changesAccount = ($data['name'] ?? $member->name) !== $member->name || ($data['email'] ?? $member->email) !== $member->email;
+        if ($changesAccount && ! $member->is($actor) && ! $actor->is_superadmin && $member->isSharedAccount()) {
+            throw ValidationException::withMessages(['email' => __('tenancy.shared_account_locked')]);
+        }
 
-        return new UserResource($member->load('roles'));
+        DB::transaction(function () use ($account, $updateMember, $member, $data, $role, $active) {
+            $account->handle($member, $data);
+            $updateMember->handle($member, $role, $active);
+        });
+
+        return new UserResource($this->member($user));
     }
 
     /**
      * Remove a user from this tenant.
      */
-    public function destroy(int $user, RemoveUserFromTenant $remove): Response
+    public function destroy(int $user, RemoveUserFromTenant $remove, #[CurrentUser] User $actor): Response
     {
         Gate::authorize(Permissions::USERS_MANAGE);
 
-        $remove->handle($this->member($user));
+        $member = $this->member($user);
+        $this->owners->authorize($actor, $member);
+        $remove->handle($member);
 
         return response()->noContent();
     }
@@ -126,6 +147,6 @@ class TenantUserController extends Controller
     private function member(int $id): User
     {
         /** @var User */
-        return $this->tenant()->users()->findOrFail($id);
+        return $this->tenant()->users()->with('roles')->findOrFail($id);
     }
 }

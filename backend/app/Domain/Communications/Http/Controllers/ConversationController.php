@@ -83,7 +83,7 @@ class ConversationController extends Controller
         /** @var array{status?: string, assigned_to?: int|null} $data */
         $data = $request->validate([
             'status' => ['sometimes', 'required', Rule::in(['open', 'resolved'])],
-            'assigned_to' => ['sometimes', 'nullable', 'integer', Rule::exists('tenant_user', 'user_id')->where('tenant_id', $context->id())],
+            'assigned_to' => ['sometimes', 'nullable', 'integer', Rule::exists('tenant_user', 'user_id')->where('tenant_id', $context->id())->whereNull('deactivated_at')],
         ], [], ['status' => 'estado', 'assigned_to' => 'agente']);
         abort_if($data === [], 422, 'No hay nada que cambiar.');
         $updated = $provider->update($conversation, $data);

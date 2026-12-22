@@ -3,7 +3,7 @@
 namespace App\Domain\Identity\Actions;
 
 use App\Domain\Communications\Models\WhatsAppConversation;
-use App\Domain\Identity\Permissions;
+use App\Domain\Identity\TenantOwners;
 use App\Domain\Tenancy\TenantContext;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -13,14 +13,13 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class RemoveUserFromTenant
 {
-    public function __construct(private TenantContext $context) {}
+    public function __construct(private TenantContext $context, private TenantOwners $owners) {}
 
     public function handle(User $user): void
     {
         $tenant = $this->context->getOrFail('RemoveUserFromTenant');
 
-        if ($user->hasRole(Permissions::ROLE_OWNER)
-            && User::role(Permissions::ROLE_OWNER)->whereHas('tenants', fn ($q) => $q->whereKey($tenant->id))->count() <= 1) {
+        if ($this->owners->isLast($tenant, $user)) {
             throw ValidationException::withMessages(['user' => __('tenancy.last_owner')]);
         }
 

@@ -25,8 +25,10 @@ class MeResource extends JsonResource
             'email' => $this->email,
             'is_superadmin' => $this->is_superadmin,
             'two_factor_enabled' => $this->hasTwoFactorEnabled(),
-            // A company that does not allow the user's email domain is not offered.
-            'tenants' => $this->tenants()->orderBy('name')->get(['tenants.slug', 'tenants.name', 'tenants.allowed_email_domains'])
+            // A company that turned the user's access off or does not allow their email domain is not offered.
+            'tenants' => $this->tenants()
+                ->when(! $this->is_superadmin, fn ($query) => $query->whereNull('tenant_user.deactivated_at'))
+                ->orderBy('name')->get(['tenants.slug', 'tenants.name', 'tenants.allowed_email_domains'])
                 ->filter(fn (Tenant $tenant) => $this->is_superadmin || $tenant->allowsEmail($this->email))
                 ->map(fn (Tenant $tenant) => ['slug' => $tenant->slug, 'name' => $tenant->name])
                 ->values()

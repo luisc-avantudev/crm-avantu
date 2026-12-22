@@ -1,16 +1,18 @@
 "use client";
 
-import { ShieldCheck } from "lucide-react";
+import { Pencil, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { REGIONAL, useAdminData } from "@/components/admin/data";
+import { REGIONAL, useAdminData, useAdminSession } from "@/components/admin/data";
+import { EditUserModal } from "@/components/admin/EditUserModal";
 import { SkeletonRows } from "@/components/ui/feedback";
 import { PageHeader, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi, type Schemas } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
+import { roleLabel } from "@/lib/labels";
 
 type AdminUser = Schemas["AdminUserResource"];
 type Meta = { current_page: number; last_page: number; total: number };
@@ -22,9 +24,10 @@ const ROLE_FILTERS = [
 
 /**
  * Every user of the platform and the companies each one belongs to.
- * Read-only: roles and invitations are managed inside each company.
+ * Accounts are edited here, with their role and access in each company; people are invited inside each company.
  */
 export default function AdminUsersPage() {
+  const { me, reload } = useAdminSession();
   const { tenants } = useAdminData({ catalog: false });
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -33,6 +36,7 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [tenant, setTenant] = useState("");
   const [role, setRole] = useState("");
+  const [editing, setEditing] = useState<AdminUser | null>(null);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page), per_page: "25" });
@@ -66,7 +70,7 @@ export default function AdminUsersPage() {
     <div className="screen-fit space-y-6">
       <PageHeader
         title="Usuarios"
-        description="Todas las personas con acceso a la plataforma y las empresas a las que pertenecen. Los roles se gestionan dentro de cada empresa."
+        description="Todas las personas con acceso a la plataforma y las empresas a las que pertenecen. Edita sus datos, su rol y su acceso."
       />
 
       <Panel className="screen-fill"
@@ -105,13 +109,14 @@ export default function AdminUsersPage() {
               <th>Empresas</th>
               <th>Verificación en dos pasos</th>
               <th>Alta</th>
+              <th className="w-0" />
             </tr>
           </thead>
           <tbody>
-            {users === null && !loadFailed && <SkeletonRows columns={4} />}
+            {users === null && !loadFailed && <SkeletonRows columns={5} />}
             {users?.length === 0 && (
               <tr>
-                <td colSpan={4} className="py-10 text-center text-muted">
+                <td colSpan={5} className="py-10 text-center text-muted">
                   Ningún usuario coincide con el filtro.
                 </td>
               </tr>
@@ -122,6 +127,7 @@ export default function AdminUsersPage() {
                   <p className="flex items-center gap-2 font-medium">
                     {user.name}
                     {user.is_superadmin && <span className="badge bg-brand-50 text-brand-700">Superadmin</span>}
+                    {!user.active && <span className="badge bg-slate-100 text-slate-700">Sin acceso</span>}
                   </p>
                   <p className="text-xs text-muted">{user.email}</p>
                 </td>
@@ -133,6 +139,8 @@ export default function AdminUsersPage() {
                       {user.tenants.map((membership) => (
                         <span key={membership.id} className={`badge ${membership.status === "suspended" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}>
                           {membership.name}
+                          {membership.role && ` · ${roleLabel(membership.role)}`}
+                          {!membership.active && " · Sin acceso"}
                         </span>
                       ))}
                     </div>
@@ -149,6 +157,12 @@ export default function AdminUsersPage() {
                   )}
                 </td>
                 <td className="whitespace-nowrap">{user.created_at ? formatDate(user.created_at, { ...REGIONAL, currency: "COP" }) : "—"}</td>
+                <td>
+                  <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => setEditing(user)}>
+                    <Pencil className="size-4" aria-hidden="true" />
+                    Editar
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -171,8 +185,19 @@ export default function AdminUsersPage() {
         )}
       </Panel>
 
+      {editing && (
+        <EditUserModal
+          user={editing}
+          isSelf={editing.id === me.id}
+          onClose={() => setEditing(null)}
+          onSaved={async () => {
+            await Promise.all([load(), ...(editing.id === me.id ? [reload()] : [])]);
+          }}
+        />
+      )}
+
       <p className="text-xs text-muted">
-        Para cambiar el rol de alguien o invitar personas, entra a la empresa desde su subdominio. Las empresas están en{" "}
+        Para invitar personas, entra a la empresa desde su subdominio. Las empresas están en{" "}
         <Link href="/admin/empresas" className="font-medium text-brand-700 hover:text-brand-900">
           Empresas
         </Link>

@@ -18273,6 +18273,66 @@
                 }
             }
         },
+        "/admin/users/{user}": {
+            "patch": {
+                "operationId": "userAdmin.update",
+                "description": "Name, email and whether the account can sign in, plus the role and\naccess in each company the person already belongs to (`tenants`).",
+                "summary": "Edit a user",
+                "tags": [
+                    "Superadmin",
+                    "UserAdmin"
+                ],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "description": "The user ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateUserRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AdminUserResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AdminUserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/admin/tenants/{tenant}": {
             "get": {
                 "operationId": "tenantAdmin.show",
@@ -20206,7 +20266,8 @@
         "/users/{user}": {
             "patch": {
                 "operationId": "tenantUser.update",
-                "summary": "Change a user's role in this tenant",
+                "description": "Name and email belong to the account, so they are locked when the person\nalso uses it in another company (`shared_account`).",
+                "summary": "Edit a user of this tenant: name, email, role and access",
                 "tags": [
                     "Usuarios",
                     "TenantUser"
@@ -20231,7 +20292,6 @@
                     }
                 ],
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -20249,17 +20309,7 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/components/schemas/UserResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "roles"
-                                                    ]
-                                                }
-                                            ]
+                                            "$ref": "#/components/schemas/UserResource"
                                         }
                                     },
                                     "required": [
@@ -31197,6 +31247,10 @@
                     "email": {
                         "type": "string"
                     },
+                    "active": {
+                        "type": "boolean",
+                        "description": "False when the platform administrator turned the account off."
+                    },
                     "is_superadmin": {
                         "type": "boolean"
                     },
@@ -31219,13 +31273,24 @@
                                 },
                                 "status": {
                                     "type": "string"
+                                },
+                                "role": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "active": {
+                                    "type": "boolean"
                                 }
                             },
                             "required": [
                                 "id",
                                 "slug",
                                 "name",
-                                "status"
+                                "status",
+                                "role",
+                                "active"
                             ]
                         }
                     },
@@ -31240,6 +31305,7 @@
                     "id",
                     "name",
                     "email",
+                    "active",
                     "is_superadmin",
                     "two_factor_enabled",
                     "tenants",
@@ -36114,13 +36180,22 @@
             "UpdateTenantUserRequest": {
                 "type": "object",
                 "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    },
                     "role": {
                         "type": "string"
+                    },
+                    "active": {
+                        "type": "boolean"
                     }
                 },
-                "required": [
-                    "role"
-                ],
                 "title": "UpdateTenantUserRequest"
             },
             "UserResource": {
@@ -36134,6 +36209,14 @@
                     },
                     "email": {
                         "type": "string"
+                    },
+                    "active": {
+                        "type": "boolean",
+                        "description": "False when the person's access to this company is off."
+                    },
+                    "shared_account": {
+                        "type": "boolean",
+                        "description": "The account is also used outside this company: only the person or the platform administrator can change its name and email."
                     },
                     "two_factor_enabled": {
                         "type": "boolean"
@@ -36149,6 +36232,8 @@
                     "id",
                     "name",
                     "email",
+                    "active",
+                    "shared_account",
                     "two_factor_enabled"
                 ],
                 "title": "UserResource"
@@ -37048,6 +37133,47 @@
                     "audience"
                 ],
                 "title": "CampaignRequest"
+            },
+            "UpdateUserRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "tenants": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "role": {
+                                    "type": "string",
+                                    "maxLength": 255
+                                },
+                                "active": {
+                                    "type": "boolean"
+                                }
+                            },
+                            "required": [
+                                "id"
+                            ]
+                        },
+                        "maxItems": 100,
+                        "uniqueItems": true
+                    }
+                },
+                "title": "UpdateUserRequest"
             }
         },
         "responses": {

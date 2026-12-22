@@ -1890,6 +1890,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{user}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a user
+         * @description Name, email and whether the account can sign in, plus the role and
+         *     access in each company the person already belongs to (`tenants`).
+         */
+        patch: operations["userAdmin.update"];
+        trace?: never;
+    };
     "/admin/tenants/{tenant}": {
         parameters: {
             query?: never;
@@ -2081,7 +2102,11 @@ export interface paths {
         delete: operations["tenantUser.destroy"];
         options?: never;
         head?: never;
-        /** Change a user's role in this tenant */
+        /**
+         * Edit a user of this tenant: name, email, role and access
+         * @description Name and email belong to the account, so they are locked when the person
+         *     also uses it in another company (`shared_account`).
+         */
         patch: operations["tenantUser.update"];
         trace?: never;
     };
@@ -3284,6 +3309,8 @@ export interface components {
             id: number;
             name: string;
             email: string;
+            /** @description False when the platform administrator turned the account off. */
+            active: boolean;
             is_superadmin: boolean;
             two_factor_enabled: boolean;
             tenants: {
@@ -3291,6 +3318,8 @@ export interface components {
                 slug: string;
                 name: string;
                 status: string;
+                role: string | null;
+                active: boolean;
             }[];
             created_at: string | null;
         };
@@ -4354,13 +4383,21 @@ export interface components {
         };
         /** UpdateTenantUserRequest */
         UpdateTenantUserRequest: {
-            role: string;
+            name?: string;
+            /** Format: email */
+            email?: string;
+            role?: string;
+            active?: boolean;
         };
         /** UserResource */
         UserResource: {
             id: number;
             name: string;
             email: string;
+            /** @description False when the person's access to this company is off. */
+            active: boolean;
+            /** @description The account is also used outside this company: only the person or the platform administrator can change its name and email. */
+            shared_account: boolean;
             two_factor_enabled: boolean;
             roles?: string[];
         };
@@ -4553,6 +4590,18 @@ export interface components {
                 };
                 holdout_percent?: number;
             };
+        };
+        /** UpdateUserRequest */
+        UpdateUserRequest: {
+            name?: string;
+            /** Format: email */
+            email?: string;
+            active?: boolean;
+            tenants?: {
+                id: number;
+                role?: string;
+                active?: boolean;
+            }[];
         };
     };
     responses: {
@@ -12235,6 +12284,38 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "userAdmin.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The user ID */
+                user: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description `AdminUserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AdminUserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "tenantAdmin.show": {
         parameters: {
             query?: never;
@@ -12991,7 +13072,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["UpdateTenantUserRequest"];
             };
@@ -13004,7 +13085,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["UserResource"] & Record<string, never>;
+                        data: components["schemas"]["UserResource"];
                     };
                 };
             };
