@@ -21,6 +21,8 @@ FROM php:${PHP_VERSION}-fpm-alpine AS base
 
 COPY --from=ext-installer /usr/bin/install-php-extensions /usr/local/bin/
 
+# redis is pinned: without a version each build takes the newest one, and 6.4.0
+# fails with this installer (it asks for phpser, which is not in the image).
 RUN install-php-extensions \
         bcmath \
         intl \
@@ -28,7 +30,7 @@ RUN install-php-extensions \
         pcntl \
         pdo_pgsql \
         pgsql \
-        redis \
+        redis-6.3.0 \
         zip \
     && apk add --no-cache fcgi tini
 

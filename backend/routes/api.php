@@ -76,6 +76,7 @@ use App\Domain\Sales\Http\Controllers\QuoteController;
 use App\Domain\Sales\Http\Controllers\SalesReportController;
 use App\Domain\Sales\Http\Controllers\SalesSettingsController;
 use App\Domain\Tenancy\Http\Controllers\CurrentTenantController;
+use App\Domain\Tenancy\Http\Controllers\TenantBrandingController;
 use App\Domain\Tenancy\Http\Controllers\TenantDomainLookupController;
 use App\Domain\Tenancy\Http\Middleware\ResolveTenant;
 use Illuminate\Support\Facades\Route;
@@ -90,6 +91,12 @@ Route::prefix('auth')->group(function () {
 
 // Which company a verified own domain belongs to (the front opened on crm.empresa.com). See docs/dominio-propio.md.
 Route::get('tenant-domains/{host}', TenantDomainLookupController::class)->middleware('throttle:tenant-domains')->where('host', '[A-Za-z0-9.-]{1,253}');
+
+// The company's color and logo, for the login and the public forms. See docs/personalizacion.md.
+Route::prefix('tenant-branding/{tenantSlug}')->middleware('throttle:tenant-branding')->where(['tenantSlug' => '[a-z0-9-]+'])->group(function () {
+    Route::get('/', [TenantBrandingController::class, 'show']);
+    Route::get('logo', [TenantBrandingController::class, 'logo']);
+});
 
 Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
 
@@ -154,6 +161,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware([ResolveTenant::class, 'throttle:tenant'])->group(function () {
         Route::patch('tenant', [CurrentTenantController::class, 'update']);
+        Route::post('tenant/branding', [TenantBrandingController::class, 'update']);
         Route::put('billing', [BillingController::class, 'update']);
         Route::get('onboarding', [OnboardingController::class, 'show']);
         Route::post('onboarding/steps/{step}/skip', [OnboardingController::class, 'skip'])->where('step', '[a-z_]+');

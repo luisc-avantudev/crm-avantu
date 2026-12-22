@@ -15,6 +15,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useBranding } from "@/components/BrandingProvider";
 import { isActive, type NavSection } from "@/lib/navigation";
 
 import { Brand } from "./Brand";
@@ -58,6 +59,7 @@ function initials(name: string): string {
  * a "Crear" menu and the user menu.
  */
 export function AppShell({ caption, sections, user, notice, banner, createActions = [], securityHref, onLogout, children }: Props) {
+  const { logoUrl } = useBranding();
   const pathname = usePathname();
   const router = useRouter();
   // The shell mounts only on the client (after the session loads), so reading storage here is safe.
@@ -140,7 +142,7 @@ export function AppShell({ caption, sections, user, notice, banner, createAction
   const sidebar = (compact: boolean) => (
     <div className="flex h-full flex-col bg-brand-900 text-brand-100">
       <div className={`flex h-[72px] shrink-0 items-center border-b border-white/10 ${compact ? "justify-center px-2" : "px-5"}`}>
-        <Brand caption={caption} compact={compact} />
+        <Brand caption={caption} compact={compact} logoUrl={logoUrl} />
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Menú principal">
@@ -175,7 +177,7 @@ export function AppShell({ caption, sections, user, notice, banner, createAction
                             compact ? "justify-center" : ""
                           } ${
                             active
-                              ? "border-accent-400/70 bg-white/10 text-white shadow-[inset_0_0_0_1px_rgb(34_211_238/0.15)]"
+                              ? "border-accent-400/70 bg-white/10 text-white shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_15%,transparent)]"
                               : "border-transparent text-brand-100 hover:bg-white/5 hover:text-white"
                           }`}
                         >

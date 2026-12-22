@@ -8246,6 +8246,105 @@
                 }
             }
         },
+        "/tenant/branding": {
+            "post": {
+                "operationId": "tenantBranding.update",
+                "description": "POST, not PATCH: PHP only reads uploaded files from a POST.",
+                "summary": "Change the color or the logo. Only the company's owner",
+                "tags": [
+                    "Empresa",
+                    "TenantBranding"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTenantBrandingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "color": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "#rrggbb"
+                                                },
+                                                "logo_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Path under the API's base URL; it changes with every upload."
+                                                }
+                                            },
+                                            "required": [
+                                                "color",
+                                                "logo_path"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/exports": {
             "post": {
                 "operationId": "tenantExport.store",
@@ -30269,6 +30368,143 @@
                 },
                 "security": []
             }
+        },
+        "/tenant-branding/{tenantSlug}": {
+            "get": {
+                "operationId": "tenantBranding.show",
+                "description": "An unknown company gets the same answer as one that changed nothing, so\nthis does not tell which companies exist.",
+                "summary": "A company's color and logo (null: the product's own)",
+                "tags": [
+                    "Empresa",
+                    "TenantBranding"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenantSlug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "color": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "#rrggbb"
+                                                },
+                                                "logo_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Path under the API's base URL; it changes with every upload."
+                                                }
+                                            },
+                                            "required": [
+                                                "color",
+                                                "logo_path"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
+        "/tenant-branding/{tenantSlug}/logo": {
+            "get": {
+                "operationId": "tenantBranding.logo",
+                "summary": "The logo file",
+                "tags": [
+                    "Empresa",
+                    "TenantBranding"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenantSlug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The image",
+                        "content": {
+                            "image/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                },
+                "security": []
+            }
         }
     },
     "components": {
@@ -35659,6 +35895,31 @@
                     }
                 },
                 "title": "UpdateTenantSettingsRequest"
+            },
+            "UpdateTenantBrandingRequest": {
+                "type": "object",
+                "description": "Only the company's owner changes how its front looks: the role itself is\nchecked, not a permission, so support access by a superadmin is left out too.",
+                "properties": {
+                    "color": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Main color as #rrggbb; null goes back to the product's color.",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                    },
+                    "logo": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "No SVG: it can carry scripts and the logo is served to anyone."
+                    },
+                    "remove_logo": {
+                        "type": "boolean",
+                        "description": "Goes back to the product's logo."
+                    }
+                },
+                "title": "UpdateTenantBrandingRequest"
             },
             "UpdateTenantUserRequest": {
                 "type": "object",

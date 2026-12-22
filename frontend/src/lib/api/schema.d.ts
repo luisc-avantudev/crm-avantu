@@ -932,6 +932,26 @@ export interface paths {
         patch: operations["currentTenant.update"];
         trace?: never;
     };
+    "/tenant/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the color or the logo. Only the company's owner
+         * @description POST, not PATCH: PHP only reads uploaded files from a POST.
+         */
+        post: operations["tenantBranding.update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports": {
         parameters: {
             query?: never;
@@ -3093,6 +3113,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenant-branding/{tenantSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A company's color and logo (null: the product's own)
+         * @description An unknown company gets the same answer as one that changed nothing, so
+         *     this does not tell which companies exist.
+         */
+        get: operations["tenantBranding.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenant-branding/{tenantSlug}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The logo file */
+        get: operations["tenantBranding.logo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4260,6 +4318,22 @@ export interface components {
             /** @enum {string} */
             locale?: "es-CO" | "es-MX" | "es-PE" | "es-CL" | "es-AR" | "es-EC" | "es-VE" | "es-UY" | "es-PY" | "es-BO" | "es-CR" | "es-PA" | "es-GT" | "es-HN" | "es-NI" | "es-SV" | "es-DO" | "es-PR" | "es-US" | "es-ES" | "en-US" | "en-GB" | "pt-BR";
             name?: string;
+        };
+        /**
+         * UpdateTenantBrandingRequest
+         * @description Only the company's owner changes how its front looks: the role itself is
+         *     checked, not a permission, so support access by a superadmin is left out too.
+         */
+        UpdateTenantBrandingRequest: {
+            /** @description Main color as #rrggbb; null goes back to the product's color. */
+            color?: string | null;
+            /**
+             * Format: binary
+             * @description No SVG: it can carry scripts and the logo is served to anyone.
+             */
+            logo?: string;
+            /** @description Goes back to the product's logo. */
+            remove_logo?: boolean;
         };
         /** UpdateTenantUserRequest */
         UpdateTenantUserRequest: {
@@ -8061,6 +8135,54 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["CurrentTenantResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "tenantBranding.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["UpdateTenantBrandingRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description #rrggbb */
+                            color: string | null;
+                            /** @description Path under the API's base URL; it changes with every upload. */
+                            logo_path: string | null;
+                        };
                     };
                 };
             };
@@ -17016,6 +17138,81 @@ export interface operations {
                             name: string;
                         };
                     };
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "tenantBranding.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @description #rrggbb */
+                            color: string | null;
+                            /** @description Path under the API's base URL; it changes with every upload. */
+                            logo_path: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "tenantBranding.logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
                 };
             };
             404: components["responses"]["ModelNotFoundException"];

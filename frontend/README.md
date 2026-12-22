@@ -40,4 +40,6 @@ While a list loads, show `SkeletonRows` (tables) or a `Spinner` with a short tex
 
 See the main [README](../README.md).
 
-The product name shown in the browser tab, the login and the sidebar lives in `src/lib/product.ts` (`PRODUCT_NAME`).
+The product name shown in the browser tab, the login and the sidebar lives in `src/lib/product.ts` (`PRODUCT_NAME`). The official mark is drawn in `src/components/ui/Brand.tsx` and used as the tab icon (`src/app/icon.svg`, `favicon.ico`).
+
+Each company can replace the color and the logo ([docs/personalizacion.md](../docs/personalizacion.md)), so color new screens with the `brand-*` and `accent-*` classes, never with fixed hex values, and show the logo with `Brand`, `BrandTile` or `CompanyLogo`.

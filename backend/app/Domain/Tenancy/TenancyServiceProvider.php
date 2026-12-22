@@ -161,6 +161,9 @@ class TenancyServiceProvider extends ServiceProvider
         // Own-domain lookups: the front asks once per page load.
         RateLimiter::for('tenant-domains', fn (Request $request) => Limit::perMinute(60)->by('tenant-domains:'.$request->ip()));
 
+        // Company color and logo: two requests per page load, often many people behind one office IP.
+        RateLimiter::for('tenant-branding', fn (Request $request) => Limit::perMinute(300)->by('tenant-branding:'.$request->ip()));
+
         // Personal data-form links: per IP (the link itself locks after a few wrong checks).
         RateLimiter::for('data-forms', fn (Request $request) => Limit::perMinute(30)->by('data-forms:'.$request->ip()));
 
