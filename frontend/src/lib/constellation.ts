@@ -1,6 +1,6 @@
-import type { Point } from "./hexGrid";
+/** Network of dots and lines of the login (components/ui/Constellation.tsx) and the menu (MenuNetwork.tsx). */
+export type Point = { x: number; y: number };
 
-/** Network of dots and lines of the login (components/ui/Constellation.tsx) and the menu (HexField.tsx). */
 export type Star = Point & { vx: number; vy: number; size: number };
 
 /** How far two dots are still joined, and how much area each dot gets. */
@@ -8,7 +8,7 @@ export type Network = { link: number; areaPerStar: number };
 
 export const LOGIN_NETWORK: Network = { link: 140, areaPerStar: 13000 };
 /** The menu is narrow: more dots, closer to each other. */
-export const MENU_NETWORK: Network = { link: 85, areaPerStar: 5200 };
+export const MENU_NETWORK: Network = { link: 85, areaPerStar: 4400 };
 
 const MAX_STARS = 120;
 
@@ -37,6 +37,38 @@ export function hexagon(center: Point, radius: number, angle: number, tilt = 1):
   return Array.from({ length: 6 }, (_, corner) => {
     const at = angle + (Math.PI / 3) * corner;
     return { x: center.x + Math.cos(at) * radius * tilt, y: center.y + Math.sin(at) * radius };
+  });
+}
+
+/**
+ * Dots around a box, for the active module of the menu. They go along a line
+ * with round ends, in turns a bit inside and a bit outside, so joining each one
+ * with the next two draws a band of triangles and never a plain frame. `shift`
+ * moves them along the line, in pixels.
+ */
+export function ringAround(box: Point & { width: number; height: number }, shift: number, seconds: number): Point[] {
+  const radius = box.height / 2;
+  const straight = Math.max(0, box.width - box.height);
+  const length = 2 * straight + 2 * Math.PI * radius;
+  // Always an even number, so the turns inside and outside also match where the line closes.
+  const count = 2 * Math.max(4, Math.round(length / 44));
+
+  return Array.from({ length: count }, (_, index) => {
+    const at = (((index / count) * length + shift) % length + length) % length;
+    const reach = radius + (index % 2 === 0 ? 1.5 : -4) + 1.5 * Math.sin(seconds * 1.3 + index * 1.7);
+    const left = box.x + radius;
+    const right = left + straight;
+    const middle = box.y + radius;
+    const arc = Math.PI * radius;
+
+    if (at < straight) return { x: left + at, y: middle - reach };
+    if (at < straight + arc) {
+      const angle = (at - straight) / radius - Math.PI / 2;
+      return { x: right + Math.cos(angle) * reach, y: middle + Math.sin(angle) * reach };
+    }
+    if (at < 2 * straight + arc) return { x: right - (at - straight - arc), y: middle + reach };
+    const angle = (at - 2 * straight - arc) / radius + Math.PI / 2;
+    return { x: left + Math.cos(angle) * reach, y: middle + Math.sin(angle) * reach };
   });
 }
 

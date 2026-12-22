@@ -12,7 +12,6 @@ export function AiCore({ children, className = "size-40" }: { children: ReactNod
           <circle cx="100" cy="100" r="80" strokeOpacity="0.9" strokeDasharray="95 72.55" />
         </g>
         <circle className="core-spin-fast" cx="100" cy="100" r="70" strokeOpacity="0.6" strokeWidth="1.5" strokeDasharray="150 40 20 229.8" />
-        <polygon points="100,42 150.2,71 150.2,129 100,158 49.8,129 49.8,71" strokeOpacity="0.55" strokeWidth="1.5" fill="currentColor" fillOpacity="0.06" />
       </svg>
       <div className="relative flex items-center justify-center">{children}</div>
     </div>

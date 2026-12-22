@@ -21,8 +21,8 @@ import { isActive, type NavSection } from "@/lib/navigation";
 import { Brand } from "./Brand";
 import { type Command, CommandPalette } from "./CommandPalette";
 import { Spinner } from "./feedback";
-import { HexField } from "./HexField";
 import { NAV_ICONS } from "./icons";
+import { MenuNetwork } from "./MenuNetwork";
 
 export type CreateAction = { label: string; href: string };
 
@@ -54,20 +54,9 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase() || "?";
 }
 
-/** Marks the active module: a hexagon around its icon, with another one turning around it. */
-function ActiveHexagon() {
-  const points = "50,4 89.8,27 89.8,73 50,96 10.2,73 10.2,27";
-  return (
-    <svg viewBox="0 0 100 100" className="absolute -inset-2 overflow-visible text-accent-400" fill="none" stroke="currentColor" aria-hidden="true">
-      <polygon points={points} fill="currentColor" fillOpacity="0.18" strokeWidth="4" />
-      <polygon className="core-spin-fast" points={points} strokeOpacity="0.55" strokeWidth="3" strokeDasharray="24 22" />
-    </svg>
-  );
-}
-
 /**
  * Application frame shared by the tenant CRM and the superadmin panel:
- * dark sidebar with a live hexagon background and collapsible sections, top bar with search (Ctrl K),
+ * dark sidebar with a live network background and collapsible sections, top bar with search (Ctrl K),
  * a "Crear" menu and the user menu.
  */
 export function AppShell({ caption, sections, user, notice, banner, createActions = [], securityHref, onLogout, children }: Props) {
@@ -153,7 +142,7 @@ export function AppShell({ caption, sections, user, notice, banner, createAction
 
   const sidebar = (compact: boolean) => (
     <div className="relative isolate flex h-full flex-col overflow-hidden bg-gradient-to-b from-brand-900 to-brand-950 text-brand-100">
-      <HexField className="-z-10" />
+      <MenuNetwork className="-z-10" />
       <div className={`flex h-[72px] shrink-0 items-center border-b border-white/10 ${compact ? "justify-center px-2" : "px-5"}`}>
         <Brand caption={caption} compact={compact} logoUrl={logoUrl} />
       </div>
@@ -194,13 +183,10 @@ export function AppShell({ caption, sections, user, notice, banner, createAction
                               : "font-medium text-brand-100 hover:text-white"
                           }`}
                         >
-                          <span className="relative flex size-[18px] shrink-0 items-center justify-center">
-                            {active && <ActiveHexagon />}
-                            <Icon
-                              className={`relative transition ${active ? "size-4 text-accent-300" : "size-[18px] text-brand-200 group-hover:text-accent-300"}`}
-                              aria-hidden="true"
-                            />
-                          </span>
+                          <Icon
+                            className={`size-[18px] shrink-0 transition ${active ? "text-accent-300" : "text-brand-200 group-hover:text-accent-300"}`}
+                            aria-hidden="true"
+                          />
                           {!compact && (
                             <span className={`truncate transition-transform ${active ? "translate-x-1" : "motion-safe:group-hover:translate-x-0.5"}`}>
                               {item.label}

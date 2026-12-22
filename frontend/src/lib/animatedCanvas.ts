@@ -1,4 +1,4 @@
-import type { Point } from "./hexGrid";
+import type { Point } from "./constellation";
 
 export type Frame = {
   now: number;
@@ -18,8 +18,9 @@ const IDLE_FRAME_MS = 1000 / 24;
 
 /**
  * Runs an animated background on a canvas that fills its parent, and follows
- * the pointer over that parent. It stops while hidden and draws one still
- * image with reduced motion. Returns how to stop it.
+ * the pointer over that parent. It stops while hidden. With reduced motion it
+ * draws a still image, again only when the active link or the scroll change.
+ * Returns how to stop it.
  */
 export function animateCanvas(canvas: HTMLCanvasElement, scene: Scene): () => void {
   const area = canvas.parentElement;
@@ -83,6 +84,13 @@ export function animateCanvas(canvas: HTMLCanvasElement, scene: Scene): () => vo
   function onEnd(event: PointerEvent) {
     if (event.type !== "pointerup" || event.pointerType !== "mouse") pointer = null;
   }
+  function redrawStill() {
+    if (reducedMotion.matches && width > 0 && height > 0) draw(null);
+  }
+  const activeLink = new MutationObserver(redrawStill);
+  activeLink.observe(area, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-current"] });
+  area.addEventListener("scroll", redrawStill, { capture: true, passive: true });
+
   const moving = ["pointermove", "pointerdown"] as const;
   const ending = ["pointerleave", "pointerup", "pointercancel"] as const;
   moving.forEach((name) => area.addEventListener(name, onMove));
@@ -92,6 +100,8 @@ export function animateCanvas(canvas: HTMLCanvasElement, scene: Scene): () => vo
   return () => {
     cancelAnimationFrame(request);
     observer.disconnect();
+    activeLink.disconnect();
+    area.removeEventListener("scroll", redrawStill, { capture: true });
     moving.forEach((name) => area.removeEventListener(name, onMove));
     ending.forEach((name) => area.removeEventListener(name, onEnd));
     reducedMotion.removeEventListener("change", start);
