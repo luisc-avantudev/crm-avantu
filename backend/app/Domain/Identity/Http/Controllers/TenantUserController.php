@@ -3,6 +3,7 @@
 namespace App\Domain\Identity\Http\Controllers;
 
 use App\Domain\Identity\Actions\AddUserToTenant;
+use App\Domain\Identity\Actions\ChangeUserPassword;
 use App\Domain\Identity\Actions\RemoveUserFromTenant;
 use App\Domain\Identity\Actions\UpdateTenantMember;
 use App\Domain\Identity\Actions\UpdateUserAccount;
@@ -86,12 +87,13 @@ class TenantUserController extends Controller
     }
 
     /**
-     * Edit a user of this tenant: name, email, role and access.
+     * Edit a user of this tenant: name, email, password, role and access.
      *
-     * Name and email belong to the account, so they are locked when the person
-     * also uses it in another company (`shared_account`).
+     * Name, email and password belong to the account, so they are locked when the
+     * person also uses it in another company (`shared_account`). A new password
+     * closes the person's sessions; to change your own use `/me/password`.
      */
-    public function update(UpdateTenantUserRequest $request, int $user, UpdateUserAccount $account, UpdateTenantMember $updateMember, #[CurrentUser] User $actor): UserResource
+    public function update(UpdateTenantUserRequest $request, int $user, UpdateUserAccount $account, UpdateTenantMember $updateMember, ChangeUserPassword $changePassword, #[CurrentUser] User $actor): UserResource
     {
         $member = $this->member($user);
         $role = $request->filled('role') ? $request->string('role')->toString() : null;
@@ -109,14 +111,25 @@ class TenantUserController extends Controller
             throw ValidationException::withMessages(['active' => __('tenancy.account_deactivated')]);
         }
 
+        $password = $request->filled('password') ? $request->string('password')->toString() : null;
+        if ($password !== null && $member->is($actor)) {
+            throw ValidationException::withMessages(['password' => __('auth.own_password_elsewhere')]);
+        }
+        if ($password !== null && ! $actor->is_superadmin && $member->isSharedAccount()) {
+            throw ValidationException::withMessages(['password' => __('tenancy.shared_account_locked')]);
+        }
+
         $changesAccount = ($data['name'] ?? $member->name) !== $member->name || ($data['email'] ?? $member->email) !== $member->email;
         if ($changesAccount && ! $member->is($actor) && ! $actor->is_superadmin && $member->isSharedAccount()) {
             throw ValidationException::withMessages(['email' => __('tenancy.shared_account_locked')]);
         }
 
-        DB::transaction(function () use ($account, $updateMember, $member, $data, $role, $active) {
+        DB::transaction(function () use ($account, $updateMember, $changePassword, $member, $data, $password, $role, $active) {
             $account->handle($member, $data);
             $updateMember->handle($member, $role, $active);
+            if ($password !== null) {
+                $changePassword->handle($member, $password);
+            }
         });
 
         return new UserResource($this->member($user));

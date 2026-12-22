@@ -10777,6 +10777,57 @@
                 }
             }
         },
+        "/me/password": {
+            "put": {
+                "operationId": "password.update",
+                "description": "Asks for the current one, and closes the other open sessions.",
+                "summary": "Change my password",
+                "tags": [
+                    "Mi cuenta",
+                    "Password"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdatePasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/me/two-factor": {
             "post": {
                 "operationId": "twoFactor.store",
@@ -18276,7 +18327,7 @@
         "/admin/users/{user}": {
             "patch": {
                 "operationId": "userAdmin.update",
-                "description": "Name, email and whether the account can sign in, plus the role and\naccess in each company the person already belongs to (`tenants`).",
+                "description": "Name, email, password and whether the account can sign in, plus the role\nand access in each company the person already belongs to (`tenants`).",
                 "summary": "Edit a user",
                 "tags": [
                     "Superadmin",
@@ -18321,11 +18372,11 @@
                             }
                         }
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
@@ -20266,8 +20317,8 @@
         "/users/{user}": {
             "patch": {
                 "operationId": "tenantUser.update",
-                "description": "Name and email belong to the account, so they are locked when the person\nalso uses it in another company (`shared_account`).",
-                "summary": "Edit a user of this tenant: name, email, role and access",
+                "description": "Name, email and password belong to the account, so they are locked when the\nperson also uses it in another company (`shared_account`). A new password\ncloses the person's sessions; to change your own use `/me/password`.",
+                "summary": "Edit a user of this tenant: name, email, password, role and access",
                 "tags": [
                     "Usuarios",
                     "TenantUser"
@@ -36177,6 +36228,28 @@
                 },
                 "title": "UpdateTenantBrandingRequest"
             },
+            "UpdatePasswordRequest": {
+                "type": "object",
+                "properties": {
+                    "current_password": {
+                        "type": "string"
+                    },
+                    "password": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "password_confirmation": {
+                        "type": "string",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "current_password",
+                    "password",
+                    "password_confirmation"
+                ],
+                "title": "UpdatePasswordRequest"
+            },
             "UpdateTenantUserRequest": {
                 "type": "object",
                 "properties": {
@@ -36187,6 +36260,10 @@
                     "email": {
                         "type": "string",
                         "format": "email",
+                        "maxLength": 255
+                    },
+                    "password": {
+                        "type": "string",
                         "maxLength": 255
                     },
                     "role": {
@@ -36216,7 +36293,7 @@
                     },
                     "shared_account": {
                         "type": "boolean",
-                        "description": "The account is also used outside this company: only the person or the platform administrator can change its name and email."
+                        "description": "The account is also used outside this company: only the person or the platform administrator can change its name, email and password."
                     },
                     "two_factor_enabled": {
                         "type": "boolean"
@@ -37144,6 +37221,10 @@
                     "email": {
                         "type": "string",
                         "format": "email",
+                        "maxLength": 255
+                    },
+                    "password": {
+                        "type": "string",
                         "maxLength": 255
                     },
                     "active": {

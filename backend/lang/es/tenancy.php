@@ -15,7 +15,7 @@ return [
     'cannot_deactivate_self' => 'No puedes desactivar tu propio acceso.',
     'account_deactivated' => 'La plataforma desactivó esta cuenta: solo su administrador puede reactivarla.',
     'only_owner_manages_owners' => 'Solo un propietario puede agregar, editar o quitar a otro propietario.',
-    'shared_account_locked' => 'Esta persona usa la misma cuenta en otra empresa: solo ella o el administrador de la plataforma pueden cambiar su nombre y correo.',
+    'shared_account_locked' => 'Esta persona usa la misma cuenta en otra empresa: solo ella o el administrador de la plataforma pueden cambiar su nombre, correo y contraseña.',
     'user_not_in_company' => 'La persona no pertenece a esa empresa.',
     'email_domain_not_allowed_in' => ':company solo permite usuarios con correo :domains.',
     'user_name_invalid' => 'Escribe un nombre de hasta 255 caracteres.',

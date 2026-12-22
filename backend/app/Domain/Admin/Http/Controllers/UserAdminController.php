@@ -4,6 +4,7 @@ namespace App\Domain\Admin\Http\Controllers;
 
 use App\Domain\Admin\Http\Requests\UpdateUserRequest;
 use App\Domain\Admin\Http\Resources\AdminUserResource;
+use App\Domain\Identity\Actions\ChangeUserPassword;
 use App\Domain\Identity\Actions\UpdateTenantMember;
 use App\Domain\Identity\Actions\UpdateUserAccount;
 use App\Domain\Identity\Models\Role;
@@ -55,12 +56,12 @@ class UserAdminController extends Controller
     /**
      * Edit a user.
      *
-     * Name, email and whether the account can sign in, plus the role and
-     * access in each company the person already belongs to (`tenants`).
+     * Name, email, password and whether the account can sign in, plus the role
+     * and access in each company the person already belongs to (`tenants`).
      */
-    public function update(UpdateUserRequest $request, User $user, #[CurrentUser] User $admin, UpdateUserAccount $account, UpdateTenantMember $member): AdminUserResource
+    public function update(UpdateUserRequest $request, User $user, #[CurrentUser] User $admin, UpdateUserAccount $account, UpdateTenantMember $member, ChangeUserPassword $changePassword): AdminUserResource
     {
-        /** @var array{name?: string, email?: string, active?: bool, tenants?: list<array{id: int, role?: string, active?: bool}>} $data */
+        /** @var array{name?: string, email?: string, password?: string, active?: bool, tenants?: list<array{id: int, role?: string, active?: bool}>} $data */
         $data = $request->validated();
         $active = array_key_exists('active', $data) ? $request->boolean('active') : null;
 
@@ -68,8 +69,16 @@ class UserAdminController extends Controller
             throw ValidationException::withMessages(['active' => __('tenancy.cannot_deactivate_self')]);
         }
 
-        DB::transaction(function () use ($data, $active, $user, $account, $member) {
+        if (isset($data['password']) && $user->is($admin)) {
+            throw ValidationException::withMessages(['password' => __('auth.own_password_elsewhere')]);
+        }
+
+        DB::transaction(function () use ($data, $active, $user, $account, $member, $changePassword) {
             $account->handle($user, array_intersect_key($data, ['name' => true, 'email' => true]));
+
+            if (isset($data['password'])) {
+                $changePassword->handle($user, $data['password']);
+            }
 
             if ($active !== null && $active !== $user->isActive()) {
                 $this->setActive($user, $active);

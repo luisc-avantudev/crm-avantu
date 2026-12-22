@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { ActionButton, FieldError } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import { NewPasswordField } from "@/components/users/NewPasswordField";
 import { requestApi, type Schemas } from "@/lib/api/client";
 import { ROLE_LABELS } from "@/lib/labels";
 import { useAction } from "@/lib/useAction";
@@ -33,6 +34,7 @@ export function EditUserModal({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name"));
+    const password = String(form.get("password") ?? "");
 
     const saved = await saving.run(
       () =>
@@ -41,6 +43,7 @@ export function EditUserModal({
           body: JSON.stringify({
             name,
             email: String(form.get("email")),
+            ...(password ? { password } : {}),
             ...(isSelf ? {} : { active: form.get("active") === "1" }),
             tenants: user.tenants.map((tenant) => {
               const role = String(form.get(`role-${tenant.id}`) ?? "");
@@ -70,6 +73,7 @@ export function EditUserModal({
           <input className="input" name="email" type="email" required maxLength={255} defaultValue={user.email} />
           <FieldError message={saving.error?.field("email")} />
         </label>
+        {!isSelf && <NewPasswordField error={saving.error?.field("password")} />}
         {!isSelf && (
           <label className="field sm:col-span-2">
             Cuenta
