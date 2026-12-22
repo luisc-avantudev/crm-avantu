@@ -88,8 +88,8 @@ Schedule::command('tenants:run communications:bridge-sync')->everyFiveMinutes()-
 Artisan::command('conversations:bridge-sync', function (TenantContext $context, SyncBridgeConversations $sync): void {
     $tenant = $context->getOrFail();
     $line = BridgeLine::of($tenant);
-    // With Bridge's notifications on, this only recovers the lost ones.
-    if ($line === null || ($line->webhookSecret !== null && now()->minute % 5 !== 0) || ! Feature::active('b2c')) {
+    // With Bridge's notifications on, this only recovers the lost ones and links the replies just sent.
+    if ($line === null || ! Feature::active('b2c') || ($line->webhookSecret !== null && now()->minute % 5 !== 0 && ! SyncBridgeConversations::awaitsId($line))) {
         return;
     }
     $result = $sync->handle($tenant, $line);
