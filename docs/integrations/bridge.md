@@ -9,7 +9,7 @@ El plan completo, por fases, está en el documento "Plan: campañas en el CRM co
 ### Clave por empresa
 
 - La clave API de Bridge (`ah_live_…`, enviada como `Authorization: Bearer`) **identifica al cliente**: Bridge solo devuelve y crea campañas, plantillas y perfiles SMTP de ese cliente. No hay otra cabecera ni parámetro de cliente.
-- **Solo el superadministrador** configura la clave, en el panel de plataforma: Empresas → botón Bridge de cada empresa. Dentro de la empresa la conexión solo se consulta (conectada o no, últimos 4 caracteres, líneas de WhatsApp); ni el propietario puede cambiarla.
+- **Solo el superadministrador** configura la clave, en el panel de plataforma: Empresas → Configurar → Bridge. Dentro de la empresa la conexión solo se consulta (conectada o no, últimos 4 caracteres, líneas de WhatsApp); ni el propietario puede cambiarla.
 - Cada empresa del CRM guarda su propia clave en `tenants.settings.bridge` (la columna `settings` está cifrada). No usa la tabla `integrations` porque esa tabla admite un solo conector por empresa y lo ocupa el ERP (eSuite).
 - Antes de guardarla, el CRM la prueba con `GET /api/v1/numbers`. Si Bridge la rechaza, no se guarda.
 - La clave nunca vuelve al navegador: la API solo muestra sus últimos 4 caracteres (`key_hint`).
@@ -51,7 +51,7 @@ Dentro de la empresa, bajo el módulo B2C. Leer requiere `accounts.view`; cambia
 
 ### Pantalla
 
-- Superadministrador: Empresas → botón Bridge (enchufe) de cada empresa: conectar, cambiar o quitar la clave.
+- Superadministrador: Empresas → Configurar → Bridge: conectar, cambiar o quitar la clave.
 - La pantalla Comunicaciones tiene cuatro secciones: **Recorridos automáticos** (Recorridos, Historial de mensajes), **Campañas** (Campañas, Población), **Plantillas** (WhatsApp aprobadas (Meta), Mensajes de recorridos), una sola biblioteca para recorridos y campañas, y **Configuración** (Bridge y remitentes, Ajustes de envío). Los valores de `?tab=` no cambiaron, así que los enlaces viejos abren la pestaña en su nueva sección. El Historial de mensajes solo lista los recordatorios de los recorridos; lo enviado en una campaña se ve dentro de la campaña.
 - Empresa: Comunicaciones → Configuración → pestaña **Bridge y remitentes** (`?tab=bridge`): ver si está conectada, ver las líneas de WhatsApp autorizadas y administrar los remitentes de correo, con la leyenda de los estados de verificación.
 

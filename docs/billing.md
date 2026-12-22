@@ -29,7 +29,7 @@ Cambiar el plan de una empresa (panel del superadmin) actualiza el plan y el pre
 
 ## Pasarela de pago
 
-La pasarela está por definir. Mientras tanto se usa la pasarela `manual`: la empresa paga por transferencia siguiendo `BILLING_PAYMENT_INSTRUCTIONS` y el superadmin registra el pago desde **Empresas → Suscripción → Registrar pago**.
+La pasarela está por definir. Mientras tanto se usa la pasarela `manual`: la empresa paga por transferencia siguiendo `BILLING_PAYMENT_INSTRUCTIONS` y el superadmin registra el pago desde **Empresas → Configurar → Suscripción → Registrar pago**.
 
 Para conectar una pasarela real:
 

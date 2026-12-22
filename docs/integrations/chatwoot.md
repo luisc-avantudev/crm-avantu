@@ -1,6 +1,6 @@
 # Conversaciones de WhatsApp (Chatwoot)
 
-Cada empresa puede atender sus conversaciones de WhatsApp con un proveedor distinto. Lo elige **solo el superadministrador**, en Empresas → botón WhatsApp de cada empresa:
+Cada empresa puede atender sus conversaciones de WhatsApp con un proveedor distinto. Lo elige **solo el superadministrador**, en Empresas → Configurar → WhatsApp:
 
 | Opción | Estado |
 |---|---|
@@ -14,7 +14,7 @@ Es independiente de [Bridge](bridge.md), que sigue enviando campañas y recordat
 
 1. En Chatwoot, crea un usuario para el CRM y agrégalo como agente **solo** de la bandeja de WhatsApp. Las respuestas enviadas desde el CRM salen con su nombre.
 2. Entra con ese usuario y copia su token en Configuración del perfil → Token de acceso.
-3. En el CRM: Empresas → WhatsApp → Chatwoot. Escribe la URL (`https://chatwoot.tudominio.com`, sin `/app`), el número de cuenta (el que sigue a `/accounts/` en la dirección) y el token.
+3. En el CRM: Empresas → Configurar → WhatsApp → Chatwoot. Escribe la URL (`https://chatwoot.tudominio.com`, sin `/app`), el número de cuenta (el que sigue a `/accounts/` en la dirección) y el token.
 4. "Probar y ver bandejas", elige la bandeja y guarda.
 
 La coexistencia (el mismo número en el teléfono y en la plataforma) se configura en Meta y Chatwoot, no aquí. El CRM muestra lo que Chatwoot tenga.

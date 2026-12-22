@@ -61,7 +61,8 @@ export function Modal({ open, onClose, title, description, busy = false, size = 
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    const focusables = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+    // Hidden tab panels stay mounted: their fields can't take focus, so they don't count.
+    const focusables = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter((element) => element.getClientRects().length > 0);
     const first = panel.current?.querySelector<HTMLElement>("input, select, textarea") ?? focusables()[0];
     first?.focus();
 
