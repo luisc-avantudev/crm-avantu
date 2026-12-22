@@ -179,13 +179,17 @@ export function WhatsAppPanel({ tenant, onBusyChange, onChanged, onClose }: Tena
                   if (digits !== event.target.value) event.target.value = digits;
                 }}
               />
-              <FieldError message={fieldError("account_id")} />
             </label>
+            {fieldError("account_id") && (
+              <div className="-mt-2 sm:col-span-2">
+                <FieldError message={fieldError("account_id")} />
+              </div>
+            )}
             <label className="field sm:col-span-2">
               Token de acceso
               <input className="input font-mono" name="token" required={!saved} autoComplete="off" placeholder={saved ? `Guardado (${saved.token_hint}). Escribe otro para cambiarlo.` : ""} />
               <span className="text-xs font-normal text-muted">
-                En Chatwoot: Configuración del perfil → Token de acceso. El número de cuenta está en la dirección, después de /accounts/. Usa un usuario creado para el CRM: las respuestas
+                En Chatwoot: Configuración del perfil → Token de acceso. El número de cuenta no es el teléfono: está en la dirección de Chatwoot, después de /accounts/ (por ejemplo, 1). Usa un usuario creado para el CRM: las respuestas
                 enviadas desde aquí salen con su nombre.
               </span>
               <FieldError message={fieldError("token")} />

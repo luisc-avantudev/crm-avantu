@@ -9,8 +9,13 @@ use Throwable;
 /** Chatwoot refused a request or did not answer. Rendered as JSON with a message in Spanish. */
 final class ChatwootError extends RuntimeException
 {
-    public function __construct(string $message, public readonly int $httpStatus = 502, ?Throwable $previous = null)
-    {
+    /** @param int|null $upstreamStatus the HTTP status Chatwoot itself answered, when it answered */
+    public function __construct(
+        string $message,
+        public readonly int $httpStatus = 502,
+        ?Throwable $previous = null,
+        public readonly ?int $upstreamStatus = null,
+    ) {
         parent::__construct($message, 0, $previous);
     }
 
