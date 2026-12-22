@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import { CustomDomainGate } from "@/components/CustomDomainGate";
 import { Toaster } from "@/components/ui/feedback";
 
+import { TITLE_TEMPLATE } from "@/lib/pageTitle";
 import { PRODUCT_NAME } from "@/lib/product";
 
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: PRODUCT_NAME,
+  title: { default: PRODUCT_NAME, template: TITLE_TEMPLATE },
   description: `${PRODUCT_NAME}: CRM multi-tenant B2B + B2C`,
 };
 

@@ -34,6 +34,10 @@ Every dropdown uses `Select` from `src/components/ui/Select.tsx`, never a native
 
 Show dates, times and amounts with the tenant's settings, never with `toLocaleString("es-CO")` or a raw number: use `formatDate`, `formatDateTime` and `formatMoney` from `src/lib/format.ts` with `tenant` from `useTenantSession()`. Dates then follow the tenant's time zone, not the browser's. For an amount in another currency (an order or a quote), pass `{ ...tenant, currency }`.
 
+## Browser tab title
+
+The tab shows the screen first and then the product ("Cuentas · Rayo CRM"). The text is the menu label in `src/lib/navigation.ts`. A new screen in the menu needs a `layout.tsx` next to its `page.tsx` that exports `metadata = moduleMetadata("/ruta")` (`src/lib/pageTitle.ts`), because client components can't export metadata; a test fails if it is missing.
+
 ## Loading and permissions
 
 While a list loads, show `SkeletonRows` (tables) or a `Spinner` with a short text, then an `EmptyState` when it is empty. Buttons that run a request use `ActionButton` so they can't be pressed twice. Hide create, edit and run buttons from users without the `*.manage` permission (`useCan`), instead of letting the API answer 403.
