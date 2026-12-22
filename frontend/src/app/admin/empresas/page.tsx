@@ -1,19 +1,19 @@
 "use client";
 
-import { Blocks, Building2, CreditCard, Globe, MessageCircle, PackagePlus, Plug, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Building2, PackagePlus, Plus, Settings2 } from "lucide-react";
 import { type FormEvent, Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { type Plan, REGIONAL, subscriptionOf, type Tenant, useAdminData } from "@/components/admin/data";
-import { ApplyPackModal, BillingModal, BridgeModal, CustomDomainModal, EmailDomainsModal, ModulesModal, parseEmailDomains } from "@/components/admin/modals";
-import { WhatsAppModal } from "@/components/admin/WhatsAppModal";
+import { ApplyPackModal, parseEmailDomains } from "@/components/admin/modals";
+import { TenantSettingsModal } from "@/components/admin/TenantSettingsModal";
 import { StatusBadge } from "@/components/saas/InvoiceTable";
 import { ActionButton, FieldError, SkeletonRows, Spinner } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { PageHeader, Panel } from "@/components/ui/PageHeader";
 import { CurrencySelect, LocaleSelect, TimezoneSelect } from "@/components/ui/RegionalFields";
 import { Select } from "@/components/ui/Select";
-import { api, errorMessage, requestApi, type Schemas, unwrap } from "@/lib/api/client";
+import { api, errorMessage, type Schemas, unwrap } from "@/lib/api/client";
 import { formatMoney } from "@/lib/format";
 import { CYCLE_LABELS, MODULE_LABELS, packContents, plansForPack } from "@/lib/saas";
 import { useAction } from "@/lib/useAction";
@@ -30,18 +30,11 @@ function TenantsAdmin() {
   const { tenants, plans, packs, loadFailed, load } = useAdminData();
   const [updating, setUpdating] = useState<number | null>(null);
   const creating = useAction();
-  const removing = useAction();
-  const [tenantToDelete, setTenantToDelete] = useState<Tenant | null>(null);
   const createModal = useModalParam();
   const [newPack, setNewPack] = useState("");
   const [newPlan, setNewPlan] = useState<string | null>(null);
-  const [billingTenant, setBillingTenant] = useState<Tenant | null>(null);
+  const [settingsTenantId, setSettingsTenantId] = useState<number | null>(null);
   const [packTenant, setPackTenant] = useState<Tenant | null>(null);
-  const [bridgeTenant, setBridgeTenant] = useState<Tenant | null>(null);
-  const [whatsAppTenant, setWhatsAppTenant] = useState<Tenant | null>(null);
-  const [modulesTenant, setModulesTenant] = useState<Tenant | null>(null);
-  const [domainsTenant, setDomainsTenant] = useState<Tenant | null>(null);
-  const [customDomainTenant, setCustomDomainTenant] = useState<Tenant | null>(null);
 
   function choosePack(key: string) {
     setNewPack(key);
@@ -105,22 +98,6 @@ function TenantsAdmin() {
     }
   }
 
-  async function removeTenant(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!tenantToDelete) return;
-    const form = new FormData(event.currentTarget);
-    const deleted = await removing.run(async () => {
-      await requestApi<void>(`/admin/tenants/${tenantToDelete.id}`, {
-        method: "DELETE",
-        body: JSON.stringify({ confirm_slug: String(form.get("confirm_slug") ?? "") }),
-      });
-    }, { success: `${tenantToDelete.name} y sus datos fueron eliminados.`, fallback: "No se pudo eliminar la empresa." });
-    if (deleted) {
-      setTenantToDelete(null);
-      await load();
-    }
-  }
-
   function closeCreate() {
     createModal.hide();
     creating.clearError();
@@ -128,6 +105,8 @@ function TenantsAdmin() {
 
   const fieldError = (name: string) => <FieldError message={creating.error?.field(name)} />;
   const list = useMemo(() => tenants ?? [], [tenants]);
+  // Read from the list so the modal follows every reload.
+  const settingsTenant = list.find((tenant) => tenant.id === settingsTenantId);
   const currency = plans?.currency ?? "COP";
   const packName = (key: string | null) => packs.find((pack) => pack.key === key)?.name ?? key;
 
@@ -223,7 +202,7 @@ function TenantsAdmin() {
                 </td>
                 <td>
                   {subscriptionOf(tenant) ? (
-                    <button type="button" className="group text-left" onClick={() => setBillingTenant(tenant)}>
+                    <button type="button" className="group text-left" onClick={() => setSettingsTenantId(tenant.id)}>
                       <StatusBadge status={subscriptionOf(tenant)!.status} />
                       <p className="mt-1 text-xs whitespace-nowrap text-muted group-hover:text-brand-700">
                         {formatMoney(subscriptionOf(tenant)!.price, { ...REGIONAL, currency: subscriptionOf(tenant)!.currency })} /{" "}
@@ -245,51 +224,10 @@ function TenantsAdmin() {
                   />
                 </td>
                 <td>{tenant.users_count}</td>
-                <td className="text-right whitespace-nowrap">
-                  <button type="button" className="btn-secondary mr-1 px-2 py-1.5" onClick={() => setBillingTenant(tenant)} aria-label={`Suscripción de ${tenant.name}`}>
-                    <CreditCard className="size-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary mr-1 px-2 py-1.5"
-                    onClick={() => setModulesTenant(tenant)}
-                    aria-label={`Módulos de ${tenant.name}`}
-                    title="Módulos"
-                  >
-                    <Blocks className="size-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-secondary mr-1 px-2 py-1.5 ${tenant.allowed_email_domains ? "text-emerald-700" : ""}`}
-                    onClick={() => setDomainsTenant(tenant)}
-                    aria-label={`Dominios de correo de ${tenant.name}`}
-                    title={tenant.allowed_email_domains ? `Solo correos ${tenant.allowed_email_domains.map((domain) => `@${domain}`).join(", ")}` : "Dominios de correo: cualquiera"}
-                  >
-                    <ShieldCheck className="size-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-secondary mr-1 px-2 py-1.5 ${tenant.custom_domain_verified ? "text-emerald-700" : tenant.custom_domain ? "text-amber-700" : ""}`}
-                    onClick={() => setCustomDomainTenant(tenant)}
-                    aria-label={`Dominio propio de ${tenant.name}`}
-                    title={tenant.custom_domain ? `Dominio propio: ${tenant.custom_domain}${tenant.custom_domain_verified ? "" : " (sin verificar)"}` : "Dominio propio: no tiene"}
-                  >
-                    <Globe className="size-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-secondary mr-1 px-2 py-1.5 ${tenant.whatsapp_provider ? "text-emerald-700" : ""}`}
-                    onClick={() => setWhatsAppTenant(tenant)}
-                    aria-label={`WhatsApp de ${tenant.name}`}
-                    title={tenant.whatsapp_provider === "chatwoot" ? "WhatsApp: Chatwoot" : "WhatsApp: sin proveedor"}
-                  >
-                    <MessageCircle className="size-4" aria-hidden="true" />
-                  </button>
-                  <button type="button" className="btn-secondary mr-1 px-2 py-1.5" onClick={() => setBridgeTenant(tenant)} aria-label={`Bridge de ${tenant.name}`} title="Conexión con Bridge">
-                    <Plug className="size-4" aria-hidden="true" />
-                  </button>
-                  <button type="button" className="btn-danger px-2 py-1.5" onClick={() => setTenantToDelete(tenant)} aria-label={`Eliminar ${tenant.name}`}>
-                    <Trash2 className="size-4" aria-hidden="true" />
+                <td className="text-right">
+                  <button type="button" className="btn-secondary px-3 py-1.5 whitespace-nowrap" onClick={() => setSettingsTenantId(tenant.id)} aria-label={`Configurar ${tenant.name}`}>
+                    <Settings2 className="size-4" aria-hidden="true" />
+                    Configurar
                   </button>
                 </td>
               </tr>
@@ -418,36 +356,17 @@ function TenantsAdmin() {
         </form>
       </Modal>
 
-      <BridgeModal tenant={bridgeTenant} onClose={() => setBridgeTenant(null)} />
-      <WhatsAppModal tenant={whatsAppTenant} onClose={() => setWhatsAppTenant(null)} onChanged={load} />
-      <CustomDomainModal tenant={customDomainTenant} onClose={() => setCustomDomainTenant(null)} onChanged={load} />
-      <EmailDomainsModal
-        tenant={domainsTenant}
-        onClose={() => setDomainsTenant(null)}
-        onSaved={async (updated) => {
-          setDomainsTenant(updated.users_outside_email_domains.length > 0 ? updated : null);
-          await load();
-        }}
-      />
-      <ModulesModal
-        tenant={modulesTenant}
-        modules={plans?.modules ?? []}
-        plans={plans?.catalog ?? []}
-        onClose={() => setModulesTenant(null)}
-        onSaved={load}
-      />
-      <BillingModal tenant={billingTenant} onClose={() => setBillingTenant(null)} onChanged={load} />
+      {settingsTenant && (
+        <TenantSettingsModal
+          key={settingsTenant.id}
+          tenant={settingsTenant}
+          modules={plans?.modules ?? []}
+          plans={plans?.catalog ?? []}
+          onClose={() => setSettingsTenantId(null)}
+          onChanged={load}
+        />
+      )}
       <ApplyPackModal tenant={packTenant} packs={packs} plans={plans?.catalog ?? []} onClose={() => setPackTenant(null)} onApplied={load} />
-
-      <Modal open={tenantToDelete !== null} onClose={() => { setTenantToDelete(null); removing.clearError(); }} busy={removing.pending} title="Eliminar empresa y todos sus datos" description={tenantToDelete ? `Esta acción elimina permanentemente ${tenantToDelete.name}, sus cuentas, archivos y registros.` : undefined}>
-        <form className="space-y-4" onSubmit={removeTenant}>
-          <label className="field">Escribe <code className="rounded bg-canvas px-1.5 py-0.5">{tenantToDelete?.slug}</code> para confirmar<input className="input" name="confirm_slug" required autoComplete="off" /><FieldError message={removing.error?.field("confirm_slug")} /></label>
-          <ModalActions error={removing.error && Object.keys(removing.error.errors).length === 0 ? removing.error.message : null}>
-            <button type="button" className="btn-secondary" disabled={removing.pending} onClick={() => { setTenantToDelete(null); removing.clearError(); }}>Cancelar</button>
-            <ActionButton type="submit" pending={removing.pending} pendingLabel="Eliminando…" icon={<Trash2 className="size-4" aria-hidden="true" />}>Eliminar empresa</ActionButton>
-          </ModalActions>
-        </form>
-      </Modal>
     </div>
   );
 }

@@ -13,7 +13,7 @@ Navegador ── https://crm.laholandapets.com ──► Nginx (servidor nuestro
 ```
 
 - **Dónde se guarda:** columnas `tenants.custom_domain`, `custom_domain_token` y `custom_domain_verified_at`. Un dominio solo puede estar en una empresa.
-- **Quién lo configura:** solo el superadministrador, en Empresas, botón del globo (API `GET|PUT|DELETE /api/admin/tenants/{id}/domain` y `POST /api/admin/tenants/{id}/domain/verify`). La empresa no puede cambiarlo.
+- **Quién lo configura:** solo el superadministrador, en Empresas → Configurar → Dominio propio (API `GET|PUT|DELETE /api/admin/tenants/{id}/domain` y `POST /api/admin/tenants/{id}/domain/verify`). La empresa no puede cambiarlo.
 - **Verificación de propiedad:** el dominio no sirve a nadie hasta que el DNS demuestre que es de la empresa. Vale cualquiera de estos dos registros, que solo puede crear quien administra el DNS del dominio:
   - `CNAME` desde el dominio hacia el subdominio **de esa misma empresa** (`crm.laholandapets.com → laholandapets.rayocrm.com`). Es lo normal, porque además lleva el tráfico a nuestro servidor.
   - `TXT` en `_rayocrm.{dominio}` con el token que muestra la pantalla. Sirve cuando el dominio no admite CNAME (la raíz, `laholandapets.com`) o está detrás de un proxy como Cloudflare con la nube naranja, que oculta el CNAME.
@@ -30,7 +30,7 @@ Navegador ── https://crm.laholandapets.com ──► Nginx (servidor nuestro
 
 ## Pasos para activar un dominio
 
-1. **Superadministrador:** Empresas → botón del globo de la empresa → escribe `crm.laholandapets.com` → Guardar. La pantalla muestra los registros DNS.
+1. **Superadministrador:** Empresas → Configurar → Dominio propio → escribe `crm.laholandapets.com` → Guardar. La pantalla muestra los registros DNS.
 2. **Cliente:** crea el registro en su proveedor de DNS (ver abajo) y avisa.
 3. **Servidor:** crea el bloque de Nginx y el certificado (ver abajo). El certificado necesita que el CNAME ya exista.
 4. **Superadministrador:** botón **Verificar ahora**. Si el DNS aún no se ha propagado, dice qué encontró. Al verificarse, el dominio abre el CRM de la empresa y los enlaces nuevos salen con él.

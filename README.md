@@ -371,14 +371,14 @@ Con eso, cada motor se escribe una sola vez y sirve para ambos modelos:
 
 ## 8. Módulos
 
-Cada módulo se activa por plan o por tenant con Pennant. El superadmin puede activar o desactivar cualquier módulo para una empresa en **Empresas → Módulos** («Según el plan», «Activado» o «Desactivado»; queda en `tenants.features`). El módulo **Mascotas** (`mascotas`) no está en ningún plan: lo prende el paquete Retail mascotas y trae los filtros de especie y etapa de vida, los filtros rápidos de perro, gato, cachorros y mayores y la variable `{{mascota}}` de Comunicaciones. Apagar un módulo oculta sus funciones, no borra datos.
+Cada módulo se activa por plan o por tenant con Pennant. El superadmin puede activar o desactivar cualquier módulo para una empresa en **Empresas → Configurar → Módulos** («Según el plan», «Activado» o «Desactivado»; queda en `tenants.features`). El módulo **Mascotas** (`mascotas`) no está en ningún plan: lo prende el paquete Retail mascotas y trae los filtros de especie y etapa de vida, los filtros rápidos de perro, gato, cachorros y mayores y la variable `{{mascota}}` de Comunicaciones. Apagar un módulo oculta sus funciones, no borra datos.
 
 ### Plataforma (siempre activa)
 - **Tenants:** plan, estado (activo, suspendido, prueba), límites, configuración regional (moneda, zona horaria, idioma).
 - **Facturación de suscripciones** de los tenants (pasarela por definir).
 - **Usuarios, roles y permisos:** por módulo y acción; alcance propio, de equipo o total; 2FA.
 - **Dominios de correo por empresa:** el superadministrador puede limitar una empresa a sus correos corporativos (p. ej. `laholandapets.com`; columna `tenants.allowed_email_domains`). Solo se agregan usuarios con esos dominios (también el propietario al crear la empresa) y los miembros con otro dominio dejan de poder entrar, sin borrarse. La empresa no puede cambiarlo; los superadministradores en soporte no se ven afectados. Se configura en Empresas, botón del escudo.
-- **Dominio propio por empresa:** además de su subdominio, una empresa puede abrir el CRM en su propio dominio (p. ej. `crm.laholandapets.com`). Solo el superadministrador lo configura (Empresas, botón del globo) y solo funciona cuando un registro DNS (CNAME a su subdominio o TXT con su token) demuestra que el dominio es de la empresa. Los enlaces de formularios salen con ese dominio. Ver [docs/dominio-propio.md](docs/dominio-propio.md).
+- **Dominio propio por empresa:** además de su subdominio, una empresa puede abrir el CRM en su propio dominio (p. ej. `crm.laholandapets.com`). Solo el superadministrador lo configura (Empresas → Configurar → Dominio propio) y solo funciona cuando un registro DNS (CNAME a su subdominio o TXT con su token) demuestra que el dominio es de la empresa. Los enlaces de formularios salen con ese dominio. Ver [docs/dominio-propio.md](docs/dominio-propio.md).
 - **Superadmin:** alta de tenants, aplicación de paquetes y acceso de soporte con registro en la auditoría.
   El panel (`admin.{dominio}`) tiene su menú lateral: Resumen (`/admin`), Empresas, Usuarios (de todas las empresas, solo lectura), Facturación, Planes y paquetes, Onboarding y Mi seguridad (`ADMIN_NAV` en `frontend/src/lib/navigation.ts`).
 - **Feature flags, auditoría y notificaciones.**
@@ -585,7 +585,7 @@ Paquetes iniciales:
 
 ## 12. Plan de implementación por fases
 
-> **Estado al 17 de diciembre de 2026:** las fases 0 a 9 están construidas y fusionadas en `develop`. Después se sumaron, sobre la misma base: módulo Mascotas por empresa (activable desde Empresas → Módulos), campañas por Bridge (WhatsApp, correo HTML, SMS, con resultados y grupo de control), Comunicaciones en tres secciones (Recorridos automáticos, Campañas, Configuración), formularios con enlace personal, canal preferido y dígito de verificación en cuentas, y el conector de eSuite de solo lectura. Lo pendiente está en [Próximos pasos](#15-próximos-pasos). La base está congelada: lo nuevo entra como módulo o paquete, nunca como cambio especial para un cliente.
+> **Estado al 17 de diciembre de 2026:** las fases 0 a 9 están construidas y fusionadas en `develop`. Después se sumaron, sobre la misma base: módulo Mascotas por empresa (activable desde Empresas → Configurar → Módulos), campañas por Bridge (WhatsApp, correo HTML, SMS, con resultados y grupo de control), Comunicaciones en tres secciones (Recorridos automáticos, Campañas, Configuración), formularios con enlace personal, canal preferido y dígito de verificación en cuentas, y el conector de eSuite de solo lectura. Lo pendiente está en [Próximos pasos](#15-próximos-pasos). La base está congelada: lo nuevo entra como módulo o paquete, nunca como cambio especial para un cliente.
 
 Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fases 8 y 9 pueden moverse según el siguiente cliente.
 
