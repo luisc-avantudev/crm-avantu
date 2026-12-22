@@ -83,7 +83,7 @@ it('only accepts what WhatsApp takes, inside the 24 hours', function () {
     file_put_contents($disguised, '<?php echo 1;');
     ($this->send)(new UploadedFile($disguised, 'foto.jpg', 'image/jpeg', null, true))->assertJsonValidationErrors('file');
     unlink($disguised);
-    ($this->send)(UploadedFile::fake()->image('foto.jpg')->size(5121))->assertJsonValidationErrors('file');
+    ($this->send)(UploadedFile::fake()->create('foto.jpg', 5121, 'image/jpeg'))->assertJsonValidationErrors('file');
     ($this->send)(UploadedFile::fake()->createWithContent('nota.mp3', "ID3\x03\x00\x00\x00\x00\x00\x00\xff\xfb\x90\x00"), ['caption' => 'Hola'])->assertJsonValidationErrors('caption');
     asTenant($this->tenant, fn () => WhatsAppConversation::query()->update(['last_inbound_at' => now()->subDays(2)]));
     ($this->send)($this->pdf)->assertUnprocessable();
