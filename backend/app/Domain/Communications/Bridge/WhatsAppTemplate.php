@@ -151,6 +151,12 @@ final class WhatsAppTemplate
         ];
     }
 
+    /** A variable's text as Meta accepts it: one line, without long runs of spaces. */
+    public static function parameter(string $value): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', $value));
+    }
+
     private static function text(mixed $value): ?string
     {
         return is_scalar($value) && (string) $value !== '' ? (string) $value : null;

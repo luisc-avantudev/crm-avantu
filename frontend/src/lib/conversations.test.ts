@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contactLabel, CRM_CONVERSATION_STATUSES, type ConversationMessage, mergeMessages, previewText } from "./conversations";
+import { contactLabel, CRM_CONVERSATION_STATUSES, type ConversationMessage, fillTemplate, mergeMessages, previewText } from "./conversations";
 
 const message = (id: number, extra: Partial<ConversationMessage> = {}): ConversationMessage => ({
   id,
@@ -20,6 +20,12 @@ describe("mergeMessages", () => {
     const merged = mergeMessages([message(5), message(6)], [message(3), message(6, { status: "read" }), message(7)]);
     expect(merged.map((item) => item.id)).toEqual([3, 5, 6, 7]);
     expect(merged[2]!.status).toBe("read");
+  });
+});
+
+describe("fillTemplate", () => {
+  it("fills each variable and leaves the empty ones visible", () => {
+    expect(fillTemplate("Hola {{nombre}}, tu pedido {{ pedido }}", { nombre: " Ana ", pedido: " " })).toBe("Hola Ana, tu pedido {{ pedido }}");
   });
 });
 

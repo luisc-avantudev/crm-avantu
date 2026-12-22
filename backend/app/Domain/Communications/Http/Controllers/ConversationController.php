@@ -24,15 +24,16 @@ use Illuminate\Validation\Rule;
 class ConversationController extends Controller
 {
     /** One page of conversations, most recent first, each with its CRM account when the phone matches. */
-    public function index(Request $request, TenantContext $context): JsonResponse
+    public function index(Request $request, TenantContext $context, #[CurrentUser] User $user): JsonResponse
     {
         $provider = $this->provider($context);
         $data = $request->validate([
             'status' => ['nullable', Rule::in(['open', 'pending', 'snoozed', 'resolved', 'all'])],
             'search' => ['nullable', 'string', 'max:100'],
+            'assigned' => ['nullable', Rule::in(['me', 'none'])],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
-        $result = $provider->conversations($data['status'] ?? 'open', $data['search'] ?? null, (int) ($data['page'] ?? 1));
+        $result = $provider->conversations($data['status'] ?? 'open', $data['search'] ?? null, (int) ($data['page'] ?? 1), $data['assigned'] ?? null, $user);
 
         return response()->json([
             'data' => ConversationAccounts::attach($result['items']),
@@ -67,6 +68,50 @@ class ConversationController extends Controller
         activity('conversations')->causedBy($user)->event('whatsapp_reply')
             ->withProperties(['conversation_id' => $conversation, 'message_id' => $message['id']])
             ->log('Respuesta de WhatsApp enviada desde el CRM');
+
+        return response()->json(['data' => $message], 201);
+    }
+
+    /** Resolves or reopens a conversation, or changes who answers it (only when conversations go through Bridge). */
+    public function update(Request $request, TenantContext $context, #[CurrentUser] User $user, int $conversation): JsonResponse
+    {
+        $provider = $this->provider($context, manage: true);
+        /** @var array{status?: string, assigned_to?: int|null} $data */
+        $data = $request->validate([
+            'status' => ['sometimes', 'required', Rule::in(['open', 'resolved'])],
+            'assigned_to' => ['sometimes', 'nullable', 'integer', Rule::exists('tenant_user', 'user_id')->where('tenant_id', $context->id())],
+        ], [], ['status' => 'estado', 'assigned_to' => 'agente']);
+        abort_if($data === [], 422, 'No hay nada que cambiar.');
+        $updated = $provider->update($conversation, $data);
+        activity('conversations')->causedBy($user)->event('whatsapp_conversation_updated')
+            ->withProperties(['conversation_id' => $conversation, ...$data])
+            ->log('Conversación de WhatsApp actualizada');
+
+        return response()->json(['data' => ConversationAccounts::attach([$updated])[0]]);
+    }
+
+    /** Approved templates to write to this customer, with their variables filled from the CRM. */
+    public function templates(TenantContext $context, int $conversation): JsonResponse
+    {
+        $provider = $this->provider($context, manage: true);
+        $result = $provider->templates(ConversationAccounts::attach([$provider->conversation($conversation)])[0]);
+
+        return response()->json(['data' => $result['items'], 'meta' => ['hidden' => $result['hidden']]]);
+    }
+
+    /** Writes to the customer with an approved template, the only way after 24 hours without a message from them. */
+    public function sendTemplate(Request $request, TenantContext $context, #[CurrentUser] User $user, int $conversation): JsonResponse
+    {
+        $provider = $this->provider($context, manage: true);
+        $data = $request->validate([
+            'template_id' => ['required', 'string', 'regex:/^[0-9]{1,40}$/'],
+            'values' => ['present', 'array', 'max:50'],
+            'values.*' => ['nullable', 'string', 'max:1024'],
+        ], [], ['template_id' => 'plantilla', 'values.*' => 'texto']);
+        $message = $provider->sendTemplate($conversation, $data['template_id'], array_map(strval(...), $data['values']), $user);
+        activity('conversations')->causedBy($user)->event('whatsapp_template')
+            ->withProperties(['conversation_id' => $conversation, 'message_id' => $message['id'], 'template_id' => $data['template_id']])
+            ->log('Plantilla de WhatsApp enviada desde una conversación');
 
         return response()->json(['data' => $message], 201);
     }

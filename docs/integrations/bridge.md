@@ -236,7 +236,7 @@ Los recordatorios de los recorridos con canal WhatsApp salen por Bridge cuando l
 
 - Confirmar con Bridge los nombres de los estados por destinatario y la forma de `data` en los eventos (se aplican de forma tolerante), y los estados de `GET /messages/{id}`.
 
-## Conversaciones de WhatsApp (construida la primera parte)
+## Conversaciones de WhatsApp
 
 Bridge no trae una bandeja: entrega cada mensaje y envía las respuestas. El CRM guarda las conversaciones y las muestra en la misma pantalla **Conversaciones** que usa [Chatwoot](chatwoot.md) (`ConversationProvider` elige de dónde leer).
 
@@ -258,6 +258,9 @@ Cada mensaje se guarda una sola vez (`whatsapp_messages.provider_message_id`). S
 
 - Lista, búsqueda (nombre, teléfono y texto), hilo, no leídos y cuenta del CRM por teléfono. Abrir el hilo lo marca como leído.
 - Responder con texto dentro de las 24 horas (`POST /messages`), con estado: enviando, enviado, entregado, leído o no entregado. Si Bridge no contesta, el mensaje queda como no entregado y nunca se reintenta solo.
+- Pasadas las 24 horas, **Responder con plantilla**: lista las plantillas aprobadas de la línea con sus variables llenas con los datos del cliente (los elegidos en Comunicaciones → Plantillas; si no hay, por el nombre corto de la variable). El agente puede cambiarlas y el hilo guarda el texto final. No se ofrecen plantillas con archivo en el encabezado, enlace variable en un botón o variables numeradas (`{{1}}`). Tampoco se le puede escribir así a quien retiró su consentimiento de WhatsApp.
+- Asignar un agente (cualquier usuario de la empresa), filtrar por "Asignadas a mí" o "Sin asignar", y resolver o reabrir. Un mensaje nuevo del cliente reabre la conversación con el mismo agente. Al retirar un usuario de la empresa, sus conversaciones quedan sin asignar.
+- Todo lo anterior necesita el permiso `accounts.manage` y queda en la auditoría. Con solo `accounts.view` se leen las conversaciones.
 - Un mensaje entrante con archivo se muestra como "Imagen", "Audio", etc., sin poder abrirlo.
 - Lo que envían las campañas y los recordatorios no aparece en el hilo.
 
@@ -271,12 +274,11 @@ Su OpenAPI (1.9.0) no describe estos puntos. Se programaron según la colección
 
 ### Pendiente
 
-- Responder con plantilla pasadas las 24 horas, asignar agente y resolver.
 - Abrir y enviar archivos y notas de voz (Bridge no documenta cómo descargarlos) e historial de coexistencia.
 
 ### API
 
 - Superadministrador: `GET /api/admin/tenants/{tenant}/whatsapp/lines` y `PUT …/whatsapp` con `provider: bridge` y `phone_number_id`.
-- Empresa: los mismos `GET /api/conversations` y `GET|POST /api/conversations/{id}/messages`.
+- Empresa: los mismos `GET /api/conversations` y `GET|POST /api/conversations/{id}/messages`. Solo con Bridge: `assigned=me|none` en la lista, `PATCH /api/conversations/{id}` (`status`: open o resolved, `assigned_to`), `GET …/{id}/templates` y `POST …/{id}/template` (`template_id`, `values`).
 
-Pruebas: `backend/tests/Feature/Crm/BridgeConversationsTest.php` (Bridge simulado con `Http::fake`).
+Pruebas: `backend/tests/Feature/Crm/BridgeConversationsTest.php` y `BridgeConversationActionsTest.php` (Bridge simulado con `Http::fake`).

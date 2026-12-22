@@ -6,7 +6,7 @@ Cada empresa puede atender sus conversaciones de WhatsApp con un proveedor disti
 |---|---|
 | Ninguno | La empresa no ve el menú Conversaciones |
 | Chatwoot | Construido: el CRM se conecta a la cuenta de Chatwoot de la empresa |
-| Bridge | Construido: usa la clave de Bridge de la empresa y guarda las conversaciones en el CRM. Ver [Conversaciones en Bridge](bridge.md#conversaciones-de-whatsapp-construida-la-primera-parte) |
+| Bridge | Construido: usa la clave de Bridge de la empresa y guarda las conversaciones en el CRM. Ver [Conversaciones en Bridge](bridge.md#conversaciones-de-whatsapp) |
 | WhatsApp propio | "Próximamente": conexión directa con Meta y bandeja propia. Se ve en el selector, pero no se puede elegir |
 
 Las campañas y los recordatorios salen siempre por [Bridge](bridge.md), también si la empresa conversa con Chatwoot. El resto de este documento es sobre Chatwoot.
