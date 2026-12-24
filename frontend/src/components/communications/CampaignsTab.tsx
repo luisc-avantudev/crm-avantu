@@ -17,6 +17,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { Select } from "@/components/ui/Select";
 import { downloadApi, errorMessage, requestApi } from "@/lib/api/client";
 import { type CatalogVariable, toCampaignVariables } from "@/lib/campaignVariables";
+import type { EmailChannel } from "@/lib/emailChannel";
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
@@ -746,7 +747,18 @@ function CampaignWizard({
     }
     if (draft.channel === "email") {
       requestApi<{ data: SmtpProfile[] }>("/communications/bridge/smtp-profiles")
-        .then((result) => setProfiles(result.data))
+        .then((result) => {
+          setProfiles(result.data);
+          // A new campaign starts with the company's default SMTP sender.
+          return requestApi<{ data: EmailChannel }>("/communications/bridge/email-channel")
+            .then(({ data }) => {
+              if (data.provider !== "smtp" || !result.data.some((item) => item.active && item.id === data.profile_id)) return;
+              setDraft((previous) =>
+                previous.smtp_profile_id ? previous : { ...previous, smtp_profile_id: data.profile_id ?? "" },
+              );
+            })
+            .catch(() => undefined);
+        })
         .catch((caught) => setSourceError(errorMessage(caught, "No se pudieron cargar los remitentes.")));
     }
   }, [draft.channel]);

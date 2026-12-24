@@ -4,12 +4,15 @@ import { Mail, Pencil, Plug, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { EmailChannelPanel } from "@/components/communications/EmailChannelPanel";
+import { MailrelayPanel } from "@/components/communications/MailrelayPanel";
 import { useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, FullScreenLoader, LoadingOverlay } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, Notice, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, requestApi } from "@/lib/api/client";
+import type { EmailChannel, MailrelayProfile } from "@/lib/emailChannel";
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
@@ -49,14 +52,17 @@ const PORTS = [
 
 /**
  * Bridge connection of the company (read-only: the platform administrator sets
- * the key) and its email senders (SMTP profiles), which live in Bridge. Used by
- * the Bridge tab of Comunicaciones.
+ * the key), its preferred email channel and its senders (SMTP profiles and
+ * Mailrelay accounts), which live in Bridge. Used by the Bridge tab of Comunicaciones.
  */
 export function BridgeTab({ canManage }: { canManage: boolean }) {
   const { tenant } = useTenantSession();
   const [connection, setConnection] = useState<Connection | null>(null);
   const [numbers, setNumbers] = useState<BridgeNumber[] | null>(null);
   const [profiles, setProfiles] = useState<SmtpProfile[] | null>(null);
+  const [channel, setChannel] = useState<EmailChannel | null>(null);
+  const [mailrelay, setMailrelay] = useState<{ items: MailrelayProfile[] | null; error: string | null } | null>(null);
+  const [smtpFailed, setSmtpFailed] = useState(false);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [profile, setProfile] = useState<SmtpProfile | "new" | null>(null);
@@ -66,6 +72,10 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
 
   const loadRemote = useCallback(async () => {
     setLoadingProfiles(true);
+    // On its own: a key without the Mailrelay permissions must not hide the SMTP senders.
+    const mailrelayList = requestApi<{ data: MailrelayProfile[] }>("/communications/bridge/email-profiles")
+      .then((result) => setMailrelay({ items: result.data, error: null }))
+      .catch((caught) => setMailrelay({ items: null, error: errorMessage(caught, "No se pudo consultar Mailrelay en Bridge.") }));
     try {
       const [numberList, profileList] = await Promise.all([
         requestApi<{ data: BridgeNumber[] }>("/communications/bridge/numbers"),
@@ -73,11 +83,14 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
       ]);
       setNumbers(numberList.data);
       setProfiles(profileList.data);
+      setSmtpFailed(false);
     } catch (caught) {
       setNumbers([]);
       setProfiles([]);
+      setSmtpFailed(true);
       toast.error(errorMessage(caught, "No se pudo consultar Bridge."));
     } finally {
+      await mailrelayList;
       setLoadingProfiles(false);
     }
   }, []);
@@ -86,7 +99,10 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
     try {
       const result = (await requestApi<{ data: Connection }>("/communications/bridge")).data;
       setConnection(result);
-      if (result.configured) await loadRemote();
+      if (result.configured) {
+        setChannel((await requestApi<{ data: EmailChannel }>("/communications/bridge/email-channel")).data);
+        await loadRemote();
+      }
     } catch (caught) {
       setLoadFailed(true);
       toast.error(errorMessage(caught, "No se pudo cargar la conexión con Bridge."));
@@ -162,7 +178,7 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
   }
 
   return (
-    <div className="screen-fill flex min-h-0 flex-col gap-6 overflow-y-auto">
+    <div className="screen-fill flex min-h-0 flex-col gap-6 overflow-y-auto *:shrink-0">
       <FullScreenLoader
         show={!loadFailed && (connection === null || (connection.configured && profiles === null))}
         label="Consultando Bridge…"
@@ -245,6 +261,16 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
           </div>
         )}
       </Panel>
+
+      {connection?.configured && channel && profiles && mailrelay && (
+        <EmailChannelPanel
+          key={`${channel.provider}:${channel.profile_id}`}
+          channel={channel}
+          senders={{ smtp: smtpFailed ? null : profiles, mailrelay: mailrelay.items }}
+          canManage={canManage}
+          onSaved={setChannel}
+        />
+      )}
 
       {connection?.configured && (
         <Panel
@@ -340,6 +366,16 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
             ))}
           </dl>
         </Panel>
+      )}
+
+      {connection?.configured && (
+        <MailrelayPanel
+          profiles={mailrelay?.items ?? null}
+          error={mailrelay?.error ?? null}
+          loading={loadingProfiles}
+          canManage={canManage}
+          onChanged={loadRemote}
+        />
       )}
 
       <Modal

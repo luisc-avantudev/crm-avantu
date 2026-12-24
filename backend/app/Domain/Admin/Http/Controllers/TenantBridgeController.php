@@ -4,6 +4,7 @@ namespace App\Domain\Admin\Http\Controllers;
 
 use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeSettings;
+use App\Domain\Communications\Support\EmailChannel;
 use App\Domain\Communications\WhatsApp\BridgeLine;
 use App\Domain\Communications\WhatsApp\BridgeLineConnection;
 use App\Domain\Tenancy\Models\Tenant;
@@ -31,7 +32,11 @@ class TenantBridgeController extends Controller
         $data = $request->validate(['api_key' => ['required', 'string', 'min:8', 'max:512', 'regex:/^\S+$/']], [], ['api_key' => 'clave API']);
         $numbers = BridgeClient::forKey($data['api_key'])->numbers();
         $settings = new BridgeSettings($data['api_key'], now()->toIso8601String());
+        $sameKey = BridgeSettings::of($tenant)->apiKey === $settings->apiKey;
         $line->changeKey($tenant, $settings, $numbers);
+        if (! $sameKey) {
+            EmailChannel::forgetSender($tenant);
+        }
 
         return response()->json(['data' => [...$settings->toPublicArray(), 'numbers' => $numbers]]);
     }
@@ -40,6 +45,7 @@ class TenantBridgeController extends Controller
     {
         abort_if(BridgeLine::of($tenant) !== null, 422, 'La empresa atiende sus conversaciones con esta clave. Cambia primero el proveedor en la pestaña WhatsApp.');
         BridgeSettings::save($tenant, null);
+        EmailChannel::forgetSender($tenant);
 
         return response()->json(['data' => BridgeSettings::of($tenant->refresh())->toPublicArray()]);
     }
