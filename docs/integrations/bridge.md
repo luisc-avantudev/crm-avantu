@@ -22,6 +22,18 @@ El plan completo, por fases, está en el documento "Plan: campañas en el CRM co
 - Verificar (`POST /smtp-profiles/{id}/verify`) prueba TLS y usuario sin enviar correo. El resultado llega después en `verification_status`: `unverified`, `queued`, `checking`, `verified` o `failed` (con `verification_error`).
 - Solo se aceptan los puertos 465 y 587.
 
+### Canal de correo: SMTP o Mailrelay
+
+Cada empresa elige su canal de correo preferido y un remitente por defecto en Comunicaciones → Configuración → Bridge y remitentes. Se guarda en `tenants.settings.email` (`provider`: `smtp` o `mailrelay`, y `profile_id`); sin elección es SMTP. Lo lee `EmailChannel`.
+
+- **Fase actual:** se guarda la preferencia y se administra la cuenta de Mailrelay. Las campañas siguen saliendo por SMTP; una campaña nueva empieza con el remitente SMTP por defecto.
+- Al guardar, el CRM comprueba en Bridge que el remitente exista en ese canal, esté activo y, en Mailrelay, tenga habilitadas las campañas. Mailrelay exige elegir una cuenta.
+- Si se cambia o se quita la clave de Bridge, se olvida el remitente por defecto (pertenece a esa clave) y se conserva el canal.
+- **Cuenta de Mailrelay** (`/email-profiles` de Bridge): dominio `*.ipzmarketing.com`, API key y remitente. La API key va directo a Bridge y nunca queda en el CRM ni vuelve al navegador; al editar, vacía conserva la guardada. El dominio no se puede cambiar. No hay `DELETE`: se desactiva con `active: false`.
+- Verificar responde de inmediato en `verification` (`key`, `marketing`, `transactional`, `send_permission`). Bridge no documenta sus valores: los conocidos se traducen y los demás se muestran tal cual. No garantiza el permiso de envío ni el cupo del plan.
+- La clave de Bridge de la empresa necesita `email-profiles:read`, `email-profiles:write` y, para ver los grupos, `campaigns:write`. Si falta alguno, la pantalla lo dice y los remitentes SMTP siguen funcionando.
+- En Mailrelay una campaña solo llega a contactos activos del grupo elegido, y solo admite `{{nombre}}` y `{{correo}}`.
+
 ### Endpoints del CRM
 
 Clave (solo superadministrador, sin contexto de empresa):
@@ -42,6 +54,13 @@ Dentro de la empresa, bajo el módulo B2C. Leer requiere `accounts.view`; cambia
 | `POST` | `/api/communications/bridge/smtp-profiles` | Crea un remitente |
 | `PATCH` | `/api/communications/bridge/smtp-profiles/{id}` | Edita, activa o desactiva |
 | `POST` | `/api/communications/bridge/smtp-profiles/{id}/verify` | Pide la verificación |
+| `GET` | `/api/communications/bridge/email-channel` | Canal de correo y remitente por defecto |
+| `PUT` | `/api/communications/bridge/email-channel` | Los cambia (`provider`, `profile_id`) |
+| `GET` | `/api/communications/bridge/email-profiles` | Cuentas de Mailrelay |
+| `POST` | `/api/communications/bridge/email-profiles` | Conecta una cuenta |
+| `PATCH` | `/api/communications/bridge/email-profiles/{id}` | Edita, activa o desactiva |
+| `POST` | `/api/communications/bridge/email-profiles/{id}/verify` | Comprueba la API key |
+| `GET` | `/api/communications/bridge/email-profiles/{id}/audiences?page=` | Grupos de contactos (`meta.next_page`) |
 
 ### Errores y reintentos
 
@@ -55,7 +74,7 @@ Dentro de la empresa, bajo el módulo B2C. Leer requiere `accounts.view`; cambia
 - La pantalla Comunicaciones tiene cuatro secciones: **Recorridos automáticos** (Recorridos, Historial de mensajes), **Campañas** (Campañas, Población), **Plantillas** (WhatsApp aprobadas (Meta), Mensajes de recorridos), una sola biblioteca para recorridos y campañas, y **Configuración** (Bridge y remitentes, Ajustes de envío). Los valores de `?tab=` no cambiaron, así que los enlaces viejos abren la pestaña en su nueva sección. El Historial de mensajes solo lista los recordatorios de los recorridos; lo enviado en una campaña se ve dentro de la campaña.
 - Empresa: Comunicaciones → Configuración → pestaña **Bridge y remitentes** (`?tab=bridge`): ver si está conectada, ver las líneas de WhatsApp autorizadas y administrar los remitentes de correo, con la leyenda de los estados de verificación.
 
-Pruebas: `backend/tests/Feature/Crm/BridgeTest.php` (respuestas de Bridge simuladas con `Http::fake`).
+Pruebas: `backend/tests/Feature/Crm/BridgeTest.php` y `EmailChannelTest.php` (respuestas de Bridge simuladas con `Http::fake`).
 
 ## Fase 2: plantillas de WhatsApp (construida)
 

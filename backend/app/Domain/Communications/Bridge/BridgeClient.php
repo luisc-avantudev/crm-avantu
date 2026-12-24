@@ -169,6 +169,7 @@ final class BridgeClient
         $detail = self::detail($response);
         [$status, $message] = match (true) {
             $response->status() === 401 => [422, 'Bridge rechazó la clave API. Revisa que esté completa y activa.'],
+            $response->status() === 403 && str_starts_with($path, '/email-profiles') => [422, 'La clave de Bridge de esta empresa no tiene los permisos de Mailrelay (email-profiles:read, email-profiles:write y campaigns:write). Pide al administrador de la plataforma que los agregue en Bridge.'],
             $response->status() === 403 => [422, 'La clave de Bridge no tiene permiso para esta operación.'.self::suffix($detail)],
             $response->status() === 404 => [404, 'Bridge no encontró el recurso solicitado.'],
             $response->status() === 409 => [409, 'Bridge no permite esta operación en el estado actual.'.self::suffix($detail)],
