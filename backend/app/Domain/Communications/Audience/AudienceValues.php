@@ -34,6 +34,12 @@ final class AudienceValues
      */
     public const LINK_COLUMN = 'enlace';
 
+    /** Name of the recipient's address in a Mailrelay email; its value is the file's address column. */
+    public const EMAIL_VARIABLE = 'correo';
+
+    /** The only variables Mailrelay replaces. */
+    public const MAILRELAY_VARIABLES = ['nombre', self::EMAIL_VARIABLE];
+
     public const LINK_LABEL = 'Enlace personal al formulario de la campaña';
 
     public function __construct(private readonly TenantContext $context, private readonly IssueFormLink $links) {}
@@ -88,6 +94,14 @@ final class AudienceValues
         $text = (string) self::toColumns('{{'.$variable.'}}', $formKey);
 
         return preg_match('/^{{([a-z0-9_]+)}}$/', $text, $match) === 1 && in_array($match[1], [...array_keys(self::COLUMNS), self::LINK_COLUMN], true) ? $match[1] : null;
+    }
+
+    /** @return list<string> variables of the text that Mailrelay does not replace */
+    public static function unknownInMailrelay(string $text): array
+    {
+        preg_match_all(TemplateVariables::PATTERN, (string) self::toColumns($text), $matches);
+
+        return array_values(array_unique(array_diff($matches[1], self::MAILRELAY_VARIABLES)));
     }
 
     /** @return list<string> variables of the text that no column of this campaign fills */

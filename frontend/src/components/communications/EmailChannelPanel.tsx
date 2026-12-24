@@ -90,8 +90,8 @@ export function EmailChannelPanel({
         {problem && !changed && <Notice tone="error">{problem}</Notice>}
         {draft.provider === "mailrelay" && (
           <Notice>
-            Por ahora esto guarda la preferencia y la cuenta. Las campañas siguen saliendo por SMTP hasta que se habilite el envío
-            por Mailrelay.
+            Las campañas nuevas empiezan con esta cuenta y piden el grupo de contactos. Para usar datos como la mascota, o un
+            enlace de formulario, elige un remitente SMTP en esa campaña.
           </Notice>
         )}
         <div className="flex flex-wrap items-end justify-between gap-3">

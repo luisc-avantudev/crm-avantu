@@ -10,6 +10,7 @@ use App\Domain\Communications\Models\Campaign;
 use App\Domain\Communications\Models\CampaignRecipient;
 use App\Domain\Communications\Models\WhatsAppTemplateVariables;
 use App\Domain\Forms\Models\DataForm;
+use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -30,14 +31,24 @@ final class BridgeCampaigns
             'name' => $campaign->name,
             'phone_number_id' => $campaign->channel === 'whatsapp' ? $campaign->phone_number_id : null,
             'template_id' => $campaign->channel === 'whatsapp' ? $campaign->template_id : null,
-            'smtp_profile_id' => $campaign->channel === 'email' ? $campaign->smtp_profile_id : null,
+            'smtp_profile_id' => $campaign->channel === 'email' && ! $campaign->viaMailrelay() ? $campaign->smtp_profile_id : null,
+            'email_provider_profile_id' => $campaign->viaMailrelay() ? $campaign->email_provider_profile_id : null,
+            'email_audience_id' => $campaign->viaMailrelay() ? $campaign->email_audience_id : null,
             'subject' => $campaign->channel === 'email' ? $campaign->subject : null,
             'text' => $campaign->channel === 'whatsapp' ? null : $campaign->text,
             'text_format' => $campaign->channel === 'email' ? ($campaign->text_format ?? 'plain') : null,
-            'html' => $campaign->channel === 'email' && $campaign->text_format === 'html' ? $campaign->html : null,
+            'html' => $campaign->channel === 'email' && $campaign->text_format === 'html' ? $this->html($campaign) : null,
             // Each recipient's form link is personal: Bridge asks to keep such links out of click tracking.
             'tracking' => $campaign->channel === 'email' && $campaign->text_format === 'html' && $campaign->form_id !== null ? ['clicks' => false] : null,
         ], fn (mixed $value): bool => $value !== null && $value !== '');
+    }
+
+    /** Mailrelay loads the images from the CRM; by SMTP they travel inside the email. */
+    private function html(Campaign $campaign): ?string
+    {
+        return $campaign->viaMailrelay() && $campaign->html !== null
+            ? HostedImages::publish(app(TenantContext::class)->getOrFail(), $campaign->html)
+            : $campaign->html;
     }
 
     public function createDraft(Campaign $campaign): void
@@ -101,19 +112,44 @@ final class BridgeCampaigns
             'tracking_revision' => is_numeric($preview['tracking_revision'] ?? null) ? (int) $preview['tracking_revision'] : null,
             'tracking_policy' => EmailTracking::policy($preview['tracking_policy'] ?? null) ?? $campaign->tracking_policy,
             'email_images' => self::images($preview['email_images'] ?? null),
+            'email_audience' => self::emailAudience($preview['email_audience'] ?? null),
+            'email_audience_error' => self::audienceError($preview['email_audience_error'] ?? null),
         ];
+    }
+
+    /**
+     * How many recipients are active contacts of the Mailrelay group, and how many stay out.
+     *
+     * @return array{eligible: int, excluded: int}|null
+     */
+    private static function emailAudience(mixed $audience): ?array
+    {
+        return is_array($audience) && is_numeric($audience['eligible'] ?? null)
+            ? ['eligible' => (int) $audience['eligible'], 'excluded' => is_numeric($audience['excluded'] ?? null) ? (int) $audience['excluded'] : 0]
+            : null;
+    }
+
+    /** Why Bridge could not check the recipients against the Mailrelay group. */
+    private static function audienceError(mixed $error): ?string
+    {
+        if (! is_array($error) || $error === []) {
+            return null;
+        }
+        $message = $error['message'] ?? $error['code'] ?? null;
+
+        return is_string($message) && $message !== '' ? mb_substr($message, 0, 500) : 'Bridge no pudo revisar el grupo de Mailrelay.';
     }
 
     /**
      * Bridge's cleanup of an HTML fragment for the editor: allowed markup and styles,
      * images moved to cid: references (returned apart) and how many were dropped.
-     * Creates nothing in Bridge.
+     * Creates nothing in Bridge. With $hosted (Mailrelay) the HTTPS images stay as they are.
      *
      * @return array{html: string, images: list<array{cid: string, content_type: string, data: string}>, skipped_images: int}
      */
-    public function normalizeHtml(string $html): array
+    public function normalizeHtml(string $html, bool $hosted = false): array
     {
-        $json = $this->client->post('/campaigns/email-content/preview', ['html' => $html]);
+        $json = $this->client->post('/campaigns/email-content/preview', $hosted ? ['html' => $html, 'hosted_images' => true] : ['html' => $html]);
 
         return [
             'html' => is_string($json['html'] ?? null) ? $json['html'] : '',
@@ -243,8 +279,18 @@ final class BridgeCampaigns
             'tracking_policy' => EmailTracking::policy($item['tracking_policy'] ?? null),
         ], fn ($value) => $value !== null))->forceFill([
             'pause_reason' => is_string($item['pause_reason'] ?? null) ? mb_substr($item['pause_reason'], 0, 255) : null,
+            // A webhook event may come without the delivery detail: what was known stays.
+            'provider_error' => array_key_exists('provider_delivery', $item) ? self::providerError($item) : $campaign->provider_error,
             'last_synced_at' => now(),
         ])->save();
+    }
+
+    /** @param array<mixed> $item */
+    private static function providerError(array $item): ?string
+    {
+        $delivery = is_array($item['provider_delivery'] ?? null) ? $item['provider_delivery'] : [];
+
+        return is_string($delivery['error'] ?? null) && $delivery['error'] !== '' ? mb_substr($delivery['error'], 0, 500) : null;
     }
 
     /**
@@ -273,6 +319,9 @@ final class BridgeCampaigns
             $column = $key === $address ? $address : (str_starts_with($key, 'value:') ? mb_strtolower(substr($key, 6)) : $key);
             if (! isset($index[$column]) && isset($saved[$column])) {
                 $column = AudienceValues::column($saved[$column], $formKey) ?? $column;
+            }
+            if ($column === AudienceValues::EMAIL_VARIABLE && ! isset($index[$column]) && $campaign->channel === 'email') {
+                $column = $address;
             }
             if (isset($index[$column])) {
                 $mapping[$key] = $index[$column];

@@ -31,7 +31,7 @@ final class SyncCampaigns
         }
         $bridge = new BridgeCampaigns(BridgeClient::forSettings($settings));
         $campaigns = Campaign::query()->whereNotNull('bridge_campaign_id')->whereNotNull('sent_at')
-            ->where(fn ($query) => $query->whereIn('status', ['dispatching', 'sending', 'paused'])
+            ->where(fn ($query) => $query->whereIn('status', ['scheduled', 'dispatching', 'sending', 'paused'])
                 ->orWhere('sent_at', '>=', now()->subDays(self::RECENT_DAYS))
                 ->orWhere(fn ($query) => $query->where('channel', 'email')
                     ->where('sent_at', '>=', now()->subDays(max(EmailTracking::WINDOWS)))
@@ -55,7 +55,7 @@ final class SyncCampaigns
     /** Bridge may still change its status or its deliveries. */
     public static function moving(Campaign $campaign): bool
     {
-        return in_array($campaign->status, ['dispatching', 'sending', 'paused'], true)
+        return in_array($campaign->status, ['scheduled', 'dispatching', 'sending', 'paused'], true)
             || ($campaign->sent_at !== null && $campaign->sent_at->gte(now()->subDays(self::RECENT_DAYS)));
     }
 

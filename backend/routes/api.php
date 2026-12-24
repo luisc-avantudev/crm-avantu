@@ -44,6 +44,7 @@ use App\Domain\Communications\Http\Controllers\CommunicationTemplateController;
 use App\Domain\Communications\Http\Controllers\CommunicationWebhookController;
 use App\Domain\Communications\Http\Controllers\ConversationController;
 use App\Domain\Communications\Http\Controllers\EmailChannelController;
+use App\Domain\Communications\Http\Controllers\EmailImageController;
 use App\Domain\Communications\Http\Controllers\EmailTrackingController;
 use App\Domain\Forms\Http\Controllers\DataFormController;
 use App\Domain\Forms\Http\Controllers\PublicDataFormController;
@@ -101,6 +102,10 @@ Route::prefix('tenant-branding/{tenantSlug}')->middleware('throttle:tenant-brand
     Route::get('/', [TenantBrandingController::class, 'show']);
     Route::get('logo', [TenantBrandingController::class, 'logo']);
 });
+
+// Pictures of the emails sent through Mailrelay, asked by the recipients' mail programs. Not limited per IP:
+// Gmail and others ask for everybody's from a few addresses. See docs/integrations/bridge.md.
+Route::get('email-images/{tenantSlug}/{file}', EmailImageController::class)->where(['tenantSlug' => '[a-z0-9-]+', 'file' => '[0-9a-f]{64}\.(png|jpg|webp)']);
 
 Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
 

@@ -16,12 +16,16 @@ use Illuminate\Support\Carbon;
  * @property string|null $bridge_campaign_id
  * @property string $channel whatsapp | email | sms
  * @property string $name
- * @property string $status draft | ready | dispatching | sending | completed | failed | cancelled | paused
+ * @property string $status draft | ready | scheduled | dispatching | sending | completed | failed | cancelled | paused
  * @property string|null $bridge_revision
  * @property string|null $phone_number_id
  * @property string|null $template_id
  * @property string|null $template_name
- * @property string|null $smtp_profile_id
+ * @property string|null $smtp_profile_id sender of an email sent by SMTP
+ * @property string|null $email_provider_profile_id Mailrelay account, instead of the SMTP sender
+ * @property int|null $email_audience_id Mailrelay group the email goes to
+ * @property string|null $email_audience_name
+ * @property string|null $provider_error what Mailrelay answered when it refused the email
  * @property string|null $subject
  * @property string|null $text
  * @property string|null $text_format plain | html (email)
@@ -59,17 +63,17 @@ class Campaign extends Model
 
     public const CHANNELS = ['whatsapp', 'email', 'sms'];
 
-    public const STATUSES = ['draft', 'ready', 'dispatching', 'sending', 'completed', 'failed', 'cancelled', 'paused'];
+    public const STATUSES = ['draft', 'ready', 'scheduled', 'dispatching', 'sending', 'completed', 'failed', 'cancelled', 'paused'];
 
     /** Statuses Bridge still moves forward: the local copy must be refreshed. */
-    public const ACTIVE = ['draft', 'ready', 'dispatching', 'sending', 'paused'];
+    public const ACTIVE = ['draft', 'ready', 'scheduled', 'dispatching', 'sending', 'paused'];
 
     /** Only a draft (or ready, not yet confirmed) campaign can be edited. */
     public const EDITABLE = ['draft', 'ready'];
 
     protected $fillable = [
         'bridge_campaign_id', 'channel', 'name', 'status', 'bridge_revision', 'phone_number_id', 'template_id', 'template_name',
-        'smtp_profile_id', 'subject', 'text', 'text_format', 'html', 'audience_filters', 'holdout_percent', 'recipient_count', 'holdout_count',
+        'smtp_profile_id', 'email_provider_profile_id', 'email_audience_id', 'email_audience_name', 'provider_error', 'subject', 'text', 'text_format', 'html', 'audience_filters', 'holdout_percent', 'recipient_count', 'holdout_count',
         'excluded_count', 'sent_count', 'failed_count', 'estimated_cost', 'charged_cost', 'currency', 'sms_budget', 'pause_reason',
         'csv_path', 'form_id', 'message_template_id', 'created_by', 'sent_by', 'sent_at', 'completed_at', 'last_synced_at', 'recipients_synced_at',
         'tracking_policy', 'tracking', 'tracking_checked_at',
@@ -82,6 +86,7 @@ class Campaign extends Model
             'tracking_policy' => 'array',
             'tracking' => 'array',
             'tracking_checked_at' => 'datetime',
+            'email_audience_id' => 'integer',
             'holdout_percent' => 'integer',
             'recipient_count' => 'integer',
             'holdout_count' => 'integer',
@@ -99,6 +104,12 @@ class Campaign extends Model
     public function recipients(): HasMany
     {
         return $this->hasMany(CampaignRecipient::class);
+    }
+
+    /** An email that goes to a group of the company's Mailrelay account, not by SMTP. */
+    public function viaMailrelay(): bool
+    {
+        return $this->channel === 'email' && $this->email_provider_profile_id !== null;
     }
 
     public function editable(): bool
