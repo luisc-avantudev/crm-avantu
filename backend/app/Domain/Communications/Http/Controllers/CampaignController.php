@@ -5,6 +5,7 @@ namespace App\Domain\Communications\Http\Controllers;
 use App\Domain\Communications\Bridge\BridgeError;
 use App\Domain\Communications\Campaigns\CampaignResults;
 use App\Domain\Communications\Campaigns\EmailHtml;
+use App\Domain\Communications\Campaigns\EmailTracking;
 use App\Domain\Communications\Campaigns\RecipientStatus;
 use App\Domain\Communications\Campaigns\SaveCampaign;
 use App\Domain\Communications\Campaigns\SyncCampaigns;
@@ -63,14 +64,14 @@ class CampaignController extends Controller
         $this->guard();
         $stale = false;
         $moving = in_array($campaign->status, Campaign::ACTIVE, true);
-        $recent = $campaign->sent_at !== null && $campaign->sent_at->gte(now()->subDays(SyncCampaigns::RECENT_DAYS));
-        if ($campaign->bridge_campaign_id !== null && ($moving || $recent)) {
+        if ($campaign->bridge_campaign_id !== null && ($moving || SyncCampaigns::moving($campaign) || EmailTracking::measuring($campaign))) {
             try {
                 $bridge = $save->bridge();
                 $bridge->refresh($campaign);
                 // Recipients' results are read at most every two minutes when the campaign is opened.
                 if ($campaign->sent_at !== null && ($campaign->recipients_synced_at === null || $campaign->recipients_synced_at->lt(now()->subMinutes(2)))) {
                     $bridge->syncRecipients($campaign);
+                    $bridge->syncTracking($campaign);
                 }
             } catch (BridgeError) {
                 $stale = true;
@@ -125,6 +126,8 @@ class CampaignController extends Controller
             'confirm' => ['required', 'accepted'],
             'name' => ['required', 'string', Rule::in([$campaign->name])],
             'budget' => [$campaign->channel === 'sms' ? 'required' : 'prohibited', 'nullable', 'regex:/^[0-9]+(\.[0-9]{1,2})?$/'],
+            // Email: the tracking_revision of the preview the person reviewed.
+            'tracking_revision' => ['sometimes', 'nullable', 'integer', 'min:0'],
         ], ['name.in' => 'Escribe el nombre exacto de la campaña para confirmar el envío.']);
 
         $settings = CommunicationSettings::of($context->getOrFail());
@@ -139,7 +142,11 @@ class CampaignController extends Controller
         if (! $preview['send_enabled']) {
             throw new BridgeError('Bridge todavía no permite enviar esta campaña. Revisa la vista previa.', 409);
         }
-        $bridge->send($campaign, isset($data['budget']) ? (string) $data['budget'] : null);
+        $reviewed = isset($data['tracking_revision']) ? (int) $data['tracking_revision'] : $preview['tracking_revision'];
+        if ($campaign->channel === 'email' && $reviewed !== $preview['tracking_revision']) {
+            throw new BridgeError('Las preferencias de seguimiento cambiaron después de abrir la campaña. Revisa qué se va a medir y confirma de nuevo.', 409);
+        }
+        $bridge->send($campaign, isset($data['budget']) ? (string) $data['budget'] : null, $reviewed);
         $campaign->forceFill(['sent_by' => $request->user()?->id, 'sent_at' => now()])->save();
 
         return response()->json(['data' => new CampaignResource($campaign->refresh())]);
@@ -203,6 +210,8 @@ class CampaignController extends Controller
                 'status_label' => RecipientStatus::label($row->status),
                 'provider_status' => $row->provider_status,
                 'status_at' => $row->status_at?->toIso8601String(),
+                'opens' => $row->opens,
+                'clicks' => $row->clicks,
                 'charged_cost' => $row->charged_cost,
                 'error' => $row->error,
                 'values' => $row->values,

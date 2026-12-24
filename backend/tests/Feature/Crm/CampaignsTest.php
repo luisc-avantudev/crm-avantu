@@ -514,3 +514,118 @@ it('asks Bridge to clean the editor HTML without creating anything', function ()
     expect(asTenant($this->tenant, fn () => Campaign::query()->count()))->toBe(0);
     actingInTenant(memberOf($this->tenant), $this->tenant)->postJson('/api/communications/campaigns/email-content', ['html' => '<p>x</p>'])->assertForbidden();
 });
+
+/** An HTML email campaign already created, with the tracking routes of Bridge faked. */
+function trackedCampaign(object $test, array $overrides = []): int
+{
+    $test->fields = [['key' => 'email', 'label' => 'Correo', 'kind' => 'email', 'required' => true]];
+    $test->policy = ['opens' => true, 'clicks' => true, 'window_days' => 30, 'revision' => 7];
+    $test->trackingRevision = 7;
+    $test->tracking = ['policy' => $test->policy, 'last_sync_at' => '2026-12-24T12:00:00Z', 'provider' => 'smtp', 'tracked_sends' => 2,
+        'opens' => 3, 'unique_opens' => 1, 'automated_opens' => 1, 'unknown_opens' => 2,
+        'clicks' => 2, 'unique_clicks' => 1, 'automated_clicks' => 1, 'likely_human_clicks' => 1, 'unknown_clicks' => 0, 'unsubscribed' => null, 'spam' => null];
+    fakeCampaignBridge($test, [
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/preview*' => fn () => Http::response(['recipients' => 2, 'send_enabled' => true, 'revision' => '5',
+            'tracking_revision' => $test->trackingRevision, 'tracking_policy' => $test->policy]),
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/tracking' => fn () => $test->tracking === null
+            ? Http::response(['error' => ['message' => 'x']], 404) : Http::response(['item' => $test->tracking]),
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/recipients?*' => fn () => Http::response(['page' => 1, 'pages' => 1, 'items' => [
+            ['id' => '11111111-1111-4111-8111-111111111111', 'email' => 'ana@example.com', 'status' => 'sent',
+                'tracking' => ['opens' => 3, 'clicks' => 2, 'first_open_at' => now()->toIso8601String(), 'last_open_at' => now()->toIso8601String(), 'unsubscribed' => false]],
+            ['id' => '22222222-2222-4222-8222-222222222222', 'email' => 'beto@example.com', 'status' => 'sent', 'tracking' => null],
+        ]]),
+    ]);
+
+    return ($test->api)()->postJson('/api/communications/campaigns', ['name' => 'Boletín', 'channel' => 'email',
+        'smtp_profile_id' => '10000000-0000-4000-8000-000000000001', 'subject' => 'Hola', 'text_format' => 'html', 'html' => '<p>Hola</p>',
+        'audience' => ['holdout_percent' => 0], ...$overrides])->assertCreated()->json('data.id');
+}
+
+it('confirms the email with the tracking revision that was reviewed', function () {
+    $id = trackedCampaign($this);
+    goLiveForCampaigns($this);
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}/preview")->assertOk()
+        ->assertJsonPath('data.tracking_revision', 7)->assertJsonPath('data.tracking_policy.clicks', true);
+
+    // The preferences changed after the review: nothing is sent.
+    $this->trackingRevision = 8;
+    $confirm = ['confirm' => true, 'name' => 'Boletín', 'tracking_revision' => 7];
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/send", $confirm)->assertStatus(409)
+        ->assertJsonPath('message', fn (string $message) => str_contains($message, 'seguimiento cambiaron'));
+    Http::assertNotSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/send'));
+
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/send", [...$confirm, 'tracking_revision' => 8])->assertOk();
+    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/send') && $request['tracking_revision'] === 8 && $request['revision'] === '5');
+});
+
+it('shows opens and clicks as Bridge measured them, keeping what it did not measure as null', function () {
+    $id = trackedCampaign($this);
+    goLiveForCampaigns($this);
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/send", ['confirm' => true, 'name' => 'Boletín'])->assertOk();
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertOk()->assertJsonPath('meta.stale', false);
+    Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), 'include_tracking=true'));
+
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}/results")->assertOk()
+        ->assertJsonPath('data.tracking.measurable', true)
+        ->assertJsonPath('data.tracking.policy.window_days', 30)
+        ->assertJsonPath('data.tracking.totals.automated_opens', 1)
+        ->assertJsonPath('data.tracking.totals.likely_human_clicks', 1)
+        ->assertJsonPath('data.tracking.totals.unknown_clicks', 0)
+        ->assertJsonPath('data.tracking.totals.unsubscribed', null)
+        // The SMTP server confirmed no delivery: the rate goes over the measured emails.
+        ->assertJsonPath('data.delivery.delivered', 0)
+        ->assertJsonPath('data.delivery.read', 1)
+        ->assertJsonPath('data.delivery.read_rate', 0.5)
+        ->assertJsonPath('data.metrics.funnel.read', 1)
+        ->assertJsonPath('data.metrics.funnel.clicked', 1)
+        ->assertJsonPath('data.metrics.reach.read', 1);
+    $rows = ($this->api)()->getJson("/api/communications/campaigns/{$id}/recipients")->assertOk()->json('data');
+    expect($rows[0])->toMatchArray(['status' => 'sent', 'opens' => 3, 'clicks' => 2])
+        ->and($rows[1])->toMatchArray(['opens' => null, 'clicks' => null]);
+});
+
+it('keeps reading opens every hour until the window closes', function () {
+    $id = trackedCampaign($this);
+    goLiveForCampaigns($this);
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/send", ['confirm' => true, 'name' => 'Boletín'])->assertOk();
+    $this->status = 'completed';
+    $opens = fn () => asTenant($this->tenant, fn () => Campaign::query()->findOrFail($id)->tracking['unique_opens'] ?? null);
+    $sync = function (int $unique) {
+        $this->tracking['unique_opens'] = $unique;
+        Artisan::call('tenants:run', ['artisan_command' => 'campaigns:sync']);
+    };
+
+    $this->travel(10)->days();
+    $sync(2);
+    expect($opens())->toBe(2);
+    $sync(3); // Asked less than an hour ago.
+    expect($opens())->toBe(2);
+    $this->travel(61)->minutes();
+    $sync(3);
+    expect($opens())->toBe(3);
+
+    // Bridge has nothing to say: the last known totals stay.
+    $this->travel(2)->hours();
+    $this->tracking = null;
+    Artisan::call('tenants:run', ['artisan_command' => 'campaigns:sync']);
+    expect($opens())->toBe(3);
+
+    $this->tracking = ['policy' => $this->policy];
+    $this->travel(20)->days();
+    $sync(9);
+    expect($opens())->toBe(3);
+});
+
+it('leaves the personal form links out of click tracking', function () {
+    $form = asTenant($this->tenant, fn () => DataForm::query()->create([
+        'key' => 'mascotas', 'name' => 'Mascotas', 'title' => 'Tus mascotas', 'account_fields' => ['email'], 'verification' => 'document_last4', 'link_days' => 15,
+    ]));
+    $id = trackedCampaign($this, ['form_id' => $form->id]);
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === CAMPAIGN_BRIDGE.'/campaigns' && $request['tracking'] === ['clicks' => false]);
+
+    // Without the form, the company's preference applies again.
+    ($this->api)()->putJson("/api/communications/campaigns/{$id}", ['name' => 'Boletín', 'channel' => 'email',
+        'smtp_profile_id' => '10000000-0000-4000-8000-000000000001', 'subject' => 'Hola', 'text_format' => 'html', 'html' => '<p>Hola</p>',
+        'audience' => ['holdout_percent' => 0]])->assertOk();
+    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PATCH' && ! isset($request['tracking']));
+});

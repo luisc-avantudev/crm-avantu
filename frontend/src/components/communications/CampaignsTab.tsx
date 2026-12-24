@@ -15,9 +15,10 @@ import { EmptyState, Notice, Panel } from "@/components/ui/PageHeader";
 import { Pager } from "@/components/ui/Pager";
 import { Tabs } from "@/components/ui/Tabs";
 import { Select } from "@/components/ui/Select";
-import { downloadApi, errorMessage, requestApi } from "@/lib/api/client";
+import { ApiError, downloadApi, errorMessage, requestApi } from "@/lib/api/client";
 import { type CatalogVariable, toCampaignVariables } from "@/lib/campaignVariables";
 import type { EmailChannel } from "@/lib/emailChannel";
+import { type CampaignTracking, missingReason, policySummary, type TrackingPolicy } from "@/lib/emailTracking";
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
@@ -63,6 +64,9 @@ type Preview = {
   send_enabled: boolean;
   sample: { subject?: string; text?: string; html?: string } | null;
   email_images: EmailImage[];
+  /** Email: sent back when confirming, so Bridge refuses if the tracking changed after the review. */
+  tracking_revision: number | null;
+  tracking_policy: TrackingPolicy | null;
 };
 type EmailImage = { cid: string; content_type: string; data: string };
 type Recipient = {
@@ -75,6 +79,9 @@ type Recipient = {
   status_at: string | null;
   charged_cost: string | null;
   error: string | null;
+  /** Email opens and clicks; null when not measured. */
+  opens: number | null;
+  clicks: number | null;
   values: Record<string, string>;
 };
 type Group = { accounts: number; buyers: number; orders: number; revenue: number; rate: number };
@@ -98,6 +105,7 @@ type Results = {
     incremental_revenue: number | null;
   } | null;
   metrics: CampaignMetricsData | null;
+  tracking: CampaignTracking | null;
   recipients_synced_at: string | null;
 };
 type Line = { id: string; phone: string | null; name: string | null };
@@ -238,6 +246,10 @@ function CampaignResults({
   const { delivery, conversion } = results;
   // Purchases only say something about the campaign against a control group.
   const measurable = conversion !== null && conversion.holdout.accounts > 0;
+  // SMTP servers accept the email without confirming that it arrived.
+  const unconfirmed = channel === "email" && delivery.delivered === 0;
+  // Why an email campaign has no opens to show, instead of a misleading zero.
+  const noOpens = results.tracking && delivery.read === 0 ? missingReason(results.tracking, "opens") : null;
 
   return (
     <div className="space-y-4 rounded-xl border border-line p-4">
@@ -271,22 +283,28 @@ function CampaignResults({
       <dl className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl bg-canvas/60 p-3">
           <dt className="text-xs text-muted">Entregados</dt>
-          <dd className="font-serif text-xl text-ink">{delivery.delivered.toLocaleString("es-CO")}</dd>
-          <dd className="text-xs text-muted">de {delivery.recipients.toLocaleString("es-CO")} destinatarios</dd>
+          <dd className="font-serif text-xl text-ink">{unconfirmed ? "Sin dato" : delivery.delivered.toLocaleString("es-CO")}</dd>
+          <dd className="text-xs text-muted">
+            {unconfirmed
+              ? "Bridge no ha confirmado entregas de estos correos."
+              : `de ${delivery.recipients.toLocaleString("es-CO")} destinatarios`}
+          </dd>
         </div>
         <div className="rounded-xl bg-canvas/60 p-3">
           <dt className="text-xs text-muted">{channel === "email" ? "Abiertos" : "Leídos"}</dt>
           <dd className="font-serif text-xl text-ink">
-            {channel === "sms" ? "—" : delivery.read.toLocaleString("es-CO")}
-            {channel !== "sms" && delivery.read_rate !== null && (
-              <span className="ml-2 text-sm text-muted">{percent(delivery.read_rate)} de los entregados</span>
+            {channel === "sms" ? "—" : noOpens ? "Sin dato" : delivery.read.toLocaleString("es-CO")}
+            {channel !== "sms" && !noOpens && delivery.read_rate !== null && (
+              <span className="ml-2 text-sm text-muted">
+                {percent(delivery.read_rate)} de los {channel === "email" ? "correos medidos" : "entregados"}
+              </span>
             )}
           </dd>
           <dd className="text-xs text-muted">
             {channel === "sms"
               ? "Los SMS no tienen confirmación de lectura."
               : channel === "email"
-                ? "Solo si Bridge informa las aperturas del correo."
+                ? (noOpens ?? "Estimado: incluye aperturas automáticas de algunos buzones.")
                 : "Mínimo real: WhatsApp solo avisa si la persona tiene activadas las confirmaciones de lectura."}
           </dd>
         </div>
@@ -1250,6 +1268,10 @@ function CampaignDetail({
         const result = await requestApi<{ data: Campaign }>(`/communications/campaigns/${id}/${path}`, {
           method: "POST",
           body: JSON.stringify(body),
+        }).catch(async (caught) => {
+          // The campaign or its tracking changed after the review: show the current preview before confirming again.
+          if (caught instanceof ApiError && caught.status === 409) await load();
+          throw caught;
         });
         setCampaign(result.data);
         setConfirming(null);
@@ -1376,6 +1398,13 @@ function CampaignDetail({
                     ? `Vas a enviar "${campaign.name}" a ${campaign.recipient_count.toLocaleString("es-CO")} personas. No se puede deshacer.`
                     : "Vas a reanudar el envío de los SMS pendientes."}
                 </p>
+                {confirming === "send" && preview?.tracking_policy && campaign.channel === "email" && (
+                  <p className="text-ink">
+                    {campaign.text_format === "html"
+                      ? policySummary(preview.tracking_policy)
+                      : "Los correos en texto plano salen sin medir aperturas ni clics."}
+                  </p>
+                )}
                 {confirming === "send" && (
                   <label className="field">
                     Escribe el nombre de la campaña para confirmar
@@ -1410,7 +1439,14 @@ function CampaignDetail({
                       void (confirming === "send"
                         ? post(
                             "send",
-                            { confirm: true, name: typed, ...(campaign.channel === "sms" ? { budget } : {}) },
+                            {
+                              confirm: true,
+                              name: typed,
+                              ...(campaign.channel === "sms" ? { budget } : {}),
+                              ...(campaign.channel === "email" && preview?.tracking_revision != null
+                                ? { tracking_revision: preview.tracking_revision }
+                                : {}),
+                            },
                             "Bridge recibió la campaña para enviar.",
                           )
                         : post("resume", { confirm: true, ...(budget ? { budget } : {}) }, "Envío reanudado."))
@@ -1513,6 +1549,13 @@ function CampaignDetail({
                                 <span className={`badge ${recipientTone(row.status)}`} title={row.provider_status ?? undefined}>
                                   {row.status_label}
                                 </span>
+                                {((row.opens ?? 0) > 0 || (row.clicks ?? 0) > 0) && (
+                                  <p className="mt-1 text-xs text-ink">
+                                    {[row.opens && `Aperturas: ${row.opens}`, row.clicks && `Clics: ${row.clicks}`]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </p>
+                                )}
                                 {row.error && <p className="mt-1 text-xs text-red-700">{row.error}</p>}
                                 {row.status_at && <p className="text-xs text-muted">{formatDateTime(row.status_at, tenant)}</p>}
                               </td>

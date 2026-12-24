@@ -115,6 +115,16 @@ final class RecipientStatus
                 $changes['read_at'] = $changes['status_at'];
             }
         }
+        // Opens and clicks come apart from the status, which stays at "delivered" or "sent".
+        $tracking = is_array($item['tracking'] ?? null) ? $item['tracking'] : [];
+        foreach (['opens', 'clicks'] as $counter) {
+            if (is_numeric($tracking[$counter] ?? null)) {
+                $changes[$counter] = (int) $tracking[$counter];
+            }
+        }
+        if ($recipient->read_at === null && is_string($tracking['first_open_at'] ?? null)) {
+            $changes['read_at'] = $this->time($tracking['first_open_at'])->utc();
+        }
         $recipient->fill($changes);
         if (! $recipient->isDirty()) {
             return false;

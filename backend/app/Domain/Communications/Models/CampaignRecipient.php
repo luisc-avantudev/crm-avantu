@@ -28,16 +28,18 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $status_at
  * @property Carbon|null $delivered_at
  * @property Carbon|null $read_at
+ * @property int|null $opens times the email was opened, automatic ones included; null when not measured
+ * @property int|null $clicks
  */
 class CampaignRecipient extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['campaign_id', 'account_id', 'contact_id', 'address', 'is_holdout', 'row_number', 'bridge_recipient_id', 'status', 'provider_status', 'error', 'charged_cost', 'values', 'status_at', 'delivered_at', 'read_at'];
+    protected $fillable = ['campaign_id', 'account_id', 'contact_id', 'address', 'is_holdout', 'row_number', 'bridge_recipient_id', 'status', 'provider_status', 'error', 'charged_cost', 'values', 'status_at', 'delivered_at', 'read_at', 'opens', 'clicks'];
 
     protected function casts(): array
     {
-        return ['is_holdout' => 'boolean', 'row_number' => 'integer', 'values' => 'array', 'status_at' => 'datetime', 'delivered_at' => 'datetime', 'read_at' => 'datetime'];
+        return ['is_holdout' => 'boolean', 'row_number' => 'integer', 'values' => 'array', 'status_at' => 'datetime', 'delivered_at' => 'datetime', 'read_at' => 'datetime', 'opens' => 'integer', 'clicks' => 'integer'];
     }
 
     /** @return BelongsTo<Campaign, $this> */

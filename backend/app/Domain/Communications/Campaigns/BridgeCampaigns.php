@@ -11,6 +11,7 @@ use App\Domain\Communications\Models\CampaignRecipient;
 use App\Domain\Communications\Models\WhatsAppTemplateVariables;
 use App\Domain\Forms\Models\DataForm;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The calls that keep a campaign in Bridge in step with the CRM: the draft, its
@@ -21,7 +22,7 @@ final class BridgeCampaigns
 {
     public function __construct(private readonly BridgeClient $client) {}
 
-    /** @return array<string, string> the draft as Bridge expects it, complete (PATCH replaces the whole draft) */
+    /** @return array<string, mixed> the draft as Bridge expects it, complete (PATCH replaces the whole draft) */
     public function payload(Campaign $campaign): array
     {
         return array_filter([
@@ -34,7 +35,9 @@ final class BridgeCampaigns
             'text' => $campaign->channel === 'whatsapp' ? null : $campaign->text,
             'text_format' => $campaign->channel === 'email' ? ($campaign->text_format ?? 'plain') : null,
             'html' => $campaign->channel === 'email' && $campaign->text_format === 'html' ? $campaign->html : null,
-        ], fn (?string $value): bool => $value !== null && $value !== '');
+            // Each recipient's form link is personal: Bridge asks to keep such links out of click tracking.
+            'tracking' => $campaign->channel === 'email' && $campaign->text_format === 'html' && $campaign->form_id !== null ? ['clicks' => false] : null,
+        ], fn (mixed $value): bool => $value !== null && $value !== '');
     }
 
     public function createDraft(Campaign $campaign): void
@@ -95,6 +98,8 @@ final class BridgeCampaigns
             'send_enabled' => (bool) ($preview['send_enabled'] ?? false),
             'sample' => is_array($preview['sample'] ?? null) ? $preview['sample'] : null,
             'sender' => is_array($preview['sender'] ?? null) ? $preview['sender'] : null,
+            'tracking_revision' => is_numeric($preview['tracking_revision'] ?? null) ? (int) $preview['tracking_revision'] : null,
+            'tracking_policy' => EmailTracking::policy($preview['tracking_policy'] ?? null) ?? $campaign->tracking_policy,
             'email_images' => self::images($preview['email_images'] ?? null),
         ];
     }
@@ -131,12 +136,14 @@ final class BridgeCampaigns
         return $result;
     }
 
-    public function send(Campaign $campaign, ?string $budget): void
+    /** $trackingRevision is the one of the preview that was reviewed: Bridge refuses (409) if the tracking changed since. */
+    public function send(Campaign $campaign, ?string $budget, ?int $trackingRevision = null): void
     {
         $this->client->post($this->path($campaign, '/send'), array_filter([
             'confirm' => true,
             'revision' => $campaign->bridge_revision,
             'budget' => $campaign->channel === 'sms' ? $budget : null,
+            'tracking_revision' => $campaign->channel === 'email' ? $trackingRevision : null,
         ], fn ($value) => $value !== null));
         $this->refresh($campaign);
     }
@@ -172,7 +179,7 @@ final class BridgeCampaigns
         $byAddress = $locals->keyBy(fn (CampaignRecipient $recipient) => RecipientStatus::addressKey($recipient->address) ?? '');
         $changed = 0;
         for ($page = 1; $page <= 10; $page++) {
-            $json = $this->client->get($path, ['page' => $page, 'per_page' => 200]);
+            $json = $this->client->get($path, ['page' => $page, 'per_page' => 200, 'include_tracking' => $campaign->channel === 'email' ? 'true' : null]);
             foreach ((array) ($json['items'] ?? []) as $item) {
                 if (! is_array($item)) {
                     continue;
@@ -190,6 +197,27 @@ final class BridgeCampaigns
         $campaign->forceFill(['recipients_synced_at' => now()])->save();
 
         return $changed;
+    }
+
+    /**
+     * Reads the opens and clicks of an email campaign. They complement the results, so
+     * a failure is logged and the last known totals stay.
+     */
+    public function syncTracking(Campaign $campaign): void
+    {
+        if ($campaign->channel !== 'email') {
+            return;
+        }
+        try {
+            $item = $this->item($this->client->get($this->path($campaign, '/tracking')));
+            $campaign->forceFill([
+                'tracking' => EmailTracking::totals($item),
+                'tracking_policy' => EmailTracking::policy($item['policy'] ?? null) ?? $campaign->tracking_policy,
+            ]);
+        } catch (BridgeError $error) {
+            Log::warning('Bridge campaign tracking failed', ['campaign_id' => $campaign->id, 'error' => $error->getMessage()]);
+        }
+        $campaign->forceFill(['tracking_checked_at' => now()])->save();
     }
 
     /** @param array<mixed> $item */
@@ -212,6 +240,7 @@ final class BridgeCampaigns
             'failed_count' => isset($item['failed_count']) ? (int) $item['failed_count'] : null,
             'sms_budget' => is_numeric($item['sms_budget'] ?? null) ? (string) $item['sms_budget'] : null,
             'completed_at' => is_string($item['completed_at'] ?? null) ? Carbon::parse($item['completed_at']) : null,
+            'tracking_policy' => EmailTracking::policy($item['tracking_policy'] ?? null),
         ], fn ($value) => $value !== null))->forceFill([
             'pause_reason' => is_string($item['pause_reason'] ?? null) ? mb_substr($item['pause_reason'], 0, 255) : null,
             'last_synced_at' => now(),

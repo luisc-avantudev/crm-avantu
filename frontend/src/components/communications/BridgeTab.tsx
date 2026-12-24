@@ -5,6 +5,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { EmailChannelPanel } from "@/components/communications/EmailChannelPanel";
+import { EmailTrackingPanel } from "@/components/communications/EmailTrackingPanel";
 import { MailrelayPanel } from "@/components/communications/MailrelayPanel";
 import { useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, FullScreenLoader, LoadingOverlay } from "@/components/ui/feedback";
@@ -271,6 +272,8 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
           onSaved={setChannel}
         />
       )}
+
+      {connection?.configured && <EmailTrackingPanel canManage={canManage} />}
 
       {connection?.configured && (
         <Panel
