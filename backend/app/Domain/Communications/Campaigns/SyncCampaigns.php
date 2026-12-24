@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Log;
 /**
  * Keeps the local copy of the company's campaigns in step with Bridge, which owns
  * their status and results: campaigns still moving, and finished ones for three
- * days after sending (late delivery and read receipts).
+ * days after sending (late delivery and read receipts). Emails that still measure
+ * opens and clicks are read every hour until their window closes.
  */
 final class SyncCampaigns
 {
@@ -31,8 +32,12 @@ final class SyncCampaigns
         $bridge = new BridgeCampaigns(BridgeClient::forSettings($settings));
         $campaigns = Campaign::query()->whereNotNull('bridge_campaign_id')->whereNotNull('sent_at')
             ->where(fn ($query) => $query->whereIn('status', ['dispatching', 'sending', 'paused'])
-                ->orWhere('sent_at', '>=', now()->subDays(self::RECENT_DAYS)))
-            ->orderBy('id')->get();
+                ->orWhere('sent_at', '>=', now()->subDays(self::RECENT_DAYS))
+                ->orWhere(fn ($query) => $query->where('channel', 'email')
+                    ->where('sent_at', '>=', now()->subDays(max(EmailTracking::WINDOWS)))
+                    ->where(fn ($query) => $query->whereNull('tracking_checked_at')->orWhere('tracking_checked_at', '<=', now()->subHour()))))
+            ->orderBy('id')->get()
+            ->filter(fn (Campaign $campaign): bool => self::moving($campaign) || EmailTracking::measuring($campaign));
 
         foreach ($campaigns as $campaign) {
             try {
@@ -47,11 +52,20 @@ final class SyncCampaigns
         return $result;
     }
 
-    /** One campaign: its status, then each recipient's result. Returns how many recipients changed. */
+    /** Bridge may still change its status or its deliveries. */
+    public static function moving(Campaign $campaign): bool
+    {
+        return in_array($campaign->status, ['dispatching', 'sending', 'paused'], true)
+            || ($campaign->sent_at !== null && $campaign->sent_at->gte(now()->subDays(self::RECENT_DAYS)));
+    }
+
+    /** One campaign: its status, each recipient's result and, in emails, opens and clicks. Returns how many recipients changed. */
     public function sync(BridgeCampaigns $bridge, Campaign $campaign): int
     {
         $bridge->refresh($campaign);
+        $changed = $bridge->syncRecipients($campaign);
+        $bridge->syncTracking($campaign);
 
-        return $bridge->syncRecipients($campaign);
+        return $changed;
     }
 }

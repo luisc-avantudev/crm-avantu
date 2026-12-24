@@ -44,6 +44,7 @@ use App\Domain\Communications\Http\Controllers\CommunicationTemplateController;
 use App\Domain\Communications\Http\Controllers\CommunicationWebhookController;
 use App\Domain\Communications\Http\Controllers\ConversationController;
 use App\Domain\Communications\Http\Controllers\EmailChannelController;
+use App\Domain\Communications\Http\Controllers\EmailTrackingController;
 use App\Domain\Forms\Http\Controllers\DataFormController;
 use App\Domain\Forms\Http\Controllers\PublicDataFormController;
 use App\Domain\Identity\Http\Controllers\AuthController;
@@ -256,6 +257,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('communications/bridge/smtp-profiles/{profile}/verify', [BridgeSmtpProfileController::class, 'verify'])->whereUuid('profile');
         Route::get('communications/bridge/email-channel', [EmailChannelController::class, 'show']);
         Route::put('communications/bridge/email-channel', [EmailChannelController::class, 'update']);
+        Route::get('communications/bridge/email-tracking', [EmailTrackingController::class, 'show']);
+        Route::patch('communications/bridge/email-tracking', [EmailTrackingController::class, 'update']);
         Route::get('communications/bridge/email-profiles', [BridgeEmailProfileController::class, 'index']);
         Route::post('communications/bridge/email-profiles', [BridgeEmailProfileController::class, 'store']);
         Route::patch('communications/bridge/email-profiles/{profile}', [BridgeEmailProfileController::class, 'update'])->whereUuid('profile');

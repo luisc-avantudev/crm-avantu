@@ -34,6 +34,20 @@ Cada empresa elige su canal de correo preferido y un remitente por defecto en Co
 - La clave de Bridge de la empresa necesita `email-profiles:read`, `email-profiles:write` y, para ver los grupos, `campaigns:write`. Si falta alguno, la pantalla lo dice y los remitentes SMTP siguen funcionando.
 - En Mailrelay una campaña solo llega a contactos activos del grupo elegido, y solo admite `{{nombre}}` y `{{correo}}`.
 
+### Seguimiento de aperturas y clics
+
+Bridge mide las aperturas (imagen invisible) y los clics (enlaces que pasan por Bridge) de las campañas de correo, igual por SMTP que por Mailrelay.
+
+- **Preferencias por empresa:** Comunicaciones → Configuración → Bridge y remitentes → Seguimiento de correos. Qué se mide y durante cuántos días (7, 15, 30, 60 o 90). Viven en Bridge (`/email-tracking-settings`); el CRM no las guarda. Cada cambio envía la `revision` leída: si otra persona guardó antes, Bridge responde 409 y la pantalla muestra los valores actuales.
+- La clave de Bridge necesita `email-tracking:read` y `email-tracking:write`. Si faltan, solo ese panel muestra el aviso.
+- **Al enviar:** la vista previa trae `tracking_revision` y la confirmación devuelve la que la persona revisó. Si las preferencias cambiaron entre tanto, no se envía (409) y hay que confirmar de nuevo.
+- **Enlaces personales:** una campaña HTML con formulario se crea con `tracking.clicks: false`, porque `{{enlace}}` es personal y Bridge pide no medir enlaces sensibles. Las aperturas siguen la preferencia de la empresa.
+- **Totales:** `GET /campaigns/{id}/tracking` se guarda en `campaigns.tracking` y `tracking_policy`, y lo de cada destinatario (`include_tracking=true`) en `campaign_recipients.opens`, `clicks` y `read_at` (primera apertura). Se lee con la sincronización de siempre y, pasados 3 días, cada hora hasta que cierra la ventana de medición. Si la lectura falla, quedan los últimos totales.
+- **`null` no es cero:** significa que la métrica está apagada o que Bridge no tiene cobertura. La pantalla dice "Sin dato" y el motivo. Por SMTP solo se miden los correos con diseño visual.
+- **Automáticas y humanas:** los totales de Bridge incluyen señales automáticas. Se muestran aparte las posiblemente automáticas, las que Bridge no clasificó y, en clics, los probablemente humanos. Bridge no informa aperturas "probablemente humanas", así que el CRM no las calcula.
+- El porcentaje se calcula sobre `tracked_sends`. Un servidor SMTP no confirma entregas: sin entregas confirmadas, la tasa de entrega dice "Sin dato".
+- Los eventos `email.opened` y `email.clicked` no se piden en los avisos: la sincronización ya trae esos datos.
+
 ### Endpoints del CRM
 
 Clave (solo superadministrador, sin contexto de empresa):
@@ -56,6 +70,8 @@ Dentro de la empresa, bajo el módulo B2C. Leer requiere `accounts.view`; cambia
 | `POST` | `/api/communications/bridge/smtp-profiles/{id}/verify` | Pide la verificación |
 | `GET` | `/api/communications/bridge/email-channel` | Canal de correo y remitente por defecto |
 | `PUT` | `/api/communications/bridge/email-channel` | Los cambia (`provider`, `profile_id`) |
+| `GET` | `/api/communications/bridge/email-tracking` | Preferencias de seguimiento (`opens`, `clicks`, `window_days`, `revision`) |
+| `PATCH` | `/api/communications/bridge/email-tracking` | Las cambia; exige la `revision` leída |
 | `GET` | `/api/communications/bridge/email-profiles` | Cuentas de Mailrelay |
 | `POST` | `/api/communications/bridge/email-profiles` | Conecta una cuenta |
 | `PATCH` | `/api/communications/bridge/email-profiles/{id}` | Edita, activa o desactiva |
@@ -176,7 +192,7 @@ Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, esta
 | GET | `/api/communications/campaigns/{id}/preview` | ver cuentas |
 | GET | `/api/communications/campaigns/{id}/recipients` (`holdout=1` para el grupo de control) | ver cuentas |
 | GET | `/api/communications/campaigns/{id}/csv` | gestionar cuentas |
-| POST | `/api/communications/campaigns/{id}/send` (`confirm`, `name`, `budget` en SMS) | gestionar cuentas |
+| POST | `/api/communications/campaigns/{id}/send` (`confirm`, `name`, `budget` en SMS, `tracking_revision` en correo) | gestionar cuentas |
 | POST | `/api/communications/campaigns/{id}/cancel` | gestionar cuentas |
 | POST | `/api/communications/campaigns/{id}/resume` | gestionar cuentas |
 
@@ -205,9 +221,9 @@ Cada destinatario guarda además `delivered_at` y `read_at`: la primera vez que 
 ### Resultados (`GET /api/communications/campaigns/{id}/results?days=14`)
 
 - Entrega: destinatarios por estado, entregados (`delivered`, `read`, `opened`, `clicked`, `replied`), fallidos (`failed`, `undelivered`, `bounced`, `rejected`) y costo cobrado.
-- Lectura: `read` cuenta `read`, `opened`, `clicked` y `replied`, y `read_rate` = leídos / entregados. En WhatsApp es un mínimo (Meta solo avisa si la persona tiene activadas las confirmaciones de lectura); en correo depende de que Bridge informe aperturas (hoy no lo hace); en SMS no existe.
+- Lectura: `read` cuenta `read`, `opened`, `clicked` y `replied`, y `read_rate` = leídos / entregados. En WhatsApp es un mínimo (Meta solo avisa si la persona tiene activadas las confirmaciones de lectura); en correo son las personas con apertura que midió Bridge sobre los correos medidos (`tracking`, ver Seguimiento de aperturas y clics); en SMS no existe.
 - Conversión: cuentas que hicieron un pedido completado entre el envío y `days` días después (1 a 90), para quienes recibieron la campaña y para el grupo de control. Diferencia en puntos de conversión y venta incremental estimada = (venta por cuenta de quienes la recibieron − venta por cuenta del control) × cuentas que la recibieron. Mientras la ventana sigue abierta, `complete` es `false`.
-- Métricas (`metrics`, `null` hasta el envío): embudo (`funnel`: destinatarios, enviados, entregados, leídos, clic o respuesta, fallidos), alcance (`reach`: cuentas del público, cuentas a las que llegó y cuentas que lo leyeron), `timeline` con entregas y lecturas por hora durante las primeras 72 horas o por día después (zona horaria del tenant, máximo 90 puntos) y `failures` con los cinco motivos de falla más comunes. La pantalla Métricas y alcance las dibuja: tarjetas, embudo, estado final de cada mensaje, curva acumulada de entregados y leídos (con tabla) y motivos de falla. En correo, mientras Bridge no informe aperturas, la tasa de apertura dice «Pronto» y la curva solo muestra entregas; cuando lleguen estados `opened` aparecen solas. En SMS no hay lectura.
+- Métricas (`metrics`, `null` hasta el envío): embudo (`funnel`: destinatarios, enviados, entregados, leídos, clic o respuesta, fallidos), alcance (`reach`: cuentas del público, cuentas a las que llegó y cuentas que lo leyeron), `timeline` con entregas y lecturas por hora durante las primeras 72 horas o por día después (zona horaria del tenant, máximo 90 puntos) y `failures` con los cinco motivos de falla más comunes. La pantalla Métricas y alcance las dibuja: tarjetas, embudo, estado final de cada mensaje, curva acumulada de entregados y leídos (con tabla) y motivos de falla. En correo se suma el bloque Aperturas y clics. En SMS no hay lectura.
 - En pantalla, las cifras de compras solo se muestran si la campaña tiene grupo de control: sin él no hay contra qué comparar y se muestra un aviso. Con grupo de control se destacan el efecto (puntos de diferencia) y la venta adicional estimada; el detalle por grupo queda plegado, y se avisa si alguno de los grupos tiene menos de 30 cuentas.
 
 ### Endpoints del CRM

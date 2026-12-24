@@ -25961,6 +25961,215 @@
                 }
             }
         },
+        "/communications/bridge/email-tracking": {
+            "get": {
+                "operationId": "emailTracking.show",
+                "tags": [
+                    "Comunicaciones",
+                    "EmailTracking"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "opens": {
+                                                    "type": "boolean"
+                                                },
+                                                "clicks": {
+                                                    "type": "boolean"
+                                                },
+                                                "window_days": {
+                                                    "type": "integer"
+                                                },
+                                                "revision": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "opens",
+                                                "clicks",
+                                                "window_days",
+                                                "revision"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "emailTracking.update",
+                "tags": [
+                    "Comunicaciones",
+                    "EmailTracking"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "opens": {
+                                        "type": "boolean"
+                                    },
+                                    "clicks": {
+                                        "type": "boolean"
+                                    },
+                                    "window_days": {
+                                        "type": "integer",
+                                        "enum": [
+                                            "7",
+                                            "15",
+                                            "30",
+                                            "60",
+                                            "90"
+                                        ]
+                                    },
+                                    "revision": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                    }
+                                },
+                                "required": [
+                                    "opens",
+                                    "clicks",
+                                    "window_days",
+                                    "revision"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "opens": {
+                                                    "type": "boolean"
+                                                },
+                                                "clicks": {
+                                                    "type": "boolean"
+                                                },
+                                                "window_days": {
+                                                    "type": "integer"
+                                                },
+                                                "revision": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "opens",
+                                                "clicks",
+                                                "window_days",
+                                                "revision"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/communications/bridge/email-profiles": {
             "get": {
                 "operationId": "bridgeEmailProfile.index",
@@ -29025,6 +29234,38 @@
                                                 },
                                                 "sample": {},
                                                 "sender": {},
+                                                "tracking_revision": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "tracking_policy": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "opens": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "clicks": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "window_days": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revision": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "opens",
+                                                        "clicks",
+                                                        "window_days",
+                                                        "revision"
+                                                    ]
+                                                },
                                                 "email_images": {
                                                     "type": "array",
                                                     "items": {
@@ -29056,6 +29297,8 @@
                                                 "send_enabled",
                                                 "sample",
                                                 "sender",
+                                                "tracking_revision",
+                                                "tracking_policy",
                                                 "email_images"
                                             ]
                                         }
@@ -29261,6 +29504,38 @@
                                                 },
                                                 "sample": {},
                                                 "sender": {},
+                                                "tracking_revision": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "tracking_policy": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "opens": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "clicks": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "window_days": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revision": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "opens",
+                                                        "clicks",
+                                                        "window_days",
+                                                        "revision"
+                                                    ]
+                                                },
                                                 "email_images": {
                                                     "type": "array",
                                                     "items": {
@@ -29292,6 +29567,8 @@
                                                 "send_enabled",
                                                 "sample",
                                                 "sender",
+                                                "tracking_revision",
+                                                "tracking_policy",
                                                 "email_images"
                                             ]
                                         }
@@ -29403,6 +29680,38 @@
                                                 },
                                                 "sample": {},
                                                 "sender": {},
+                                                "tracking_revision": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "tracking_policy": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "opens": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "clicks": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "window_days": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revision": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "opens",
+                                                        "clicks",
+                                                        "window_days",
+                                                        "revision"
+                                                    ]
+                                                },
                                                 "email_images": {
                                                     "type": "array",
                                                     "items": {
@@ -29434,6 +29743,8 @@
                                                 "send_enabled",
                                                 "sample",
                                                 "sender",
+                                                "tracking_revision",
+                                                "tracking_policy",
                                                 "email_images"
                                             ]
                                         },
@@ -29557,6 +29868,18 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "opens": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "clicks": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "charged_cost": {
                                                         "type": [
                                                             "string",
@@ -29585,6 +29908,8 @@
                                                     "status_label",
                                                     "provider_status",
                                                     "status_at",
+                                                    "opens",
+                                                    "clicks",
                                                     "charged_cost",
                                                     "error",
                                                     "values"
@@ -29783,6 +30108,14 @@
                                             "null"
                                         ],
                                         "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                                    },
+                                    "tracking_revision": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "Email: the tracking_revision of the preview the person reviewed.",
+                                        "minimum": 0
                                     }
                                 },
                                 "required": [
@@ -30466,6 +30799,16 @@
                                                             "type": "integer",
                                                             "const": 0
                                                         },
+                                                        "read": {
+                                                            "type": "integer",
+                                                            "description": "Read (WhatsApp, only people with read receipts on) or opened (email): a minimum, never the full count."
+                                                        },
+                                                        "read_rate": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "failed": {
                                                             "type": "integer",
                                                             "const": 0
@@ -30499,6 +30842,8 @@
                                                     "required": [
                                                         "recipients",
                                                         "delivered",
+                                                        "read",
+                                                        "read_rate",
                                                         "failed",
                                                         "charged_cost",
                                                         "by_status"
@@ -30552,6 +30897,177 @@
                                                         "incremental_revenue"
                                                     ]
                                                 },
+                                                "metrics": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "funnel": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "recipients": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "sent": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "delivered": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "read": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "clicked": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "replied": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "failed": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "recipients",
+                                                                "sent",
+                                                                "delivered",
+                                                                "read",
+                                                                "clicked",
+                                                                "replied",
+                                                                "failed"
+                                                            ]
+                                                        },
+                                                        "reach": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "accounts": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "reached": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "read": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "accounts",
+                                                                "reached",
+                                                                "read"
+                                                            ]
+                                                        },
+                                                        "timeline": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "unit": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "hour",
+                                                                        "day"
+                                                                    ]
+                                                                },
+                                                                "timezone": {
+                                                                    "type": "string"
+                                                                },
+                                                                "buckets": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "at": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "delivered": {
+                                                                                "anyOf": [
+                                                                                    {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    {
+                                                                                        "type": "integer",
+                                                                                        "enum": [
+                                                                                            0
+                                                                                        ]
+                                                                                    }
+                                                                                ]
+                                                                            },
+                                                                            "read": {
+                                                                                "anyOf": [
+                                                                                    {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    {
+                                                                                        "type": "integer",
+                                                                                        "enum": [
+                                                                                            0
+                                                                                        ]
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "at",
+                                                                            "delivered",
+                                                                            "read"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "unit",
+                                                                "timezone",
+                                                                "buckets"
+                                                            ]
+                                                        },
+                                                        "failures": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "reason": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "total": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "reason",
+                                                                    "total"
+                                                                ]
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "funnel",
+                                                        "reach",
+                                                        "timeline",
+                                                        "failures"
+                                                    ]
+                                                },
+                                                "tracking": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "measurable": {
+                                                            "type": "boolean",
+                                                            "description": "Through SMTP, Bridge can only measure HTML emails."
+                                                        },
+                                                        "policy": {
+                                                            "type": "string"
+                                                        },
+                                                        "totals": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "measurable",
+                                                        "policy",
+                                                        "totals"
+                                                    ]
+                                                },
                                                 "recipients_synced_at": {
                                                     "type": [
                                                         "string",
@@ -30562,6 +31078,8 @@
                                             "required": [
                                                 "delivery",
                                                 "conversion",
+                                                "metrics",
+                                                "tracking",
                                                 "recipients_synced_at"
                                             ]
                                         }

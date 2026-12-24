@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { EmailTrackingResults } from "@/components/communications/EmailTrackingResults";
 import { useTenantSession } from "@/components/session";
 import { Notice } from "@/components/ui/PageHeader";
 import { errorMessage, requestApi } from "@/lib/api/client";
+import { type CampaignTracking, missingReason } from "@/lib/emailTracking";
 
 export type CampaignMetricsData = {
   funnel: { recipients: number; sent: number; delivered: number; read: number; clicked: number; replied: number; failed: number };
@@ -15,6 +17,7 @@ export type CampaignMetricsData = {
 type Payload = {
   delivery: { by_status: { status: string; label: string; total: number }[] };
   metrics: CampaignMetricsData | null;
+  tracking: CampaignTracking | null;
   recipients_synced_at: string | null;
 };
 
@@ -31,8 +34,8 @@ const share = (part: number, whole: number) =>
  * with reach and rates, the funnel from recipients to read messages, how
  * deliveries and reads came in over time, where each message ended up and why
  * the failed ones failed. Reads exist only where the channel reports them:
- * WhatsApp read receipts (a minimum: people can turn them off) and, once Bridge
- * reports them, email opens. Nothing is estimated.
+ * WhatsApp read receipts (a minimum: people can turn them off) and the email
+ * opens that Bridge measures, whose detail is in EmailTrackingResults.
  */
 export function CampaignMetrics({
   id,
@@ -71,13 +74,18 @@ export function CampaignMetrics({
 
   const { funnel, reach } = metrics;
   const readName = channel === "email" ? "Abiertos" : "Leídos";
-  // SMS has no read receipts; email opens arrive only once Bridge reports them.
+  // SMS has no read receipts; an email may go out without measuring opens.
   const tracksReads = channel !== "sms";
-  const readsPending = channel === "email" && funnel.read === 0;
+  const tracking = data.tracking;
+  const noOpens = tracking ? missingReason(tracking, "opens") : null;
+  const readsPending = noOpens !== null && funnel.read === 0;
+  const readBase = tracking?.totals?.tracked_sends ?? funnel.delivered;
+  // SMTP servers accept the email without confirming that it arrived.
+  const unconfirmed = channel === "email" && funnel.delivered === 0 && funnel.sent > 0;
   const steps = [
     { label: "Destinatarios", value: funnel.recipients, help: "Personas a las que iba la campaña" },
     { label: "Enviados", value: funnel.sent, help: "Mensajes que Bridge entregó al proveedor" },
-    { label: "Entregados", value: funnel.delivered, help: "Llegaron al teléfono o al buzón" },
+    ...(unconfirmed ? [] : [{ label: "Entregados", value: funnel.delivered, help: "Llegaron al teléfono o al buzón" }]),
     ...(tracksReads && !readsPending
       ? [
           {
@@ -97,23 +105,33 @@ export function CampaignMetrics({
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile
           label="Alcance"
-          value={number(reach.reached)}
-          detail={`de ${number(reach.accounts)} cuentas (${share(reach.reached, reach.accounts)}) recibieron el mensaje`}
+          value={unconfirmed ? "Sin dato" : number(reach.reached)}
+          detail={
+            unconfirmed
+              ? `La campaña iba a ${number(reach.accounts)} cuentas`
+              : `de ${number(reach.accounts)} cuentas (${share(reach.reached, reach.accounts)}) recibieron el mensaje`
+          }
         />
         <Tile
           label="Tasa de entrega"
-          value={share(funnel.delivered, funnel.sent)}
-          detail={`${number(funnel.delivered)} entregados de ${number(funnel.sent)} enviados`}
+          value={unconfirmed ? "Sin dato" : share(funnel.delivered, funnel.sent)}
+          detail={
+            unconfirmed
+              ? `${number(funnel.sent)} enviados; Bridge no ha confirmado entregas`
+              : `${number(funnel.delivered)} entregados de ${number(funnel.sent)} enviados`
+          }
         />
         <Tile
           label={`Tasa de ${channel === "email" ? "apertura" : "lectura"}`}
-          value={!tracksReads ? "No aplica" : readsPending ? "Pronto" : share(funnel.read, funnel.delivered)}
+          value={!tracksReads ? "No aplica" : readsPending ? "Sin dato" : share(funnel.read, readBase)}
           detail={
             !tracksReads
               ? "Los SMS no tienen confirmación de lectura."
               : readsPending
-                ? "Las aperturas aparecerán aquí cuando Bridge empiece a informarlas."
-                : `${number(funnel.read)} de ${number(funnel.delivered)} entregados${channel === "whatsapp" ? " (mínimo real)" : ""}`
+                ? noOpens
+                : channel === "email"
+                  ? `${number(funnel.read)} de ${number(readBase)} correos (estimado)`
+                  : `${number(funnel.read)} de ${number(readBase)} entregados${channel === "whatsapp" ? " (mínimo real)" : ""}`
           }
         />
         <Tile
@@ -129,12 +147,7 @@ export function CampaignMetrics({
           cifra real puede ser mayor.
         </p>
       )}
-      {readsPending && (
-        <Notice>
-          El seguimiento de aperturas de correo se está preparando en Bridge. Cuando Bridge informe qué correos se abrieron, la
-          tasa de apertura y la línea de abiertos aparecerán aquí sin hacer nada más.
-        </Notice>
-      )}
+      {tracking && <EmailTrackingResults tracking={tracking} />}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Embudo del envío" description="Cuántos mensajes llegaron a cada paso, frente a los destinatarios.">
@@ -146,7 +159,11 @@ export function CampaignMetrics({
       </div>
 
       <Card
-        title={`Entregas${tracksReads && !readsPending ? ` y ${readName.toLowerCase()}` : ""} en el tiempo`}
+        title={
+          unconfirmed
+            ? `${readName} en el tiempo`
+            : `Entregas${tracksReads && !readsPending ? ` y ${readName.toLowerCase()}` : ""} en el tiempo`
+        }
         description={`Acumulado desde el envío, por ${metrics.timeline.unit === "hour" ? "hora" : "día"} (hora de ${tenant.timezone}).`}
       >
         <Timeline
@@ -330,10 +347,11 @@ function Timeline({
   }, []);
   const delivered = points.at(-1)?.totalDelivered ?? 0;
   const read = points.at(-1)?.totalRead ?? 0;
-  if (points.length === 0 || delivered === 0) {
+  if (points.length === 0 || (delivered === 0 && read === 0)) {
     return (
       <p className="text-sm text-muted">
-        Todavía no hay entregas confirmadas desde el envío ({label(sentAt, true)}). Pulsa Actualizar en unos minutos.
+        Todavía no hay entregas{showReads ? ` ni ${readName.toLowerCase()}` : ""} con fecha desde el envío ({label(sentAt, true)}
+        ). Pulsa Actualizar en unos minutos.
       </p>
     );
   }
@@ -342,7 +360,7 @@ function Timeline({
   const pad = { top: 12, right: 16, bottom: 28, left: 48 };
   const plotWidth = Math.max(0, width - pad.left - pad.right);
   const plotHeight = height - pad.top - pad.bottom;
-  const top = niceMax(delivered);
+  const top = niceMax(Math.max(delivered, read));
   const x = (index: number) => pad.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
   const y = (value: number) => pad.top + plotHeight - (value / top) * plotHeight;
   const path = (key: "totalDelivered" | "totalRead") =>
@@ -351,7 +369,7 @@ function Timeline({
   const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotWidth / 90))));
   const active = hover !== null ? points[hover] : null;
   const series = [
-    { name: "Entregados", color: DELIVERED_COLOR, key: "totalDelivered" as const },
+    ...(delivered > 0 ? [{ name: "Entregados", color: DELIVERED_COLOR, key: "totalDelivered" as const }] : []),
     ...(showReads ? [{ name: readName, color: READ_COLOR, key: "totalRead" as const }] : []),
   ];
 

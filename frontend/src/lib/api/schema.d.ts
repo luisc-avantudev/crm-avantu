@@ -2657,6 +2657,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/communications/bridge/email-tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["emailTracking.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["emailTracking.update"];
+        trace?: never;
+    };
     "/communications/bridge/email-profiles": {
         parameters: {
             query?: never;
@@ -15501,6 +15517,101 @@ export interface operations {
             };
         };
     };
+    "emailTracking.show": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            opens: boolean;
+                            clicks: boolean;
+                            window_days: number;
+                            revision: number;
+                        } | null;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "emailTracking.update": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    opens: boolean;
+                    clicks: boolean;
+                    /** @enum {integer} */
+                    window_days: "7" | "15" | "30" | "60" | "90";
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            opens: boolean;
+                            clicks: boolean;
+                            window_days: number;
+                            revision: number;
+                        } | null;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "bridgeEmailProfile.index": {
         parameters: {
             query?: never;
@@ -16804,6 +16915,13 @@ export interface operations {
                             send_enabled: boolean;
                             sample: unknown;
                             sender: unknown;
+                            tracking_revision: number | null;
+                            tracking_policy: {
+                                opens: boolean;
+                                clicks: boolean;
+                                window_days: number;
+                                revision: number;
+                            } | null;
                             email_images: {
                                 cid: string;
                                 content_type: string;
@@ -16908,6 +17026,13 @@ export interface operations {
                             send_enabled: boolean;
                             sample: unknown;
                             sender: unknown;
+                            tracking_revision: number | null;
+                            tracking_policy: {
+                                opens: boolean;
+                                clicks: boolean;
+                                window_days: number;
+                                revision: number;
+                            } | null;
                             email_images: {
                                 cid: string;
                                 content_type: string;
@@ -16964,6 +17089,13 @@ export interface operations {
                             send_enabled: boolean;
                             sample: unknown;
                             sender: unknown;
+                            tracking_revision: number | null;
+                            tracking_policy: {
+                                opens: boolean;
+                                clicks: boolean;
+                                window_days: number;
+                                revision: number;
+                            } | null;
                             email_images: {
                                 cid: string;
                                 content_type: string;
@@ -17022,6 +17154,8 @@ export interface operations {
                             status_label: string;
                             provider_status: string | null;
                             status_at: string | null;
+                            opens: number | null;
+                            clicks: number | null;
                             charged_cost: string | null;
                             error: string | null;
                             values: {
@@ -17113,6 +17247,8 @@ export interface operations {
                     /** @enum {string} */
                     name: "";
                     budget?: string | null;
+                    /** @description Email: the tracking_revision of the preview the person reviewed. */
+                    tracking_revision?: number | null;
                 };
             };
         };
@@ -17477,6 +17613,9 @@ export interface operations {
                                 recipients: number;
                                 /** @constant */
                                 delivered: 0;
+                                /** @description Read (WhatsApp, only people with read receipts on) or opened (email): a minimum, never the full count. */
+                                read: number;
+                                read_rate: number | null;
                                 /** @constant */
                                 failed: 0;
                                 charged_cost: number;
@@ -17495,6 +17634,42 @@ export interface operations {
                                 holdout: string;
                                 lift_points: number | null;
                                 incremental_revenue: number | null;
+                            } | null;
+                            metrics: {
+                                funnel: {
+                                    recipients: number;
+                                    sent: number;
+                                    delivered: number;
+                                    read: number;
+                                    clicked: number;
+                                    replied: number;
+                                    failed: number;
+                                };
+                                reach: {
+                                    accounts: number;
+                                    reached: number;
+                                    read: number;
+                                };
+                                timeline: {
+                                    /** @enum {string} */
+                                    unit: "hour" | "day";
+                                    timezone: string;
+                                    buckets: {
+                                        at: string;
+                                        delivered: string | 0;
+                                        read: string | 0;
+                                    }[];
+                                };
+                                failures: {
+                                    reason: string;
+                                    total: number;
+                                }[];
+                            } | null;
+                            tracking: {
+                                /** @description Through SMTP, Bridge can only measure HTML emails. */
+                                measurable: boolean;
+                                policy: string;
+                                totals: string;
                             } | null;
                             recipients_synced_at: string | null;
                         };

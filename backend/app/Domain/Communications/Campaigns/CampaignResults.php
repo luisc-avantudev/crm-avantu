@@ -29,6 +29,7 @@ final class CampaignResults
             'delivery' => $this->delivery($campaign),
             'conversion' => $campaign->sent_at === null ? null : $this->conversion($campaign, $campaign->sent_at, $days),
             'metrics' => $campaign->sent_at === null ? null : $this->metrics($campaign, $campaign->sent_at),
+            'tracking' => EmailTracking::results($campaign),
             'recipients_synced_at' => $campaign->recipients_synced_at?->toIso8601String(),
         ];
     }
@@ -53,14 +54,20 @@ final class CampaignResults
             $failed += in_array($status, RecipientStatus::FAILED, true) ? $total : 0;
             $cost += (float) $row->getAttribute('cost');
         }
+        $sends = $delivered;
+        if ($campaign->channel === 'email') {
+            $read = $campaign->tracking['unique_opens'] ?? $campaign->recipients()->where('is_holdout', false)->whereNotNull('read_at')->count();
+            // An SMTP server confirms no delivery: Bridge's base for the rate is the emails it measured.
+            $sends = $campaign->tracking['tracked_sends'] ?? $delivered;
+        }
         usort($byStatus, fn (array $a, array $b): int => $b['total'] <=> $a['total']);
 
         return [
             'recipients' => $campaign->recipient_count,
             'delivered' => $delivered,
             // Read (WhatsApp, only people with read receipts on) or opened (email): a minimum, never the full count.
-            'read' => $read,
-            'read_rate' => $delivered > 0 ? round($read / $delivered, 4) : null,
+            'read' => (int) $read,
+            'read_rate' => $sends > 0 ? round((int) $read / (int) $sends, 4) : null,
             'failed' => $failed,
             'charged_cost' => round($cost, 2),
             'by_status' => $byStatus,
@@ -125,16 +132,18 @@ SQL, [$campaign->tenant_id, $campaign->id, $campaign->tenant_id, $from, $end]);
         $base = fn () => $campaign->recipients()->where('is_holdout', false);
         $list = fn (array $values): string => '{'.implode(',', $values).'}';
         [$notSent, $delivered, $read, $failed] = [$list(self::NOT_SENT), $list(RecipientStatus::DELIVERED), $list(RecipientStatus::READ), $list(RecipientStatus::FAILED)];
+        // An opened email keeps its delivery status: read_at tells it was opened.
+        $isRead = 'status = ANY(?::text[])'.($campaign->channel === 'email' ? ' OR read_at IS NOT NULL' : '');
         $totals = $base()->selectRaw('count(*) AS recipients')
             ->selectRaw('count(*) FILTER (WHERE NOT (status = ANY(?::text[]))) AS sent', [$notSent])
             ->selectRaw('count(*) FILTER (WHERE status = ANY(?::text[])) AS delivered', [$delivered])
-            ->selectRaw('count(*) FILTER (WHERE status = ANY(?::text[])) AS read', [$read])
+            ->selectRaw("count(*) FILTER (WHERE {$isRead}) AS read", [$read])
             ->selectRaw("count(*) FILTER (WHERE status IN ('clicked', 'replied')) AS clicked")
             ->selectRaw("count(*) FILTER (WHERE status = 'replied') AS replied")
             ->selectRaw('count(*) FILTER (WHERE status = ANY(?::text[])) AS failed', [$failed])
             ->selectRaw('count(DISTINCT account_id) AS accounts')
             ->selectRaw('count(DISTINCT account_id) FILTER (WHERE status = ANY(?::text[])) AS accounts_reached', [$delivered])
-            ->selectRaw('count(DISTINCT account_id) FILTER (WHERE status = ANY(?::text[])) AS accounts_read', [$read])
+            ->selectRaw("count(DISTINCT account_id) FILTER (WHERE {$isRead}) AS accounts_read", [$read])
             ->toBase()->first();
         $count = fn (string $key): int => (int) ($totals->{$key} ?? 0);
 
@@ -151,8 +160,8 @@ SQL, [$campaign->tenant_id, $campaign->id, $campaign->tenant_id, $from, $end]);
                 'recipients' => $count('recipients'),
                 'sent' => $count('sent'),
                 'delivered' => $count('delivered'),
-                'read' => $count('read'),
-                'clicked' => $count('clicked'),
+                'read' => (int) ($campaign->tracking['unique_opens'] ?? $count('read')),
+                'clicked' => (int) ($campaign->tracking['unique_clicks'] ?? $count('clicked')),
                 'replied' => $count('replied'),
                 'failed' => $count('failed'),
             ],
