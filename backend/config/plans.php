@@ -23,7 +23,9 @@ return [
     // `mascotas` (pets: the Mascota object's filters, variables and columns
     // in Comunicaciones) is in no plan: the Retail mascotas pack turns it on
     // per tenant, and the superadmin can turn it on or off in Empresas.
-    'modules' => ['b2c', 'b2b', 'analytics', 'mascotas'],
+    // `loyalty` (points per customer, docs/puntos.md) is in no plan either: the
+    // superadmin turns it on in Empresas.
+    'modules' => ['b2c', 'b2b', 'analytics', 'mascotas', 'loyalty'],
 
     'plans' => [
         'starter' => [

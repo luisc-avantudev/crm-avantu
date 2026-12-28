@@ -90,6 +90,10 @@ class ExportTenantDataJob implements ShouldQueue
             $tenant['settings']['communications']['gateway'] = $gateway;
         }
 
+        if (isset($tenant['settings']['loyalty']['webhook_token'])) {
+            $tenant['settings']['loyalty']['webhook_token'] = '[removed]';
+        }
+
         return $tenant;
     }
 

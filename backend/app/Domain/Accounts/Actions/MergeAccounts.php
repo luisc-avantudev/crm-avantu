@@ -7,6 +7,7 @@ use App\Domain\Accounts\Models\ContactCommunicationPreference;
 use App\Domain\Accounts\Models\CustomRecord;
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Insights\Jobs\RecalculateAccountInsightsJob;
+use App\Domain\Loyalty\Models\LoyaltyMovement;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -44,6 +45,8 @@ final class MergeAccounts
             ContactCommunicationPreference::query()->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
             // Message history moves too, so deduplication and frequency caps keep working after the merge.
             CommunicationMessage::query()->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
+            // The survivor keeps the points of both.
+            LoyaltyMovement::query()->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
             $duplicate->delete();
 
             return $survivor->refresh();

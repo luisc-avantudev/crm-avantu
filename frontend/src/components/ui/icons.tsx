@@ -25,6 +25,7 @@ import {
   Package,
   ClipboardList,
   MessageCircle,
+  Gift,
 } from "lucide-react";
 
 import type { NavIcon } from "@/lib/navigation";
@@ -35,6 +36,7 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   packs: Package,
   forms: ClipboardList,
   conversations: MessageCircle,
+  loyalty: Gift,
   home: House,
   users: Users,
   audit: ScrollText,
