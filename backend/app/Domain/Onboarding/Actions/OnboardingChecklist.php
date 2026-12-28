@@ -5,6 +5,7 @@ namespace App\Domain\Onboarding\Actions;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Models\Product;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Models\CommunicationJourney;
 use App\Domain\Communications\Support\CommunicationSettings;
 use App\Domain\Integrations\Models\Integration;
@@ -47,7 +48,7 @@ final class OnboardingChecklist
         }
         if ($b2c) {
             $communications = CommunicationSettings::of($tenant);
-            $steps[] = $this->step('channel', 'Conecta tu canal de mensajes', 'La pasarela de WhatsApp, SMS o email con la que salen los recordatorios.', '/comunicaciones', $communications->gatewayConfigured());
+            $steps[] = $this->step('channel', 'Conecta tu canal de mensajes', 'Bridge o la pasarela de WhatsApp, SMS o email con la que salen los recordatorios.', '/comunicaciones', $communications->gatewayConfigured() || BridgeSettings::of($tenant)->configured());
             $steps[] = $this->step('journeys', 'Activa tus journeys de recompra', 'Revisa las plantillas y activa los recordatorios automáticos.', '/comunicaciones', CommunicationJourney::query()->where('is_active', true)->exists());
         }
         if ($b2b) {

@@ -18,6 +18,7 @@ import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui/PageHeade
 import { Select } from "@/components/ui/Select";
 import { Tabs } from "@/components/ui/Tabs";
 import { apiBaseUrl, currentTenantSlug, errorMessage, requestApi } from "@/lib/api/client";
+import type { EmailProvider } from "@/lib/emailChannel";
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/useAction";
 
@@ -51,7 +52,7 @@ type Message = {
   sent_at: string | null;
   suppression_reason: string | null;
   error: string | null;
-  metadata?: { read_at?: string } | null;
+  metadata?: { read_at?: string; delivery?: string } | null;
   account?: { id: number; name: string } | null;
   contact?: { id: number; first_name: string; last_name: string | null } | null;
   journey?: { id: number; name: string } | null;
@@ -65,12 +66,17 @@ type Settings = {
   gateway_endpoint: string | null;
   from: string | null;
   webhook_configured: boolean;
+  /** Bridge channel the journey emails leave by; null when they use the gateway. */
+  journey_email_provider: EmailProvider | null;
 };
 type Variable = { key: string; label: string; group: string; alias?: string | null };
 type Preview = { channel: string; subject: string | null; body: string };
 type Named = { id: number; name: string };
 type Option = { value: string; label: string };
 
+const EMAIL_PROVIDERS: Record<EmailProvider, string> = { smtp: "SMTP", mailrelay: "Mailrelay" };
+/** Bridge could not tell whether the email left: it must not look like a normal delivery. */
+const isUnconfirmed = (message: Message) => message.status === "sent" && message.metadata?.delivery === "uncertain";
 const CHANNELS: Option[] = [
   { value: "whatsapp", label: "WhatsApp" },
   { value: "email", label: "Email" },
@@ -757,9 +763,13 @@ function Communications() {
                       </td>
                       <td>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-xs ${STATUS_TONE[message.status] ?? "bg-canvas text-muted"}`}
+                          className={`rounded-full px-2 py-0.5 text-xs ${isUnconfirmed(message) ? "bg-amber-50 text-amber-800" : (STATUS_TONE[message.status] ?? "bg-canvas text-muted")}`}
                         >
-                          {message.metadata?.read_at ? "Leído" : label(STATUSES, message.status).replace(/ \(.*\)$/, "")}
+                          {message.metadata?.read_at
+                            ? "Leído"
+                            : isUnconfirmed(message)
+                              ? "Sin confirmar"
+                              : label(STATUSES, message.status).replace(/ \(.*\)$/, "")}
                         </span>
                         {message.metadata?.read_at && (
                           <span className="mt-1 block text-xs text-muted">
@@ -986,6 +996,11 @@ function Communications() {
             </fieldset>
             <fieldset className="grid gap-3 rounded-lg border border-line p-4 sm:grid-cols-2">
               <legend className="px-1 text-sm font-medium text-ink">Gateway de envío</legend>
+              <p className="text-sm text-muted sm:col-span-2">
+                {settings.journey_email_provider
+                  ? `Los correos de los recorridos salen por ${EMAIL_PROVIDERS[settings.journey_email_provider]}, con el remitente por defecto de Bridge y remitentes. El gateway no se usa para ellos.`
+                  : "Los correos de los recorridos salen por este gateway. Para enviarlos por SMTP o Mailrelay, elige el remitente por defecto en Bridge y remitentes."}
+              </p>
               <label className="field sm:col-span-2">
                 URL del gateway (https)
                 <input

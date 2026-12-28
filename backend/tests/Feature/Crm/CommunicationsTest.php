@@ -339,3 +339,136 @@ it('validates the link to a Bridge template', function () {
         'phone_number_id' => '1098765', 'template_name' => 'x', 'language' => 'es_CO', 'body' => 'Hola',
     ]])->assertUnprocessable()->assertJsonValidationErrors('bridge');
 });
+
+const JOURNEY_SENDER = '20000000-0000-4000-8000-000000000002';
+
+/** An email journey of a company connected to Bridge, with its default sender chosen and sending live. */
+function emailJourney(object $test, ?string $provider, array $template = [], bool $gateway = false): void
+{
+    Sleep::fake();
+    config(['services.bridge.base_url' => 'https://bridge.avantu.tech']);
+    ($test->api)()->patchJson("/api/communications/journeys/{$test->journey}", ['key' => 'reposicion', 'name' => 'Reposición', 'template_id' => $test->template, 'anchor' => 'reminder_at', 'offset_days' => 0, 'is_active' => false])->assertOk();
+    $id = ($test->api)()->postJson('/api/communications/templates', ['key' => 'correo', 'name' => 'Correo', 'channel' => 'email',
+        'subject' => 'Se acaba {{producto_habitual}}', 'body' => 'Hola {{nombre}}, pide {{producto_habitual}}.', ...$template])->assertCreated()->json('data.id');
+    ($test->api)()->postJson('/api/communications/journeys', ['key' => 'correo', 'name' => 'Correo', 'template_id' => $id, 'anchor' => 'reminder_at', 'offset_days' => 0, 'is_active' => true])->assertCreated();
+    $test->tenant->refresh();
+    $test->tenant->settings = [...($test->tenant->settings ?? []), 'bridge' => ['api_key' => 'ah_live_good_key_1234'],
+        ...($provider === null ? [] : ['email' => ['provider' => $provider, 'profile_id' => JOURNEY_SENDER]])];
+    $test->tenant->save();
+    grantConsent($test, 'email');
+    $gateway ? goLive($test) : ($test->api)()->putJson('/api/communications/settings', ['enabled' => true, 'test_mode' => false, 'weekly_frequency_cap' => 3])->assertOk();
+}
+
+function journeyEmail(object $test): CommunicationMessage
+{
+    return messages($test)->where('channel', 'email')->firstWhere('contact_id', $test->contact);
+}
+
+it('sends journey emails through Bridge with the channel of the company', function (string $provider, string $field, string $other) {
+    emailJourney($this, $provider, gateway: true);
+    Http::fake([
+        'bridge.avantu.tech/api/v1/transactional-emails' => Http::response(['item' => ['id' => 'mail-1', 'status' => 'queued']], 202),
+        'bridge.avantu.tech/api/v1/transactional-emails/mail-1' => Http::sequence()
+            ->push(['item' => ['id' => 'mail-1', 'status' => 'accepted']])->push(['item' => ['id' => 'mail-1', 'status' => 'delivered']]),
+    ]);
+    ($this->api)()->getJson('/api/communications/settings')->assertJsonPath('data.journey_email_provider', $provider);
+
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk()->assertJsonPath('data.queued', 1);
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk()->assertJsonPath('data.queued', 0);
+
+    // The gateway is configured too, but email does not use it.
+    Http::assertSentCount(1);
+    Http::assertSent(fn (HttpRequest $request) => $request->data() === [$field => JOURNEY_SENDER, 'to' => 'ana@example.com', 'subject' => 'Se acaba Croquetas', 'text' => 'Hola Ana, pide Croquetas.']
+        && preg_match('/^[a-zA-Z0-9_.:-]{1,160}$/', $request->header('Idempotency-Key')[0]) === 1);
+    expect(journeyEmail($this))->status->toBe('sent')->provider_message_id->toBe('mail-1')
+        ->and(journeyEmail($this)->metadata)->toMatchArray(['provider' => 'bridge', 'email_provider' => $provider])->not->toHaveKey('email_request')
+        ->and(journeyEmail($this)->metadata['rendered']['subject'])->toBe('Se acaba Croquetas');
+
+    $this->artisan('tenants:run communications:bridge-sync')->assertSuccessful();
+    expect(journeyEmail($this)->status)->toBe('sent')->and(journeyEmail($this)->metadata['delivery'])->toBe('accepted');
+    // An SMTP server only accepts; Mailrelay confirms the delivery later.
+    $this->artisan('tenants:run communications:bridge-sync')->assertSuccessful();
+    $this->artisan('tenants:run communications:bridge-sync')->assertSuccessful();
+    expect(journeyEmail($this)->status)->toBe($provider === 'smtp' ? 'sent' : 'delivered');
+    Http::assertSentCount($provider === 'smtp' ? 2 : 3);
+})->with([['smtp', 'smtp_profile_id', 'profile_id'], ['mailrelay', 'profile_id', 'smtp_profile_id']]);
+
+it('repeats exactly the same request when Bridge did not answer, so the email is never sent twice', function () {
+    emailJourney($this, 'mailrelay');
+    $this->up = false;
+    Http::fake(['bridge.avantu.tech/api/v1/transactional-emails' => fn () => $this->up
+        ? Http::response(['item' => ['id' => 'mail-1', 'status' => 'queued']], 202) : Http::response('', 504)]);
+
+    // Bridge may have taken it: the error goes back to the queue, which tries again.
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertStatus(502);
+    expect(journeyEmail($this)->status)->toBe('failed');
+
+    // Even if the template changed meanwhile, the retry repeats what Bridge may already have.
+    asTenant($this->tenant, fn () => journeyEmail($this)->template->update(['subject' => 'Otro asunto']));
+    $this->up = true;
+    ($this->api)()->postJson('/api/communications/messages/'.journeyEmail($this)->id.'/retry')->assertOk()->assertJsonPath('data.status', 'sent');
+
+    $sent = Http::recorded()->map(fn (array $pair) => [$pair[0]->header('Idempotency-Key')[0], $pair[0]->body()]);
+    expect($sent)->toHaveCount(2)->and($sent[0])->toBe($sent[1]);
+});
+
+it('starts over with a new key after Bridge refused or failed the email', function () {
+    emailJourney($this, 'smtp');
+    $this->answer = Http::response(['error' => ['message' => 'x']], 403);
+    Http::fake([
+        'bridge.avantu.tech/api/v1/transactional-emails' => fn () => $this->answer,
+        'bridge.avantu.tech/api/v1/transactional-emails/mail-1' => Http::response(['item' => ['id' => 'mail-1', 'status' => 'failed', 'error' => 'Buzón inexistente']]),
+    ]);
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk();
+    expect(journeyEmail($this))->status->toBe('failed')->error->toContain('transactional-emails:send');
+
+    $this->answer = Http::response(['item' => ['id' => 'mail-1', 'status' => 'queued']], 202);
+    $retry = fn () => ($this->api)()->postJson('/api/communications/messages/'.journeyEmail($this)->id.'/retry')->assertOk();
+    $retry();
+    $this->artisan('tenants:run communications:bridge-sync')->assertSuccessful();
+    expect(journeyEmail($this))->status->toBe('failed')->error->toBe('Buzón inexistente');
+    $retry();
+
+    $keys = Http::recorded(fn (HttpRequest $request) => $request->method() === 'POST')->map(fn (array $pair) => $pair[0]->header('Idempotency-Key')[0]);
+    expect($keys)->toHaveCount(3)->and($keys->unique())->toHaveCount(3)
+        ->and(journeyEmail($this)->metadata)->not->toHaveKey('delivery');
+});
+
+it('leaves an uncertain email as sent, with a warning, so nobody sends it again by mistake', function () {
+    emailJourney($this, 'mailrelay');
+    Http::fake([
+        'bridge.avantu.tech/api/v1/transactional-emails' => Http::response(['item' => ['id' => 'mail-1', 'status' => 'queued']], 202),
+        'bridge.avantu.tech/api/v1/transactional-emails/mail-1' => Http::response(['item' => ['id' => 'mail-1', 'status' => 'uncertain']]),
+    ]);
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk();
+    $this->artisan('tenants:run communications:bridge-sync')->assertSuccessful();
+
+    expect(journeyEmail($this))->status->toBe('sent')->error->toContain('no pudo confirmar')
+        ->and(journeyEmail($this)->metadata['delivery'])->toBe('uncertain');
+    ($this->api)()->postJson('/api/communications/messages/'.journeyEmail($this)->id.'/retry')->assertUnprocessable();
+});
+
+it('keeps the gateway for emails without a default sender, and says what is missing without either', function () {
+    emailJourney($this, null, gateway: true);
+    Http::fake(['relay.example.com/*' => Http::response(['message_id' => 'r-1'])]);
+    ($this->api)()->getJson('/api/communications/settings')->assertJsonPath('data.journey_email_provider', null);
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk();
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === 'https://relay.example.com/send' && $request['channel'] === 'email');
+    expect(journeyEmail($this)->status)->toBe('sent');
+
+    // The same message again, now without the gateway.
+    $this->tenant->refresh();
+    $this->tenant->settings = [...$this->tenant->settings, 'communications' => [...$this->tenant->settings['communications'], 'gateway' => []]];
+    $this->tenant->save();
+    asTenant($this->tenant, fn () => journeyEmail($this)->update(['status' => 'simulated']));
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk();
+    expect(journeyEmail($this))->status->toBe('failed')->error->toContain('remitente por defecto');
+});
+
+it('does not send an email without a subject', function () {
+    emailJourney($this, 'smtp', ['subject' => null]);
+    Http::fake();
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk();
+    Http::assertNothingSent();
+    expect(journeyEmail($this))->status->toBe('failed')->error->toContain('no tiene asunto');
+});

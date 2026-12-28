@@ -7129,6 +7129,7 @@ export interface operations {
                             gateway_endpoint: string | null;
                             from: string | null;
                             webhook_configured: boolean;
+                            journey_email_provider: string | null;
                         };
                     };
                 };
@@ -7188,6 +7189,7 @@ export interface operations {
                             gateway_endpoint: string | null;
                             from: string | null;
                             webhook_configured: boolean;
+                            journey_email_provider: string | null;
                         };
                     };
                 };

@@ -6,6 +6,7 @@ export type SenderProfile = {
   from_email: string;
   active: boolean;
   marketing_enabled?: boolean | null;
+  transactional_enabled?: boolean | null;
 };
 export type MailrelayProfile = SenderProfile & {
   account_host: string | null;
@@ -28,6 +29,14 @@ export function senderProblem(channel: EmailChannel, senders: SenderProfile[] | 
   return usableSenders(channel.provider, senders).some((item) => item.id === channel.profile_id)
     ? null
     : "El remitente por defecto está inactivo o ya no existe. Elige otro.";
+}
+
+/** Whether the journeys can't use this sender: a Mailrelay account without individual emails enabled. */
+export function lacksJourneyEmails(channel: EmailChannel, senders: SenderProfile[] | null): boolean {
+  return (
+    channel.provider === "mailrelay" &&
+    (senders ?? []).some((item) => item.id === channel.profile_id && item.transactional_enabled === false)
+  );
 }
 
 /** Bridge does not document these values: the known ones are translated, the rest are shown as they come. */
