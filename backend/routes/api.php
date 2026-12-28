@@ -66,6 +66,10 @@ use App\Domain\Integrations\Http\Controllers\ReservationController;
 use App\Domain\Integrations\Http\Controllers\StockAlertController;
 use App\Domain\Integrations\Http\Controllers\WebhookEndpointController;
 use App\Domain\Integrations\Http\Middleware\AuthenticateApiKey;
+use App\Domain\Loyalty\Http\Controllers\AccountPointsController;
+use App\Domain\Loyalty\Http\Controllers\EsuiteInvoiceWebhookController;
+use App\Domain\Loyalty\Http\Controllers\LoyaltyController;
+use App\Domain\Loyalty\Http\Controllers\LoyaltyEventController;
 use App\Domain\Onboarding\Http\Controllers\OnboardingController;
 use App\Domain\Repurchase\Http\Controllers\CrossSellRuleController;
 use App\Domain\Repurchase\Http\Controllers\NextBestActionController;
@@ -113,6 +117,9 @@ Route::post('webhooks/communications/{tenantSlug}', CommunicationWebhookControll
 Route::post('webhooks/bridge/{tenantSlug}', BridgeWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
 // WhatsApp messages and delivery statuses from Bridge, when the company answers through it.
 Route::post('webhooks/bridge/{tenantSlug}/messages', BridgeConversationWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
+
+// Invoice events from eSuite, for the loyalty points (token per company). See docs/puntos.md.
+Route::post('webhooks/esuite/{tenantSlug}', EsuiteInvoiceWebhookController::class)->middleware('throttle:webhooks')->where('tenantSlug', '[a-z0-9-]+');
 
 // Payment confirmations from the subscription billing gateway (signed). See docs/billing.md.
 Route::post('webhooks/billing', BillingWebhookController::class)->middleware('throttle:webhooks');
@@ -331,6 +338,18 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('accounts/{account}/repurchase-links', [RepurchaseLinkController::class, 'store'])->whereNumber('account');
         Route::get('accounts/{account}/reservations', [ReservationController::class, 'index'])->whereNumber('account');
         Route::post('accounts/{account}/reservations', [ReservationController::class, 'store'])->whereNumber('account');
+        // Loyalty points (module `loyalty`). See docs/puntos.md.
+        Route::get('accounts/{account}/points', [AccountPointsController::class, 'index'])->whereNumber('account');
+        Route::post('accounts/{account}/points', [AccountPointsController::class, 'store'])->whereNumber('account');
+        Route::get('loyalty/movements', [LoyaltyController::class, 'movements']);
+        Route::get('loyalty/rewards', [LoyaltyController::class, 'rewards']);
+        Route::post('loyalty/rewards', [LoyaltyController::class, 'storeReward']);
+        Route::patch('loyalty/rewards/{reward}', [LoyaltyController::class, 'updateReward'])->whereNumber('reward');
+        Route::get('loyalty/settings', [LoyaltyController::class, 'settings']);
+        Route::put('loyalty/settings', [LoyaltyController::class, 'updateSettings']);
+        Route::post('loyalty/settings/rotate-webhook-token', [LoyaltyController::class, 'rotateWebhookToken']);
+        Route::get('loyalty/events', [LoyaltyEventController::class, 'index']);
+        Route::post('loyalty/events/{event}/retry', [LoyaltyEventController::class, 'retry'])->whereNumber('event');
         Route::get('analytics/monthly', [AnalyticsController::class, 'monthly']);
         Route::get('analytics/cohorts', [AnalyticsController::class, 'cohorts']);
         Route::get('analytics/segment-transitions', [AnalyticsController::class, 'transitions']);

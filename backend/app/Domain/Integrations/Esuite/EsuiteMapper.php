@@ -159,7 +159,7 @@ final class EsuiteMapper
      *
      * @param  array<string, mixed>  $invoice
      */
-    private function voided(array $invoice): bool
+    public function voided(array $invoice): bool
     {
         foreach (['anulada', 'anulado'] as $flag) {
             if (($invoice[$flag] ?? false) === true) {

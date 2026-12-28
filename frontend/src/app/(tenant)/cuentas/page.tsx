@@ -7,6 +7,7 @@ import { type FormEvent, Fragment, Suspense, useCallback, useEffect, useState } 
 
 import { AccountRepurchasePanel } from "@/components/AccountRepurchasePanel";
 import { AccountCyclesPanel } from "@/components/insights/AccountCyclesPanel";
+import { AccountPointsPanel } from "@/components/loyalty/AccountPointsPanel";
 import { RecordFields, readRecordFields } from "@/components/objects/RecordFields";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
@@ -129,6 +130,7 @@ function AccountsScreen() {
   const canManage = useCan("accounts.manage");
   const { tenant } = useTenantSession();
   const b2c = tenant.features?.b2c === true;
+  const loyalty = tenant.features?.loyalty === true;
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [accountTotal, setAccountTotal] = useState(0);
   const [fieldDefinitions, setFieldDefinitions] = useState<FieldDefinition[]>([]);
@@ -517,6 +519,7 @@ function AccountsScreen() {
     { value: "resumen", label: "Resumen", count: selected?.contacts?.length ?? null },
     ...(b2c ? [{ value: "accion", label: "Siguiente acción" }] : []),
     { value: "compras", label: "Compras", count: recentOrders.length },
+    ...(loyalty ? [{ value: "puntos", label: "Puntos" }] : []),
     ...linkedObjects.map((object) => ({
       value: `objeto-${object.key}`,
       label: object.plural_label || object.object,
@@ -936,6 +939,10 @@ function AccountsScreen() {
 
           {selected && b2c && accountTab === "compras" && (
             <AccountCyclesPanel key={`cycles-${selected.id}`} accountId={selected.id} embedded />
+          )}
+
+          {selected && loyalty && accountTab === "puntos" && (
+            <AccountPointsPanel key={`points-${selected.id}`} accountId={selected.id} />
           )}
 
           {selected && accountTab === "compras" && (

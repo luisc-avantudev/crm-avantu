@@ -393,6 +393,7 @@ const MODULE_HELP: Record<string, string> = {
   b2b: "Ventas: oportunidades, leads, cotizaciones y listas de precio.",
   analytics: "Analítica, grupos de control y reporte incremental.",
   mascotas: "Filtros de especie y etapa de vida, filtros rápidos de perro, gato, cachorros y mayores, y la variable {{mascota}} en las campañas.",
+  loyalty: "Puntos por compras: saldo e historial por cliente, premios, registro manual y webhook de facturas de eSuite.",
 };
 
 const CHOICES: { value: ModuleChoice; label: string }[] = [

@@ -148,6 +148,7 @@ crm-avantu/
 | [docs/integrations/chatwoot.md](docs/integrations/chatwoot.md) | Conversaciones de WhatsApp con Chatwoot y selector de proveedor por empresa |
 | [docs/integrations/bridge.md](docs/integrations/bridge.md) | Campañas por Bridge (WhatsApp, correo, SMS) |
 | [docs/formularios.md](docs/formularios.md) | Formularios con enlace personal |
+| [docs/puntos.md](docs/puntos.md) | Puntos por cliente y webhook de facturas de eSuite |
 | [docs/dominio-propio.md](docs/dominio-propio.md) | Dominio propio por empresa (DNS, Nginx, certificado) |
 | [docs/personalizacion.md](docs/personalizacion.md) | Color principal y logo por empresa |
 | [docs/integrations/esuite.md](docs/integrations/esuite.md) | Conector de eSuite |
@@ -409,6 +410,11 @@ Cada módulo se activa por plan o por tenant con Pennant. El superadmin puede ac
 - Venta cruzada por reglas de afinidad y Next Best Action.
 - Bandejas de asesores y journeys de recompra.
 
+### Módulo Puntos (`loyalty`)
+- Saldo e historial de puntos por cuenta, registro manual y premios.
+- Webhook por empresa que recibe las facturas de eSuite y acumula o redime puntos.
+- No está en ningún plan: el superadmin lo activa por empresa. Ver `docs/puntos.md`.
+
 ### Módulo B2B / Ventas
 - Leads con conversión a cuenta, contacto y oportunidad.
 - Pipelines configurables (varios por tenant), con etapas y probabilidades.
@@ -514,6 +520,14 @@ Puntajes, primera versión por reglas (configurables por tenant):
 | `engagement_outcomes` | `account_id`, `user_id`, `result` (compró, aplazó, compró en otro lugar, no lo necesita, rechazó), `notes` |
 | `data_forms` | `key`, `name`, `title`, `account_fields JSONB`, `object_type_id`, `object_fields JSONB`, `verification`, `link_days`, `is_active` |
 | `data_form_links` | `form_id`, `account_id`, `token`, `source`, `campaign_id`, `message_id`, `expires_at`, `opened_at`, `submitted_at`, `failed_attempts`, `locked_at`, `revoked_at` |
+
+### Puntos
+
+| Tabla | Campos clave |
+|---|---|
+| `loyalty_movements` | `account_id`, `type`, `points` (con signo), `source`, `invoice_number`, `purchase_amount`, `reward_id`, `event_id`, `actor_id`, `note`, `occurred_at` |
+| `loyalty_rewards` | `name`, `points`, `value`, `product_code`, `is_active` |
+| `loyalty_events` | `invoice_number`, `payload` (tal como llegó), `status`, `detail`, `processed_at` |
 
 ### Integraciones
 
@@ -813,6 +827,7 @@ Detalle en [docs/sales.md](docs/sales.md). El conector HTTP implementa `OrderSin
 - [x] Holanda Pets sobre la base: módulo Mascotas, conector eSuite de solo lectura, campañas por Bridge y formularios con enlace personal
 - [ ] Primera corrida del conector de eSuite contra el servidor real (no se alcanza desde la nube; corre desde un equipo con acceso) y endpoint para listar facturas y listas de precio
 - [ ] Conector nativo de WhatsApp (Meta Cloud API) para los recorridos; mientras tanto los recordatorios de WhatsApp salen por Bridge con plantillas aprobadas
+- [ ] Confirmar con eSuite el JSON del webhook de facturas y si recibe redenciones como saldo a favor (ver [docs/puntos.md](docs/puntos.md))
 - [ ] Enlace de carrito de la tienda virtual para recompra (la tienda la maneja una agencia externa)
 - [ ] Pasar `develop` a `main` y desplegar en el servidor de producción
 - [ ] Nuevo módulo de compras y reciclaje (en desarrollo en una rama `feature/*`, siguiendo `AGENTS.md`)

@@ -117,6 +117,12 @@ Cada producto se clasifica con `recurrence_type`: consumo, reposición, administ
 | Ventas y margen incremental con grupos de comparación | Holdout por journey (fase 7) |
 | Probar automatizaciones antes de activarlas | Modo de prueba de journeys (fase 5) |
 
+### Puntos
+
+Acordado en la reunión del 8 de octubre de 2026, tomando el modelo de Leal: **1 punto por cada $5.000** en compras y premios **desde 30 puntos** (por ejemplo, un pouch de $3.000). Es la regla por defecto del módulo Puntos; ver [docs/puntos.md](../puntos.md).
+
+Pendiente: la tabla oficial de premios (la comparte la gerencia de La Holanda) y si eSuite recibe las redenciones como saldo a favor.
+
 ---
 
 ## Hitos con el cliente
