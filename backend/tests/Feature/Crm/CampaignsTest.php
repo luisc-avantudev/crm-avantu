@@ -63,6 +63,7 @@ function multipartField(HttpRequest $request, string $name): ?string
 function fakeCampaignBridge(object $test, array $extra = []): void
 {
     $test->down ??= false;
+    $test->limit ??= 1000;
     $item = fn () => ['id' => CAMPAIGN_ID, 'channel' => 'whatsapp', 'name' => 'Recompra diciembre', 'status' => $test->status, 'recipient_count' => 2, 'sent_count' => $test->status === 'sending' ? 1 : 0, 'failed_count' => 0, 'retry' => $test->retry ?? null];
     Http::fake([
         ...$extra,
@@ -85,6 +86,7 @@ function fakeCampaignBridge(object $test, array $extra = []): void
         },
         CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/cancel' => Http::response(['item' => ['id' => CAMPAIGN_ID, 'status' => 'cancelled']]),
         CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID => fn () => $test->down ? Http::response(['message' => 'down'], 503) : Http::response(['item' => $item()]),
+        CAMPAIGN_BRIDGE.'/campaigns?per_page=1' => fn () => $test->limit === 'down' ? Http::response([], 503) : Http::response(['items' => [], 'max_recipients' => $test->limit]),
         CAMPAIGN_BRIDGE.'/campaigns' => fn () => Http::response(['item' => $item()], 201),
     ]);
 }
@@ -222,6 +224,28 @@ it('refuses an empty audience and does not create anything in Bridge', function 
     Http::assertNothingSent();
     expect(asTenant($this->tenant, fn () => Campaign::query()->count()))->toBe(0);
 });
+
+it('takes the recipient limit from Bridge, on the screen and when saving', function () {
+    $this->limit = 1;
+    fakeCampaignBridge($this);
+
+    ($this->api)()->postJson('/api/communications/audience/preview', ['channel' => 'whatsapp'])->assertOk()
+        ->assertJsonPath('data.recipients', 2)->assertJsonPath('data.bridge_limit', 1);
+    ($this->api)()->postJson('/api/communications/campaigns', $this->form)->assertUnprocessable()
+        ->assertJsonPath('errors.audience.0', 'Bridge acepta hasta 1 destinatarios por campaña y la población tiene 2. Ajusta los filtros o divide la campaña.');
+    expect(asTenant($this->tenant, fn () => Campaign::query()->count()))->toBe(0);
+    // Remembered: Bridge was asked once for both.
+    Http::assertSentCount(1);
+});
+
+it('uses the default recipient limit, without retrying, when Bridge does not report it', function (mixed $answer) {
+    $this->limit = $answer;
+    fakeCampaignBridge($this);
+
+    ($this->api)()->postJson('/api/communications/audience/preview', ['channel' => 'whatsapp'])->assertOk()
+        ->assertJsonPath('data.bridge_limit', 1000);
+    Http::assertSentCount(1);
+})->with(['down' => 'down', 'older Bridge' => 0]);
 
 it('validates each channel: SMS up to 160 characters, email needs a sender and a subject', function () {
     $sms = ['name' => 'SMS', 'channel' => 'sms', 'audience' => ['quick' => []]];
@@ -719,7 +743,7 @@ it('does not publish a file that is not an image, nor from a CRM without a publi
     ($this->api)()->postJson('/api/communications/campaigns', mailrelayForm(['html' => '<img src="data:image/png;base64,'.TINY_PNG.'">']))
         ->assertUnprocessable()->assertJsonPath('message', fn (string $message) => str_contains($message, 'HTTPS'));
     expect(asTenant($this->tenant, fn () => Campaign::query()->count()))->toBe(0);
-    Http::assertNothingSent();
+    Http::assertNotSent(fn (HttpRequest $request) => $request->method() !== 'GET');
 });
 
 it('does not send to a Mailrelay group nobody belongs to, or that Bridge could not check', function () {

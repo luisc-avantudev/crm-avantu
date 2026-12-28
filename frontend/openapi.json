@@ -28699,8 +28699,7 @@
                                                     "items": {}
                                                 },
                                                 "bridge_limit": {
-                                                    "type": "integer",
-                                                    "const": 1000
+                                                    "type": "integer"
                                                 }
                                             },
                                             "required": [
@@ -28810,8 +28809,7 @@
                                                     "type": "integer"
                                                 },
                                                 "bridge_limit": {
-                                                    "type": "integer",
-                                                    "const": 1000
+                                                    "type": "integer"
                                                 },
                                                 "sample": {
                                                     "type": "array",

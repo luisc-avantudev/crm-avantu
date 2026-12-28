@@ -16775,8 +16775,7 @@ export interface operations {
                                 duplicate: "Dato repetido en otra cuenta";
                             };
                             columns: unknown[];
-                            /** @constant */
-                            bridge_limit: 1000;
+                            bridge_limit: number;
                         };
                     };
                 };
@@ -16826,8 +16825,7 @@ export interface operations {
                             holdout: number;
                             excluded: unknown[];
                             excluded_total: number;
-                            /** @constant */
-                            bridge_limit: 1000;
+                            bridge_limit: number;
                             sample: unknown[];
                         };
                         meta: {

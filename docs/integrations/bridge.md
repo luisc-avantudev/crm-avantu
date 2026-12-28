@@ -149,7 +149,7 @@ La población se arma con los datos del CRM y se convierte en el archivo de dest
 
 UTF-8 separado por comas. Primera columna `phone_number` (WhatsApp y SMS) o `email`, luego una columna por valor personal: `nombre`, `apellido`, `cuenta`, `mascota`, `mascotas`, `producto_habitual`, `proxima_recompra` y `ultima_compra` (fechas en el formato largo del idioma de la empresa). En Bridge se asignan como `value:<columna>`. Las celdas que empiezan por `=`, `+`, `-` o `@` llevan un apóstrofo para que una hoja de cálculo no las ejecute.
 
-Bridge importa por defecto hasta 1.000 destinatarios por campaña: la pantalla avisa cuando la población lo supera.
+El tope de destinatarios por campaña lo informa Bridge en `max_recipients` de `GET /campaigns` (permiso `campaigns:read`). El CRM lo recuerda 10 minutos (`RecipientLimit`) y la pantalla avisa cuando la población lo supera. Si Bridge no lo informa o no responde, se usa su valor por defecto, 1.000.
 
 ### Endpoints del CRM
 
@@ -177,7 +177,7 @@ Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, esta
 
 ### Secuencia con Bridge (`SaveCampaign`, `BridgeCampaigns`)
 
-1. Se arma la población con los filtros (la semilla del grupo de control es la campaña, así la foto es estable). Si queda vacía o pasa de 1.000 destinatarios, no se crea nada.
+1. Se arma la población con los filtros (la semilla del grupo de control es la campaña, así la foto es estable). Si queda vacía o pasa del tope de destinatarios que informa Bridge, no se crea nada.
 2. Nuevo: `POST /campaigns` (borrador). Edición: `PUT /campaigns/{id}/recipients` con lista vacía y `PATCH /campaigns/{id}` con el borrador completo, como pide Bridge para cambiar contenido o línea.
 3. El CSV se guarda en el disco privado (`campaigns/{empresa}/campana-{id}.csv`) y se sube con `recipients/import`: `inspect` para conocer las columnas de la campaña, `validate` y `replace` con la revisión. La columna de contacto y cada `value:<variable>` se asignan a la columna del CRM del mismo nombre; si el mensaje usa una variable que el CRM no envía, se explica cuál.
 4. `GET /preview`: destinatarios, segmentos (SMS), costo estimado y si se puede enviar; se guarda la revisión.

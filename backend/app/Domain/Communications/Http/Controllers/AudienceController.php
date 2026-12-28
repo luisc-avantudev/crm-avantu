@@ -8,7 +8,7 @@ use App\Domain\Communications\Audience\AudienceResult;
 use App\Domain\Communications\Audience\AudienceValues;
 use App\Domain\Communications\Audience\BuildAudience;
 use App\Domain\Communications\Audience\QuickFilters;
-use App\Domain\Communications\Campaigns\SaveCampaign;
+use App\Domain\Communications\Campaigns\RecipientLimit;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Http\Requests\AudienceRequest;
 use App\Http\Controllers\Controller;
@@ -26,13 +26,10 @@ class AudienceController extends Controller
 {
     use GuardsCommunications;
 
-    /** Recipients Bridge imports per campaign by default. */
-    public const BRIDGE_LIMIT = SaveCampaign::BRIDGE_LIMIT;
-
     private const SAMPLE_SIZE = 25;
 
     /** Quick filters and the values the custom filters can take. */
-    public function options(): JsonResponse
+    public function options(RecipientLimit $limit): JsonResponse
     {
         $this->guard();
 
@@ -63,12 +60,12 @@ class AudienceController extends Controller
             'segments' => $segments,
             'reasons' => AudienceResult::REASONS,
             'columns' => AudienceValues::columns(),
-            'bridge_limit' => self::BRIDGE_LIMIT,
+            'bridge_limit' => $limit->get(),
         ]]);
     }
 
     /** Counts, exclusion reasons and one page of recipients with their personal values. */
-    public function preview(AudienceRequest $request, BuildAudience $build, AudienceValues $values): JsonResponse
+    public function preview(AudienceRequest $request, BuildAudience $build, AudienceValues $values, RecipientLimit $limit): JsonResponse
     {
         $this->guard();
         $result = $build->handle($request->filters());
@@ -85,7 +82,7 @@ class AudienceController extends Controller
             'holdout' => count($result->holdout),
             'excluded' => $result->excluded,
             'excluded_total' => $result->excludedTotal(),
-            'bridge_limit' => self::BRIDGE_LIMIT,
+            'bridge_limit' => $limit->get(),
             'sample' => $sample,
         ], 'meta' => ['page' => $page, 'per_page' => self::SAMPLE_SIZE, 'total' => $total, 'last_page' => $lastPage]]);
     }
