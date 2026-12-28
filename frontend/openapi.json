@@ -25720,8 +25720,15 @@
                                                 "webhook_configured": {
                                                     "type": "boolean"
                                                 },
+                                                "webhook_emails": {
+                                                    "type": "string"
+                                                },
                                                 "webhook_url": {
                                                     "type": "string"
+                                                },
+                                                "pending_opt_outs": {
+                                                    "type": "integer",
+                                                    "description": "Email withdrawals of the CRM that Bridge does not have yet."
                                                 }
                                             },
                                             "required": [
@@ -25730,7 +25737,9 @@
                                                 "connected_at",
                                                 "base_url",
                                                 "webhook_configured",
-                                                "webhook_url"
+                                                "webhook_emails",
+                                                "webhook_url",
+                                                "pending_opt_outs"
                                             ]
                                         }
                                     },
@@ -30016,6 +30025,12 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "unsubscribed_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "charged_cost": {
                                                         "type": [
                                                             "string",
@@ -30046,6 +30061,7 @@
                                                     "status_at",
                                                     "opens",
                                                     "clicks",
+                                                    "unsubscribed_at",
                                                     "charged_cost",
                                                     "error",
                                                     "values"
@@ -30496,6 +30512,119 @@
                 }
             }
         },
+        "/communications/campaigns/{campaign}/retry": {
+            "post": {
+                "operationId": "campaign.retry",
+                "summary": "Sends again the emails that were surely refused, never the accepted or uncertain\nones. `revision` and `count` are the `email_retry` the person reviewed",
+                "tags": [
+                    "Comunicaciones",
+                    "Campaign"
+                ],
+                "parameters": [
+                    {
+                        "name": "campaign",
+                        "in": "path",
+                        "required": true,
+                        "description": "The campaign ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "confirm": {
+                                        "enum": [
+                                            "yes",
+                                            "on",
+                                            "1",
+                                            1,
+                                            "true",
+                                            true
+                                        ]
+                                    },
+                                    "revision": {
+                                        "type": "string",
+                                        "pattern": "^[0-9]+$"
+                                    },
+                                    "count": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    }
+                                },
+                                "required": [
+                                    "confirm",
+                                    "revision",
+                                    "count"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/CampaignResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/webhooks/bridge/{tenantSlug}": {
             "post": {
                 "operationId": "communications.bridgeWebhook",
@@ -30736,8 +30865,15 @@
                                                 "webhook_configured": {
                                                     "type": "boolean"
                                                 },
+                                                "webhook_emails": {
+                                                    "type": "string"
+                                                },
                                                 "webhook_url": {
                                                     "type": "string"
+                                                },
+                                                "pending_opt_outs": {
+                                                    "type": "integer",
+                                                    "description": "Email withdrawals of the CRM that Bridge does not have yet."
                                                 }
                                             },
                                             "required": [
@@ -30746,7 +30882,9 @@
                                                 "connected_at",
                                                 "base_url",
                                                 "webhook_configured",
-                                                "webhook_url"
+                                                "webhook_emails",
+                                                "webhook_url",
+                                                "pending_opt_outs"
                                             ]
                                         }
                                     },
@@ -30831,8 +30969,15 @@
                                                 "webhook_configured": {
                                                     "type": "boolean"
                                                 },
+                                                "webhook_emails": {
+                                                    "type": "string"
+                                                },
                                                 "webhook_url": {
                                                     "type": "string"
+                                                },
+                                                "pending_opt_outs": {
+                                                    "type": "integer",
+                                                    "description": "Email withdrawals of the CRM that Bridge does not have yet."
                                                 }
                                             },
                                             "required": [
@@ -30841,7 +30986,9 @@
                                                 "connected_at",
                                                 "base_url",
                                                 "webhook_configured",
-                                                "webhook_url"
+                                                "webhook_emails",
+                                                "webhook_url",
+                                                "pending_opt_outs"
                                             ]
                                         }
                                     },
@@ -38256,6 +38403,25 @@
                             "null"
                         ]
                     },
+                    "email_retry": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Refused emails that can be sent again: confirmed back as they come.",
+                        "properties": {
+                            "revision": {
+                                "type": "string"
+                            },
+                            "count": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "revision",
+                            "count"
+                        ]
+                    },
                     "pause_reason": {
                         "type": [
                             "string",
@@ -38318,6 +38484,7 @@
                     "charged_cost",
                     "currency",
                     "sms_budget",
+                    "email_retry",
                     "pause_reason",
                     "sent_at",
                     "completed_at",

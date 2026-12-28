@@ -3141,6 +3141,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/communications/campaigns/{campaign}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends again the emails that were surely refused, never the accepted or uncertain
+         *     ones. `revision` and `count` are the `email_retry` the person reviewed
+         */
+        post: operations["campaign.retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/bridge/{tenantSlug}": {
         parameters: {
             query?: never;
@@ -4706,6 +4726,11 @@ export interface components {
             charged_cost: string | null;
             currency: string | null;
             sms_budget: string | null;
+            /** @description Refused emails that can be sent again: confirmed back as they come. */
+            email_retry: {
+                revision: string;
+                count: number;
+            } | null;
             pause_reason: string | null;
             sent_at: string | null;
             completed_at: string | null;
@@ -15428,7 +15453,10 @@ export interface operations {
                             connected_at: string | null;
                             base_url: string;
                             webhook_configured: boolean;
+                            webhook_emails: string;
                             webhook_url: string;
+                            /** @description Email withdrawals of the CRM that Bridge does not have yet. */
+                            pending_opt_outs: number;
                         };
                     };
                 };
@@ -17230,6 +17258,7 @@ export interface operations {
                             status_at: string | null;
                             opens: number | null;
                             clicks: number | null;
+                            unsubscribed_at: string | null;
                             charged_cost: string | null;
                             error: string | null;
                             values: {
@@ -17445,6 +17474,57 @@ export interface operations {
             };
         };
     };
+    "campaign.retry": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path: {
+                /** @description The campaign ID */
+                campaign: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {unknown} */
+                    confirm: "yes" | "on" | "1" | 1 | "true" | true;
+                    revision: string;
+                    count: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CampaignResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "communications.bridgeWebhook": {
         parameters: {
             query?: never;
@@ -17595,7 +17675,10 @@ export interface operations {
                             connected_at: string | null;
                             base_url: string;
                             webhook_configured: boolean;
+                            webhook_emails: string;
                             webhook_url: string;
+                            /** @description Email withdrawals of the CRM that Bridge does not have yet. */
+                            pending_opt_outs: number;
                         };
                     };
                 };
@@ -17639,7 +17722,10 @@ export interface operations {
                             connected_at: string | null;
                             base_url: string;
                             webhook_configured: boolean;
+                            webhook_emails: string;
                             webhook_url: string;
+                            /** @description Email withdrawals of the CRM that Bridge does not have yet. */
+                            pending_opt_outs: number;
                         };
                     };
                 };

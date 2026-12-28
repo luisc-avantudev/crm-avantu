@@ -3,6 +3,8 @@
 namespace App\Domain\Communications\Http\Controllers;
 
 use App\Domain\Communications\Bridge\BridgeError;
+use App\Domain\Communications\Bridge\BridgeSettings;
+use App\Domain\Communications\Bridge\EmailOptOuts;
 use App\Domain\Communications\Campaigns\CampaignResults;
 use App\Domain\Communications\Campaigns\EmailHtml;
 use App\Domain\Communications\Campaigns\EmailTracking;
@@ -142,6 +144,10 @@ class CampaignController extends Controller
         if (! $campaign->editable() || $campaign->recipient_count === 0) {
             throw new BridgeError('Esta campaña ya se envió o no tiene destinatarios.', 409);
         }
+        $withdrawn = EmailOptOuts::withdrawnSince($campaign);
+        if ($withdrawn > 0) {
+            throw new BridgeError(($withdrawn === 1 ? 'Una persona de la lista retiró' : "{$withdrawn} personas de la lista retiraron").' su consentimiento después de crear la campaña. Edítala y guárdala de nuevo para sacarlas de la lista.', 409);
+        }
         $bridge = $save->bridge();
         $preview = $bridge->preview($campaign);
         if ($preview['email_audience_error'] !== null) {
@@ -188,6 +194,46 @@ class CampaignController extends Controller
     }
 
     /**
+     * Sends again the emails that were surely refused, never the accepted or uncertain
+     * ones. `revision` and `count` are the `email_retry` the person reviewed.
+     */
+    public function retry(Request $request, Campaign $campaign, SaveCampaign $save, TenantContext $context): JsonResponse
+    {
+        $this->guard(manage: true);
+        $data = $request->validate([
+            'confirm' => ['required', 'accepted'],
+            'revision' => ['required', 'string', 'regex:/^[0-9]+$/'],
+            'count' => ['required', 'integer', 'min:1'],
+        ]);
+        if ($campaign->channel !== 'email' || $campaign->sent_at === null) {
+            throw new BridgeError('Solo se pueden reintentar campañas de correo ya enviadas.', 409);
+        }
+        if (! CommunicationSettings::of($context->getOrFail())->live()) {
+            throw new BridgeError('El modo de prueba está activo o los envíos están apagados: no se reintenta. Cámbialo en Ajustes de envío.', 409);
+        }
+        // Bridge builds the retry, so it has to know who opted out before sending.
+        $settings = BridgeSettings::of($context->getOrFail());
+        if (EmailOptOuts::withdrawnSince($campaign) > 0) {
+            EmailOptOuts::register($settings);
+            if (EmailOptOuts::pending($settings) > 0) {
+                throw new BridgeError('Hay bajas de correo que Bridge todavía no registra, y el reintento podría escribirle a alguien que la pidió. Intenta de nuevo en unos minutos.', 409);
+            }
+        }
+        $bridge = $save->bridge();
+        try {
+            $bridge->retry($campaign, $data['revision'], (int) $data['count']);
+        } catch (BridgeError $error) {
+            if ($error->httpStatus !== 409) {
+                throw $error;
+            }
+            $bridge->refresh($campaign);
+            throw new BridgeError('Los rechazos cambiaron desde que abriste la campaña, o ya no se pueden reintentar. Revisa el número y confirma de nuevo.', 409, previous: $error);
+        }
+
+        return response()->json(['data' => new CampaignResource($campaign->refresh())]);
+    }
+
+    /**
      * How the messages went and whether recipients bought more than the control
      * group in the `days` after sending (default 14).
      */
@@ -223,6 +269,7 @@ class CampaignController extends Controller
                 'status_at' => $row->status_at?->toIso8601String(),
                 'opens' => $row->opens,
                 'clicks' => $row->clicks,
+                'unsubscribed_at' => $row->unsubscribed_at?->toIso8601String(),
                 'charged_cost' => $row->charged_cost,
                 'error' => $row->error,
                 'values' => $row->values,

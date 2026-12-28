@@ -5,7 +5,9 @@ namespace App\Domain\Communications\Http\Controllers;
 use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Bridge\BridgeWebhook;
+use App\Domain\Communications\Bridge\EmailOptOuts;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
+use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -27,7 +29,7 @@ class BridgeConnectionController extends Controller
 
         $tenant = $context->getOrFail();
 
-        return response()->json(['data' => [...BridgeSettings::of($tenant)->toPublicArray(), 'webhook_url' => BridgeWebhook::url($tenant)]]);
+        return response()->json(['data' => $this->present($tenant, BridgeSettings::of($tenant))]);
     }
 
     /**
@@ -39,7 +41,7 @@ class BridgeConnectionController extends Controller
         $this->guard(manage: true);
         $tenant = $context->getOrFail();
 
-        return response()->json(['data' => [...$webhook->register($tenant)->toPublicArray(), 'webhook_url' => BridgeWebhook::url($tenant)]]);
+        return response()->json(['data' => $this->present($tenant, $webhook->register($tenant))]);
     }
 
     /** Stops Bridge's notifications; results keep arriving with the periodic sync. */
@@ -48,7 +50,18 @@ class BridgeConnectionController extends Controller
         $this->guard(manage: true);
         $tenant = $context->getOrFail();
 
-        return response()->json(['data' => [...$webhook->unregister($tenant)->toPublicArray(), 'webhook_url' => BridgeWebhook::url($tenant)]]);
+        return response()->json(['data' => $this->present($tenant, $webhook->unregister($tenant))]);
+    }
+
+    /** @return array<string, mixed> */
+    private function present(Tenant $tenant, BridgeSettings $settings): array
+    {
+        return [
+            ...$settings->toPublicArray(),
+            'webhook_url' => BridgeWebhook::url($tenant),
+            // Email withdrawals of the CRM that Bridge does not have yet.
+            'pending_opt_outs' => EmailOptOuts::pending($settings),
+        ];
     }
 
     /** WhatsApp lines the saved key may use. */

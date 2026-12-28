@@ -197,6 +197,13 @@ final class BridgeCampaigns
         $this->refresh($campaign);
     }
 
+    /** Sends again the emails Bridge knows were refused. $retry is what the person confirmed: a 409 means it changed. */
+    public function retry(Campaign $campaign, string $revision, int $count): void
+    {
+        $this->client->post($this->path($campaign, '/retry'), ['confirm' => true, 'revision' => $revision, 'count' => $count]);
+        $this->refresh($campaign);
+    }
+
     /** Reads the campaign from Bridge and updates the local copy. */
     public function refresh(Campaign $campaign): void
     {
@@ -281,8 +288,18 @@ final class BridgeCampaigns
             'pause_reason' => is_string($item['pause_reason'] ?? null) ? mb_substr($item['pause_reason'], 0, 255) : null,
             // A webhook event may come without the delivery detail: what was known stays.
             'provider_error' => array_key_exists('provider_delivery', $item) ? self::providerError($item) : $campaign->provider_error,
+            'email_retry' => array_key_exists('retry', $item) ? self::emailRetry($item['retry']) : $campaign->email_retry,
             'last_synced_at' => now(),
         ])->save();
+    }
+
+    /** @return array{revision: string, count: int}|null the emails that can be sent again without duplicates */
+    private static function emailRetry(mixed $retry): ?array
+    {
+        $revision = is_array($retry) ? ($retry['revision'] ?? null) : null;
+        $count = is_array($retry) && is_numeric($retry['count'] ?? null) ? (int) $retry['count'] : 0;
+
+        return is_scalar($revision) && preg_match('/^[0-9]+$/', (string) $revision) === 1 && $count > 0 ? ['revision' => (string) $revision, 'count' => $count] : null;
     }
 
     /** @param array<mixed> $item */

@@ -45,6 +45,8 @@ class CampaignResource extends JsonResource
             'charged_cost' => $this->charged_cost,
             'currency' => $this->currency,
             'sms_budget' => $this->sms_budget,
+            // Refused emails that can be sent again: confirmed back as they come.
+            'email_retry' => $this->email_retry,
             'pause_reason' => $this->pause_reason,
             'sent_at' => $this->sent_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),

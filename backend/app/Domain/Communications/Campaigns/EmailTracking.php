@@ -88,7 +88,11 @@ final class EmailTracking
             // Through SMTP, Bridge can only measure HTML emails.
             'measurable' => $campaign->text_format === 'html' || $campaign->smtp_profile_id === null,
             'policy' => $campaign->tracking_policy,
-            'totals' => $campaign->tracking,
+            'totals' => $campaign->tracking === null ? null : [
+                ...$campaign->tracking,
+                // Opt-outs seen one by one count even when Bridge does not total them.
+                'unsubscribed' => $campaign->tracking['unsubscribed'] ?? ($campaign->recipients()->whereNotNull('unsubscribed_at')->count() ?: null),
+            ],
         ];
     }
 }

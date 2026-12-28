@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use Illuminate\Testing\TestResponse;
 
 const CAMPAIGN_BRIDGE = 'https://bridge.avantu.tech/api/v1';
 const CAMPAIGN_ID = '7d1f0c2a-3b4c-4d5e-8f90-1234567890ab';
@@ -62,7 +63,7 @@ function multipartField(HttpRequest $request, string $name): ?string
 function fakeCampaignBridge(object $test, array $extra = []): void
 {
     $test->down ??= false;
-    $item = fn () => ['id' => CAMPAIGN_ID, 'channel' => 'whatsapp', 'name' => 'Recompra diciembre', 'status' => $test->status, 'recipient_count' => 2, 'sent_count' => $test->status === 'sending' ? 1 : 0, 'failed_count' => 0];
+    $item = fn () => ['id' => CAMPAIGN_ID, 'channel' => 'whatsapp', 'name' => 'Recompra diciembre', 'status' => $test->status, 'recipient_count' => 2, 'sent_count' => $test->status === 'sending' ? 1 : 0, 'failed_count' => 0, 'retry' => $test->retry ?? null];
     Http::fake([
         ...$extra,
         CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/recipients/import' => function (HttpRequest $request) use ($test) {
@@ -433,10 +434,11 @@ it('registers the Bridge webhook and applies signed recipient events in order', 
     ]);
     ($this->api)()->postJson('/api/communications/bridge/webhook')->assertOk()
         ->assertJsonPath('data.webhook_configured', true)
+        ->assertJsonPath('data.webhook_emails', true)
         ->assertJsonPath('data.webhook_url', 'https://crm.example.com/api/webhooks/bridge/pets')
         ->assertJsonMissingPath('data.webhook_secret');
     Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/campaign-event-subscriptions')
-        && $request['url'] === 'https://crm.example.com/api/webhooks/bridge/pets' && $request['event_types'] === ['campaign.status', 'campaign.recipient.status']);
+        && $request['url'] === 'https://crm.example.com/api/webhooks/bridge/pets' && in_array('email.unsubscribed', $request['event_types'], true) && in_array('campaign.status', $request['event_types'], true) && $request['email_scope'] === 'both');
 
     $post = function (array $event, ?int $timestamp = null, string $secret = 'whsec_test') {
         $body = json_encode($event);
@@ -527,11 +529,13 @@ function trackedCampaign(object $test, array $overrides = []): int
     fakeCampaignBridge($test, [
         CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/preview*' => fn () => Http::response(['recipients' => 2, 'send_enabled' => true, 'revision' => '5',
             'tracking_revision' => $test->trackingRevision, 'tracking_policy' => $test->policy]),
+        CAMPAIGN_BRIDGE.'/email-marketing-exclusions' => fn () => Http::response(['ok' => true], $test->exclusions ?? 200),
+        CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/retry' => fn () => Http::response(['item' => ['id' => CAMPAIGN_ID, 'status' => 'dispatching']], $test->retryAnswer ?? 202),
         CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/tracking' => fn () => $test->tracking === null
             ? Http::response(['error' => ['message' => 'x']], 404) : Http::response(['item' => $test->tracking]),
         CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/recipients?*' => fn () => Http::response(['page' => 1, 'pages' => 1, 'items' => [
             ['id' => '11111111-1111-4111-8111-111111111111', 'email' => 'ana@example.com', 'status' => 'sent',
-                'tracking' => ['opens' => 3, 'clicks' => 2, 'first_open_at' => now()->toIso8601String(), 'last_open_at' => now()->toIso8601String(), 'unsubscribed' => false]],
+                'tracking' => ['opens' => 3, 'clicks' => 2, 'first_open_at' => now()->toIso8601String(), 'last_open_at' => now()->toIso8601String(), 'unsubscribed' => $test->unsubscribed ?? false]],
             ['id' => '22222222-2222-4222-8222-222222222222', 'email' => 'beto@example.com', 'status' => 'sent', 'tracking' => null],
         ]]),
     ]);
@@ -746,4 +750,146 @@ it('keeps why Mailrelay stopped a campaign, and only resumes SMS', function () {
     ($this->api)()->postJson("/api/communications/campaigns/{$id}/resume", ['confirm' => true])->assertConflict();
     $this->item = ['id' => CAMPAIGN_ID, 'status' => 'scheduled'];
     ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertJsonPath('data.status', 'scheduled')->assertJsonPath('data.editable', false);
+});
+
+/** A signed event from Bridge, as it calls the webhook of the company. */
+function bridgeEvent(object $test, array $event): TestResponse
+{
+    $tenant = $test->tenant->refresh();
+    BridgeSettings::save($tenant, new BridgeSettings('ah_live_test_key_9999', null, 'whsec_test', null, true));
+    $body = json_encode(['id' => '1', 'channel' => 'email', 'data' => [], 'occurred_at' => now()->toIso8601String(), ...$event]);
+
+    return $test->call('POST', '/api/webhooks/bridge/pets', [], [], [], [
+        'HTTP_X_AVANTU_TIMESTAMP' => (string) time(),
+        'HTTP_X_AVANTU_SIGNATURE' => 'sha256='.hash_hmac('sha256', time().'.'.$body, 'whsec_test'),
+        'CONTENT_TYPE' => 'application/json',
+    ], $body);
+}
+
+function emailConsent(object $test, string $name): ContactCommunicationPreference
+{
+    return asTenant($test->tenant, fn () => ContactCommunicationPreference::query()->where('channel', 'email')
+        ->whereHas('contact', fn ($contact) => $contact->where('first_name', $name))->firstOrFail());
+}
+
+function sentEmailCampaign(object $test): int
+{
+    $id = trackedCampaign($test);
+    goLiveForCampaigns($test);
+    ($test->api)()->postJson("/api/communications/campaigns/{$id}/send", ['confirm' => true, 'name' => 'Boletín'])->assertOk();
+
+    return $id;
+}
+
+it('withdraws the consent of who unsubscribes from a campaign, once, and leaves them out of the next one', function () {
+    $this->unsubscribed = true;
+    $id = sentEmailCampaign($this);
+    // Somebody else uses the same address, written another way.
+    asTenant($this->tenant, fn () => Contact::query()->where('first_name', 'Beto')->update(['email' => ' ANA@example.com ']));
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertOk();
+
+    foreach (['Ana', 'Beto'] as $name) {
+        expect(emailConsent($this, $name))->consent_status->toBe('withdrawn')->is_allowed->toBeFalse()->consent_source->toBe('Baja desde un correo');
+    }
+    expect(($this->api)()->getJson("/api/communications/campaigns/{$id}/recipients")->json('data.0.unsubscribed_at'))->not->toBeNull()
+        ->and(asTenant($this->tenant, fn () => AccountActivity::query()->where('title', 'Ya no recibe correos')->count()))->toBe(2)
+        // The other channels stay.
+        ->and(asTenant($this->tenant, fn () => ContactCommunicationPreference::query()->where('channel', 'whatsapp')->where('is_allowed', true)->count()))->toBe(2);
+    ($this->api)()->postJson('/api/communications/campaigns', ['name' => 'Otro', 'channel' => 'email', 'smtp_profile_id' => '10000000-0000-4000-8000-000000000001',
+        'subject' => 'Hola', 'text' => 'Hola', 'audience' => ['holdout_percent' => 0]])->assertUnprocessable();
+
+    // She consents again: the old opt-out, still in Bridge's results, does not take it away.
+    $ana = emailConsent($this, 'Ana');
+    asTenant($this->tenant, fn () => $ana->update(['consent_status' => 'granted', 'is_allowed' => true]));
+    Artisan::call('tenants:run', ['artisan_command' => 'campaigns:sync']);
+    expect(emailConsent($this, 'Ana')->consent_status)->toBe('granted');
+});
+
+it('applies opt-outs and spam reports as soon as Bridge notifies them', function () {
+    sentEmailCampaign($this);
+    $event = fn (string $type, string $recipient) => bridgeEvent($this, ['type' => $type, 'campaign_id' => CAMPAIGN_ID, 'recipient_id' => null, 'data' => ['email' => $recipient]]);
+
+    $event('email.unsubscribed', 'ana@example.com')->assertOk()->assertJsonPath('applied', 1);
+    $event('email.unsubscribed', 'ana@example.com')->assertOk()->assertJsonPath('applied', 0);
+    $event('email.spam_reported', 'beto@example.com')->assertOk()->assertJsonPath('applied', 1);
+    expect(emailConsent($this, 'Ana')->consent_source)->toBe('Baja desde un correo')
+        ->and(emailConsent($this, 'Beto')->consent_source)->toBe('Marcó un correo como spam');
+
+    // Opens are read again from Bridge in the next sync, without waiting an hour.
+    $campaign = fn () => asTenant($this->tenant, fn () => Campaign::query()->firstOrFail());
+    Artisan::call('tenants:run', ['artisan_command' => 'campaigns:sync']);
+    expect($campaign()->tracking_checked_at)->not->toBeNull();
+    $event('email.opened', 'ana@example.com')->assertOk();
+    expect($campaign()->tracking_checked_at)->toBeNull();
+});
+
+it('registers in Bridge each withdrawal of the CRM once, and tries again the ones it refused', function () {
+    $this->answer = 403;
+    fakeCampaignBridge($this, [CAMPAIGN_BRIDGE.'/email-marketing-exclusions' => fn () => Http::response(['ok' => true], $this->answer)]);
+    $run = fn () => Artisan::call('tenants:run', ['artisan_command' => 'communications:bridge-sync']);
+    $sent = fn () => Http::recorded(fn (HttpRequest $request) => str_ends_with($request->url(), '/email-marketing-exclusions'))->map(fn (array $pair) => $pair[0]['email'])->all();
+    $pending = fn () => ($this->api)()->getJson('/api/communications/bridge')->assertOk()->json('data.pending_opt_outs');
+    $run();
+    expect($sent())->toBe([]);
+
+    $ana = emailConsent($this, 'Ana');
+    ($this->api)()->putJson("/api/accounts/{$ana->account_id}/contacts/{$ana->contact_id}/preferences", ['channels' => ['email', 'whatsapp'], 'consent_status' => 'withdrawn'])->assertOk();
+    $run();
+    expect($sent())->toBe(['ana@example.com'])->and($pending())->toBe(1);
+
+    $this->answer = 200;
+    $run();
+    $run();
+    expect($sent())->toBe(['ana@example.com', 'ana@example.com'])->and($pending())->toBe(0);
+
+    // A new address or a new Bridge key has to be registered too.
+    asTenant($this->tenant, fn () => Contact::query()->whereKey($ana->contact_id)->update(['email' => 'nueva@example.com']));
+    $run();
+    BridgeSettings::save($this->tenant->refresh(), new BridgeSettings('ah_live_other_key_1111', null));
+    $run();
+    expect(array_slice($sent(), 2))->toBe(['nueva@example.com', 'nueva@example.com']);
+});
+
+it('does not send to who withdrew the consent after the list was built', function () {
+    $id = trackedCampaign($this);
+    goLiveForCampaigns($this);
+    $ana = emailConsent($this, 'Ana');
+    asTenant($this->tenant, fn () => $ana->update(['consent_status' => 'withdrawn', 'is_allowed' => false]));
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/send", ['confirm' => true, 'name' => 'Boletín'])->assertStatus(409)
+        ->assertJsonPath('message', fn (string $message) => str_contains($message, 'retiró su consentimiento'));
+    Http::assertNotSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/send'));
+});
+
+it('sends again only the refused emails Bridge offers, as they were reviewed', function () {
+    $id = sentEmailCampaign($this);
+    $this->retry = ['revision' => '12345', 'count' => 3, 'previous_retries' => 0];
+    $body = ['confirm' => true, 'revision' => '12345', 'count' => 3];
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertOk()->assertJsonPath('data.email_retry', ['count' => 3, 'revision' => '12345']);
+    actingInTenant(memberOf($this->tenant), $this->tenant)->postJson("/api/communications/campaigns/{$id}/retry", $body)->assertForbidden();
+
+    // Somebody withdrew meanwhile and Bridge does not know yet: nothing is sent.
+    $beto = emailConsent($this, 'Beto');
+    asTenant($this->tenant, fn () => $beto->update(['consent_status' => 'withdrawn', 'is_allowed' => false]));
+    $this->exclusions = 403;
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/retry", $body)->assertStatus(409);
+    Http::assertNotSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/retry'));
+    $this->exclusions = 200;
+
+    $this->retryAnswer = 409;
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/retry", $body)->assertStatus(409)
+        ->assertJsonPath('message', fn (string $message) => str_contains($message, 'rechazos cambiaron'));
+
+    $this->retryAnswer = 202;
+    $this->retry = null;
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/retry", $body)->assertOk()->assertJsonPath('data.email_retry', null);
+    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/retry') && $request->data() === $body);
+});
+
+it('still notifies campaigns when the key may not read the email events', function () {
+    config(['app.url' => 'https://crm.example.com']);
+    Http::fake([CAMPAIGN_BRIDGE.'/campaign-event-subscriptions' => fn (HttpRequest $request) => isset($request['email_scope'])
+        ? Http::response(['error' => ['message' => 'x']], 403)
+        : Http::response(['item' => ['id' => 'bbbbbbbb-0000-4000-8000-000000000001'], 'secret' => 'whsec_test'], 201)]);
+    ($this->api)()->postJson('/api/communications/bridge/webhook')->assertOk()
+        ->assertJsonPath('data.webhook_configured', true)->assertJsonPath('data.webhook_emails', false);
 });

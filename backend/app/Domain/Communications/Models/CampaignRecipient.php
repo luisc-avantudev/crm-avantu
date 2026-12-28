@@ -30,16 +30,17 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $read_at
  * @property int|null $opens times the email was opened, automatic ones included; null when not measured
  * @property int|null $clicks
+ * @property Carbon|null $unsubscribed_at when the person unsubscribed from this email
  */
 class CampaignRecipient extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['campaign_id', 'account_id', 'contact_id', 'address', 'is_holdout', 'row_number', 'bridge_recipient_id', 'status', 'provider_status', 'error', 'charged_cost', 'values', 'status_at', 'delivered_at', 'read_at', 'opens', 'clicks'];
+    protected $fillable = ['campaign_id', 'account_id', 'contact_id', 'address', 'is_holdout', 'row_number', 'bridge_recipient_id', 'status', 'provider_status', 'error', 'charged_cost', 'values', 'status_at', 'delivered_at', 'read_at', 'opens', 'clicks', 'unsubscribed_at'];
 
     protected function casts(): array
     {
-        return ['is_holdout' => 'boolean', 'row_number' => 'integer', 'values' => 'array', 'status_at' => 'datetime', 'delivered_at' => 'datetime', 'read_at' => 'datetime', 'opens' => 'integer', 'clicks' => 'integer'];
+        return ['is_holdout' => 'boolean', 'row_number' => 'integer', 'values' => 'array', 'status_at' => 'datetime', 'delivered_at' => 'datetime', 'read_at' => 'datetime', 'opens' => 'integer', 'clicks' => 'integer', 'unsubscribed_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Campaign, $this> */

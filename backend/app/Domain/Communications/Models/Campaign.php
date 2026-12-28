@@ -47,6 +47,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $message_template_id CRM template (email or SMS) the text was copied from
  * @property array{opens: bool, clicks: bool, window_days: int, revision: int}|null $tracking_policy what Bridge measures in this email
  * @property array<string, int|string|null>|null $tracking opens and clicks totals (EmailTracking::totals)
+ * @property array{revision: string, count: int}|null $email_retry refused emails Bridge can send again
  * @property Carbon|null $tracking_checked_at last time Bridge was asked for them
  * @property int|null $created_by
  * @property int|null $sent_by
@@ -76,7 +77,7 @@ class Campaign extends Model
         'smtp_profile_id', 'email_provider_profile_id', 'email_audience_id', 'email_audience_name', 'provider_error', 'subject', 'text', 'text_format', 'html', 'audience_filters', 'holdout_percent', 'recipient_count', 'holdout_count',
         'excluded_count', 'sent_count', 'failed_count', 'estimated_cost', 'charged_cost', 'currency', 'sms_budget', 'pause_reason',
         'csv_path', 'form_id', 'message_template_id', 'created_by', 'sent_by', 'sent_at', 'completed_at', 'last_synced_at', 'recipients_synced_at',
-        'tracking_policy', 'tracking', 'tracking_checked_at',
+        'tracking_policy', 'tracking', 'tracking_checked_at', 'email_retry',
     ];
 
     protected function casts(): array
@@ -85,6 +86,7 @@ class Campaign extends Model
             'audience_filters' => 'array',
             'tracking_policy' => 'array',
             'tracking' => 'array',
+            'email_retry' => 'array',
             'tracking_checked_at' => 'datetime',
             'email_audience_id' => 'integer',
             'holdout_percent' => 'integer',

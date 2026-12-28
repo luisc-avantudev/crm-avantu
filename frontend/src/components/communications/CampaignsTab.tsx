@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Ban, BarChart3, Download, Megaphone, Pencil, Play, Plus, RefreshCw, Send } from "lucide-react";
+import { ArrowLeft, Ban, BarChart3, Download, Megaphone, Pencil, Play, Plus, RefreshCw, RotateCcw, Send } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -67,6 +67,8 @@ type Campaign = {
   currency: string | null;
   sms_budget: string | null;
   pause_reason: string | null;
+  /** Refused emails Bridge can send again without duplicates; confirmed back as they come. */
+  email_retry: { revision: string; count: number } | null;
   sent_at: string | null;
   last_synced_at: string | null;
   created_at: string | null;
@@ -100,6 +102,7 @@ type Recipient = {
   /** Email opens and clicks; null when not measured. */
   opens: number | null;
   clicks: number | null;
+  unsubscribed_at: string | null;
   values: Record<string, string>;
 };
 type Group = { accounts: number; buyers: number; orders: number; revenue: number; rate: number };
@@ -1341,7 +1344,7 @@ function CampaignDetail({
   const [holdout, setHoldout] = useState(false);
   const [synced, setSynced] = useState(0);
   const [error, setError] = useState("");
-  const [confirming, setConfirming] = useState<"send" | "resume" | null>(null);
+  const [confirming, setConfirming] = useState<"send" | "resume" | "retry" | null>(null);
   const [typed, setTyped] = useState("");
   const [budget, setBudget] = useState("");
   const action = useAction();
@@ -1459,6 +1462,19 @@ function CampaignDetail({
           Reanudar
         </button>
       )}
+      {canManage && campaign.email_retry && (
+        <button
+          type="button"
+          className="btn-secondary px-3 py-1.5"
+          onClick={() => {
+            showView("resumen");
+            setConfirming("retry");
+          }}
+        >
+          <RotateCcw className="size-4" aria-hidden="true" />
+          Reintentar rechazados ({campaign.email_retry.count.toLocaleString("es-CO")})
+        </button>
+      )}
       {canManage && campaign.editable && (
         <>
           <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => onEdit(campaign)}>
@@ -1536,7 +1552,9 @@ function CampaignDetail({
                 <p className="font-medium text-ink">
                   {confirming === "send"
                     ? `Vas a enviar "${campaign.name}" a ${campaign.email_provider_profile_id && !preview?.email_audience ? "máximo " : ""}${(preview?.email_audience?.eligible ?? campaign.recipient_count).toLocaleString("es-CO")} personas. No se puede deshacer.`
-                    : "Vas a reanudar el envío de los SMS pendientes."}
+                    : confirming === "retry"
+                      ? `Vas a enviar de nuevo ${campaign.email_retry?.count === 1 ? "1 correo que fue rechazado" : `${(campaign.email_retry?.count ?? 0).toLocaleString("es-CO")} correos que fueron rechazados`}. Corrige antes la causa del rechazo. Los que salieron o quedaron en duda no se repiten.`
+                      : "Vas a reanudar el envío de los SMS pendientes."}
                 </p>
                 {confirming === "send" && preview?.email_audience && preview.email_audience.excluded > 0 && (
                   <p className="text-ink">{audienceSummary(preview.email_audience)}</p>
@@ -1575,7 +1593,9 @@ function CampaignDetail({
                     pending={action.pending}
                     pendingLabel="Enviando…"
                     disabled={
-                      (confirming === "send" && typed !== campaign.name) || (campaign.channel === "sms" && budget.trim() === "")
+                      (confirming === "send" && typed !== campaign.name) ||
+                      (confirming === "retry" && !campaign.email_retry) ||
+                      (campaign.channel === "sms" && budget.trim() === "")
                     }
                     icon={<Send className="size-4" aria-hidden="true" />}
                     onClick={() =>
@@ -1592,10 +1612,16 @@ function CampaignDetail({
                             },
                             "Bridge recibió la campaña para enviar.",
                           )
-                        : post("resume", { confirm: true, ...(budget ? { budget } : {}) }, "Envío reanudado."))
+                        : confirming === "retry"
+                          ? post(
+                              "retry",
+                              { confirm: true, ...campaign.email_retry },
+                              "Bridge recibió los correos para reintentar.",
+                            )
+                          : post("resume", { confirm: true, ...(budget ? { budget } : {}) }, "Envío reanudado."))
                     }
                   >
-                    {confirming === "send" ? "Enviar ahora" : "Reanudar"}
+                    {confirming === "send" ? "Enviar ahora" : confirming === "retry" ? "Reintentar" : "Reanudar"}
                   </ActionButton>
                 </div>
               </div>
@@ -1708,6 +1734,7 @@ function CampaignDetail({
                                       .join(" · ")}
                                   </p>
                                 )}
+                                {row.unsubscribed_at && <p className="mt-1 text-xs text-red-700">Se dio de baja</p>}
                                 {row.error && <p className="mt-1 text-xs text-red-700">{row.error}</p>}
                                 {row.status_at && <p className="text-xs text-muted">{formatDateTime(row.status_at, tenant)}</p>}
                               </td>
