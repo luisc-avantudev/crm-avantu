@@ -211,7 +211,7 @@ final class BridgeCampaigns
     }
 
     /**
-     * Reads every recipient's result from Bridge (up to 2,000) and writes it on the
+     * Reads every recipient's result from Bridge and writes it on the
      * local copy and the customers' timelines. Returns how many changed.
      */
     public function syncRecipients(Campaign $campaign, RecipientStatus $status = new RecipientStatus): int
@@ -221,7 +221,8 @@ final class BridgeCampaigns
         $byId = $locals->filter(fn (CampaignRecipient $recipient) => $recipient->bridge_recipient_id !== null)->keyBy('bridge_recipient_id');
         $byAddress = $locals->keyBy(fn (CampaignRecipient $recipient) => RecipientStatus::addressKey($recipient->address) ?? '');
         $changed = 0;
-        for ($page = 1; $page <= 10; $page++) {
+        $lastPage = (int) ceil(max($campaign->recipient_count, $locals->count()) / 200) + 1;
+        for ($page = 1; $page <= $lastPage; $page++) {
             $json = $this->client->get($path, ['page' => $page, 'per_page' => 200, 'include_tracking' => $campaign->channel === 'email' ? 'true' : null]);
             foreach ((array) ($json['items'] ?? []) as $item) {
                 if (! is_array($item)) {

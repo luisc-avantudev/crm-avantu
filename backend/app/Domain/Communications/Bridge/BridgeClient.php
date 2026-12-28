@@ -25,7 +25,14 @@ final class BridgeClient
         private readonly string $apiKey,
         private readonly string $baseUrl,
         private readonly int $timeout = 20,
+        private readonly bool $retries = true,
     ) {}
+
+    /** The same connection with one short try, for data the CRM can do without. */
+    public function once(int $timeout): self
+    {
+        return new self($this->apiKey, $this->baseUrl, $timeout, false);
+    }
 
     public static function forKey(string $apiKey): self
     {
@@ -128,8 +135,8 @@ final class BridgeClient
      */
     private function request(string $method, string $path, array $options): array
     {
-        $retries = $method === 'GET' ? self::BACKOFF : [];
-        $throttles = self::BACKOFF;
+        $retries = $this->retries && $method === 'GET' ? self::BACKOFF : [];
+        $throttles = $this->retries ? self::BACKOFF : [];
         while (true) {
             try {
                 $response = Http::withToken($this->apiKey)->acceptJson()->timeout($this->timeout)

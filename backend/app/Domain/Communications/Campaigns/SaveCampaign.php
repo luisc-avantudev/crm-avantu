@@ -25,14 +25,12 @@ use Throwable;
  */
 final class SaveCampaign
 {
-    /** Recipients Bridge imports per campaign by default. */
-    public const BRIDGE_LIMIT = 1000;
-
     public function __construct(
         private readonly TenantContext $context,
         private readonly BuildAudience $audience,
         private readonly AudienceCsv $csv,
         private readonly AudienceValues $values,
+        private readonly RecipientLimit $limit,
     ) {}
 
     /**
@@ -59,13 +57,14 @@ final class SaveCampaign
         $filters = AudienceFilters::fromArray([...$audience, 'channel' => $campaign->channel, 'holdout_seed' => 'campaign:'.$campaign->id]);
         $result = $this->audience->handle($filters);
         $total = count($result->recipients);
-        if ($total === 0 || $total > self::BRIDGE_LIMIT) {
+        $limit = $total === 0 ? 0 : $this->limit->get();
+        if ($total === 0 || $total > $limit) {
             if ($isNew) {
                 $campaign->delete();
             }
             throw ValidationException::withMessages(['audience' => $total === 0
                 ? 'La población no tiene destinatarios con consentimiento y dato válido para este canal.'
-                : 'Bridge acepta hasta '.number_format(self::BRIDGE_LIMIT, 0, ',', '.').' destinatarios por campaña y la población tiene '.number_format($total, 0, ',', '.').'. Ajusta los filtros o divide la campaña.']);
+                : 'Bridge acepta hasta '.number_format($limit, 0, ',', '.').' destinatarios por campaña y la población tiene '.number_format($total, 0, ',', '.').'. Ajusta los filtros o divide la campaña.']);
         }
 
         try {
