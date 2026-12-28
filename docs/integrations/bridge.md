@@ -26,13 +26,24 @@ El plan completo, por fases, está en el documento "Plan: campañas en el CRM co
 
 Cada empresa elige su canal de correo preferido y un remitente por defecto en Comunicaciones → Configuración → Bridge y remitentes. Se guarda en `tenants.settings.email` (`provider`: `smtp` o `mailrelay`, y `profile_id`); sin elección es SMTP. Lo lee `EmailChannel`.
 
-- **Fase actual:** se guarda la preferencia y se administra la cuenta de Mailrelay. Las campañas siguen saliendo por SMTP; una campaña nueva empieza con el remitente SMTP por defecto.
+- Es solo el punto de partida: una campaña nueva empieza con ese remitente y cada campaña guarda el suyo, así que cambiar la preferencia no altera las campañas existentes. Los correos de los recorridos todavía salen por el gateway genérico.
 - Al guardar, el CRM comprueba en Bridge que el remitente exista en ese canal, esté activo y, en Mailrelay, tenga habilitadas las campañas. Mailrelay exige elegir una cuenta.
 - Si se cambia o se quita la clave de Bridge, se olvida el remitente por defecto (pertenece a esa clave) y se conserva el canal.
 - **Cuenta de Mailrelay** (`/email-profiles` de Bridge): dominio `*.ipzmarketing.com`, API key y remitente. La API key va directo a Bridge y nunca queda en el CRM ni vuelve al navegador; al editar, vacía conserva la guardada. El dominio no se puede cambiar. No hay `DELETE`: se desactiva con `active: false`.
 - Verificar responde de inmediato en `verification` (`key`, `marketing`, `transactional`, `send_permission`). Bridge no documenta sus valores: los conocidos se traducen y los demás se muestran tal cual. No garantiza el permiso de envío ni el cupo del plan.
 - La clave de Bridge de la empresa necesita `email-profiles:read`, `email-profiles:write` y, para ver los grupos, `campaigns:write`. Si falta alguno, la pantalla lo dice y los remitentes SMTP siguen funcionando.
-- En Mailrelay una campaña solo llega a contactos activos del grupo elegido, y solo admite `{{nombre}}` y `{{correo}}`.
+
+### Campañas por Mailrelay
+
+En el paso Contenido de una campaña de correo, el remitente puede ser uno SMTP o una cuenta de Mailrelay activa y con campañas habilitadas. Con Mailrelay se elige además el grupo de contactos.
+
+- **Qué se envía a Bridge:** `email_provider_profile_id` y `email_audience_id` en lugar de `smtp_profile_id`, nunca los dos. El CRM los guarda en la campaña junto con el nombre del grupo (`email_audience_name`).
+- **Quién la recibe:** el CRM sube la población como siempre y Bridge la cruza con el grupo. Solo entran quienes ya estén activos en él. La vista previa trae cuántos entran y cuántos quedan por fuera (`email_audience`), o por qué no se pudo revisar (`email_audience_error`); se ve en el detalle y al confirmar. Si no entra nadie o no se pudo revisar, no se envía.
+- **El CRM no agrega contactos al grupo:** Bridge no tiene una ruta para eso. Se cargan en Mailrelay.
+- **Variables:** solo `{{nombre}}` y `{{correo}}` (este sale de la columna `email` del archivo). No admite formularios con enlace personal.
+- **Imágenes:** Mailrelay las pide en una dirección HTTPS. La campaña las conserva incrustadas, para poder cambiar de remitente, y al enviarlas a Bridge `HostedImages` las guarda en el disco de la empresa (`email-images/`, con el hash del contenido como nombre) y las reemplaza por `{APP_URL}/api/email-images/{empresa}/{archivo}`. Esa ruta es pública y sin límite por IP, porque la piden los programas de correo. No se borran: los correos ya entregados las siguen pidiendo. Necesita `APP_URL` público con HTTPS; en local, una campaña de Mailrelay con imágenes se rechaza con un mensaje.
+- **Cuenta en revisión:** Bridge pausa la campaña con `MAILRELAY_ACCOUNT_UNDER_REVIEW` y no reintenta. La pantalla lo explica. Lo que respondió Mailrelay (`provider_delivery.error`) queda en `campaigns.provider_error`.
+- **Por confirmar con una cuenta real:** qué estado reciben los destinatarios excluidos. Mientras tanto cuentan como destinatarios en los resultados.
 
 ### Seguimiento de aperturas y clics
 
@@ -178,7 +189,7 @@ Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, esta
 - Correo con diseño visual (`text_format: html`, ver abajo) o en texto plano (`plain`). SMS hasta 160 caracteres; la pantalla avisa si hay tildes u otros símbolos que el operador cobra como Unicode.
 - Enviar exige escribir el nombre de la campaña, el permiso de gestión y que la empresa no esté en modo de prueba con los envíos encendidos. En modo de prueba nunca se llama a `send`.
 - Activar los envíos (Ajustes de envío) ya no exige el gateway de mensajes si la empresa está conectada con Bridge.
-- Solo se editan campañas en borrador o lista. Cancelar aplica a campañas listas, enviándose o pausadas; reanudar, a SMS pausados (con nuevo presupuesto opcional).
+- Solo se editan campañas en borrador o lista. Cancelar aplica a campañas listas, programadas (solo desde Bridge), enviándose o pausadas; reanudar, a SMS pausados (con nuevo presupuesto opcional).
 - Al abrir una campaña que Bridge todavía mueve, el CRM la consulta y actualiza la copia local; si Bridge no responde, muestra la copia con la hora de la última sincronización.
 
 ### Endpoints del CRM
@@ -195,6 +206,7 @@ Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, esta
 | POST | `/api/communications/campaigns/{id}/send` (`confirm`, `name`, `budget` en SMS, `tracking_revision` en correo) | gestionar cuentas |
 | POST | `/api/communications/campaigns/{id}/cancel` | gestionar cuentas |
 | POST | `/api/communications/campaigns/{id}/resume` | gestionar cuentas |
+| GET | `/api/email-images/{empresa}/{archivo}` (imágenes de los correos por Mailrelay) | público |
 
 ## Fase 5: resultados y trazabilidad (construida)
 
@@ -240,12 +252,12 @@ Cada destinatario guarda además `delivered_at` y `read_at`: la primera vez que 
 Bridge acepta desde el 16 de diciembre de 2026 correos con `text_format: "html"` y el campo `html`. En el paso Contenido de una campaña de correo se elige **Diseño visual** (por defecto) o **Texto plano**.
 
 - **Editor** (`frontend/src/components/communications/EmailEditor.tsx`, TipTap): títulos, negrita, cursiva, subrayado, color de texto y de fondo, alineación, listas, línea separadora, enlaces HTTPS, tablas e imágenes subidas desde el equipo. Las variables (`{{nombre}}`, etc.) se insertan con botones; Bridge solo las reemplaza en el asunto y en el texto visible, no dentro de enlaces.
-- **Imágenes**: van incrustadas en el HTML como data URI (Bridge no descarga imágenes de internet). El navegador reduce las que pasan de 300 KB (JPEG, máximo 1.200 px de ancho) para que quepan varias.
+- **Imágenes**: van incrustadas en el HTML como data URI (Bridge no descarga imágenes de internet; por Mailrelay se publican, ver Campañas por Mailrelay). El navegador reduce las que pasan de 300 KB (JPEG, máximo 1.200 px de ancho) para que quepan varias.
 - **Límites de Bridge** (validados en el navegador y en `EmailHtml` del backend): 60.000 bytes de marcado sin contar imágenes, máximo 5 imágenes PNG, JPEG o WebP, 400 KB cada una y 960 KB en total. Un 413 de Bridge se muestra como "contenido demasiado grande".
 - **Texto plano alternativo**: opcional. Si se deja vacío, Bridge lo genera desde el HTML.
 - **Revisión**: el botón "Ver cómo queda en Bridge" llama `POST /api/communications/campaigns/email-content`, que reenvía a `POST /campaigns/email-content/preview` de Bridge (no crea nada) y muestra el HTML limpio en un marco aislado (`sandbox`), con las imágenes `cid:` resueltas y el número de imágenes descartadas.
 - **Detalle de la campaña**: muestra el correo de ejemplo que arma Bridge con el primer destinatario (`sample.html` y `email_images` de la vista previa) o, si no hay vista previa, el diseño guardado.
-- **Almacenamiento**: `campaigns.html` (longText) guarda el diseño con sus imágenes; solo se devuelve al consultar una campaña, no en el listado. El CRM siempre envía a Bridge el HTML con data URI (los `cid:` de la limpieza solo valen para el mismo borrador).
+- **Almacenamiento**: `campaigns.html` (longText) guarda el diseño con sus imágenes; solo se devuelve al consultar una campaña, no en el listado. Por SMTP, el CRM siempre envía a Bridge el HTML con data URI (los `cid:` de la limpieza solo valen para el mismo borrador).
 
 ## Fase 6: recordatorios de WhatsApp por Bridge (construida)
 

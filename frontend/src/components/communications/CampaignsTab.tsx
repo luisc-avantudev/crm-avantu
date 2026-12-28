@@ -17,9 +17,19 @@ import { Tabs } from "@/components/ui/Tabs";
 import { Select } from "@/components/ui/Select";
 import { ApiError, downloadApi, errorMessage, requestApi } from "@/lib/api/client";
 import { type CatalogVariable, toCampaignVariables } from "@/lib/campaignVariables";
-import type { EmailChannel } from "@/lib/emailChannel";
+import { type EmailChannel, type SenderProfile, usableSenders } from "@/lib/emailChannel";
 import { type CampaignTracking, missingReason, policySummary, type TrackingPolicy } from "@/lib/emailTracking";
 import { formatDateTime } from "@/lib/format";
+import {
+  audienceSummary,
+  type EmailAudience,
+  MAILRELAY_VARIABLES,
+  type MailrelayGroup,
+  parseSender,
+  pauseReason,
+  senderFields,
+  senderValue,
+} from "@/lib/mailrelayCampaign";
 import { useAction } from "@/lib/useAction";
 
 type Channel = "whatsapp" | "email" | "sms";
@@ -33,6 +43,11 @@ type Campaign = {
   template_id: string | null;
   template_name: string | null;
   smtp_profile_id: string | null;
+  /** Email sent through Mailrelay instead of SMTP: the account and the group it goes to. */
+  email_provider_profile_id: string | null;
+  email_audience_id: number | null;
+  email_audience_name: string | null;
+  provider_error: string | null;
   subject: string | null;
   text: string | null;
   text_format: "plain" | "html" | null;
@@ -67,6 +82,9 @@ type Preview = {
   /** Email: sent back when confirming, so Bridge refuses if the tracking changed after the review. */
   tracking_revision: number | null;
   tracking_policy: TrackingPolicy | null;
+  /** Mailrelay: the recipients checked against the group, or why they could not be. */
+  email_audience: EmailAudience | null;
+  email_audience_error: string | null;
 };
 type EmailImage = { cid: string; content_type: string; data: string };
 type Recipient = {
@@ -120,6 +138,11 @@ const STATUS: Record<string, { label: string; tone: string; help: string }> = {
     help: "Creada en Bridge con sus destinatarios; todavía se puede editar.",
   },
   ready: { label: "Lista", tone: "bg-brand-50 text-brand-800", help: "Bridge la validó y está lista para enviar." },
+  scheduled: {
+    label: "Programada",
+    tone: "bg-brand-50 text-brand-800",
+    help: "Programada desde Bridge: saldrá en la fecha elegida allí.",
+  },
   dispatching: { label: "Preparando", tone: "bg-brand-50 text-brand-800", help: "Bridge está preparando el envío." },
   sending: { label: "Enviando", tone: "bg-amber-50 text-amber-800", help: "Bridge está entregando los mensajes." },
   completed: { label: "Completada", tone: "bg-emerald-50 text-emerald-700", help: "Bridge terminó de enviar." },
@@ -128,7 +151,7 @@ const STATUS: Record<string, { label: string; tone: string; help: string }> = {
   paused: {
     label: "Pausada",
     tone: "bg-amber-50 text-amber-800",
-    help: "SMS pausado, por ejemplo al agotar el presupuesto. Se puede reanudar.",
+    help: "Detenida antes de terminar, por ejemplo al agotar el presupuesto de SMS. Al abrirla se ve el motivo.",
   },
 };
 /** Values the CRM sends with each recipient; the message variables must use these names. */
@@ -162,7 +185,10 @@ type Draft = {
   phone_number_id: string;
   template_id: string;
   template_name: string;
-  smtp_profile_id: string;
+  /** Email: `smtp:<id>` or `mailrelay:<id>` ("" = not chosen). */
+  sender: string;
+  /** Mailrelay only: the contact group the email goes to. */
+  group: MailrelayGroup | null;
   subject: string;
   text: string;
   /** Email only: designed in the visual editor (html) or plain text. */
@@ -182,7 +208,8 @@ const emptyDraft = (): Draft => ({
   phone_number_id: "",
   template_id: "",
   template_name: "",
-  smtp_profile_id: "",
+  sender: "",
+  group: null,
   subject: "",
   text: "",
   format: "html",
@@ -623,9 +650,16 @@ export function CampaignsTab({ canManage }: { canManage: boolean }) {
  * The visual editor of an email campaign, Bridge's cleaned-up preview of it and
  * the optional plain-text version for mail clients that do not show HTML.
  */
-function EmailDesign({ draft, update }: { draft: Draft; update: (patch: Partial<Draft>) => void }) {
-  const base = useCampaignVariables();
-  const VARIABLES = draft.form_id ? [...base, "enlace"] : base;
+function EmailDesign({
+  draft,
+  variables,
+  update,
+}: {
+  draft: Draft;
+  variables: string[];
+  update: (patch: Partial<Draft>) => void;
+}) {
+  const mailrelay = parseSender(draft.sender)?.provider === "mailrelay";
   const [preview, setPreview] = useState<{
     html: string;
     images: EmailImage[];
@@ -639,7 +673,7 @@ function EmailDesign({ draft, update }: { draft: Draft; update: (patch: Partial<
       async () => {
         const result = await requestApi<{
           data: { html: string; images: EmailImage[]; skipped_images: number; problems: string[] };
-        }>("/communications/campaigns/email-content", { method: "POST", body: JSON.stringify({ html: draft.html }) });
+        }>("/communications/campaigns/email-content", { method: "POST", body: JSON.stringify({ html: draft.html, mailrelay }) });
         setPreview(result.data);
       },
       { fallback: "Bridge no pudo revisar el diseño." },
@@ -649,7 +683,7 @@ function EmailDesign({ draft, update }: { draft: Draft; update: (patch: Partial<
     <div className="space-y-3">
       <EmailEditor
         value={draft.html}
-        variables={VARIABLES}
+        variables={variables}
         onChange={(html) => {
           update({ html });
           setPreview(null);
@@ -715,7 +749,14 @@ function CampaignWizard({
           phone_number_id: campaign.phone_number_id ?? "",
           template_id: campaign.template_id ?? "",
           template_name: campaign.template_name ?? "",
-          smtp_profile_id: campaign.smtp_profile_id ?? "",
+          sender: campaign.email_provider_profile_id
+            ? senderValue("mailrelay", campaign.email_provider_profile_id)
+            : campaign.smtp_profile_id
+              ? senderValue("smtp", campaign.smtp_profile_id)
+              : "",
+          group: campaign.email_audience_id
+            ? { id: campaign.email_audience_id, name: campaign.email_audience_name ?? `Grupo ${campaign.email_audience_id}` }
+            : null,
           subject: campaign.subject ?? "",
           text: campaign.text ?? "",
           format: campaign.text_format === "html" ? "html" : "plain",
@@ -726,12 +767,17 @@ function CampaignWizard({
         }
       : emptyDraft(),
   );
-  // {{enlace}} exists only when the campaign carries a data form.
-  const VARIABLES = draft.form_id ? [...baseVariables, "enlace"] : baseVariables;
+  const mailrelayAccount = draft.channel === "email" && parseSender(draft.sender)?.provider === "mailrelay" ? draft.sender : "";
+  const mailrelay = mailrelayAccount !== "";
+  // {{enlace}} exists only when the campaign carries a data form; Mailrelay knows only its own two.
+  const VARIABLES = mailrelay ? MAILRELAY_VARIABLES : draft.form_id ? [...baseVariables, "enlace"] : baseVariables;
   const [forms, setForms] = useState<{ id: number; name: string }[] | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [loadedTemplates, setLoadedTemplates] = useState<{ line: string; items: Template[] } | null>(null);
   const [profiles, setProfiles] = useState<SmtpProfile[]>([]);
+  const [accounts, setAccounts] = useState<SenderProfile[]>([]);
+  /** Groups of the chosen Mailrelay account; `error` when they could not be read. */
+  const [groups, setGroups] = useState<{ sender: string; items: MailrelayGroup[]; error: string } | null>(null);
   const [messageTemplates, setMessageTemplates] = useState<MessageTemplate[]>([]);
   const [catalog, setCatalog] = useState<CatalogVariable[]>([]);
   const [saved, setSaved] = useState<{ template: string; variables: Record<string, string> } | null>(null);
@@ -764,22 +810,57 @@ function CampaignWizard({
         .catch((caught) => setSourceError(errorMessage(caught, "No se pudieron cargar las líneas de WhatsApp.")));
     }
     if (draft.channel === "email") {
-      requestApi<{ data: SmtpProfile[] }>("/communications/bridge/smtp-profiles")
-        .then((result) => {
-          setProfiles(result.data);
-          // A new campaign starts with the company's default SMTP sender.
-          return requestApi<{ data: EmailChannel }>("/communications/bridge/email-channel")
-            .then(({ data }) => {
-              if (data.provider !== "smtp" || !result.data.some((item) => item.active && item.id === data.profile_id)) return;
-              setDraft((previous) =>
-                previous.smtp_profile_id ? previous : { ...previous, smtp_profile_id: data.profile_id ?? "" },
-              );
-            })
-            .catch(() => undefined);
-        })
-        .catch((caught) => setSourceError(errorMessage(caught, "No se pudieron cargar los remitentes.")));
+      const read = <T,>(path: string) => requestApi<{ data: T }>(`/communications/bridge/${path}`).then(({ data }) => data);
+      void Promise.allSettled([
+        read<SmtpProfile[]>("smtp-profiles"),
+        read<SenderProfile[]>("email-profiles"),
+        read<EmailChannel>("email-channel"),
+      ]).then(([smtp, relay, preferred]) => {
+        const senders = {
+          smtp: smtp.status === "fulfilled" ? smtp.value : [],
+          mailrelay: relay.status === "fulfilled" ? usableSenders("mailrelay", relay.value) : [],
+        };
+        setProfiles(senders.smtp);
+        setAccounts(senders.mailrelay);
+        const channel = preferred.status === "fulfilled" ? preferred.value : null;
+        // The Bridge key may have no access to Mailrelay: it only matters to who uses it.
+        const failed =
+          smtp.status === "rejected" ? smtp : channel?.provider === "mailrelay" && relay.status === "rejected" ? relay : null;
+        if (failed) setSourceError(errorMessage(failed.reason, "No se pudieron cargar los remitentes."));
+        // A new campaign starts with the company's preferred channel and its default sender.
+        if (!channel?.profile_id || !senders[channel.provider].some((item) => item.active && item.id === channel.profile_id))
+          return;
+        const sender = senderValue(channel.provider, channel.profile_id);
+        setDraft((previous) => (previous.sender ? previous : { ...previous, sender }));
+      });
     }
   }, [draft.channel]);
+
+  useEffect(() => {
+    const account = parseSender(mailrelayAccount);
+    if (!account) return;
+    let cancelled = false;
+    void (async () => {
+      const items: MailrelayGroup[] = [];
+      let error = "";
+      try {
+        // Bridge gives the groups by pages; the limit only guards against a list that never ends.
+        for (let page: number | null = 1, read = 0; page !== null && read < 20; read++) {
+          const result: { data: MailrelayGroup[]; meta: { next_page: number | null } } = await requestApi(
+            `/communications/bridge/email-profiles/${account.id}/audiences?page=${page}`,
+          );
+          items.push(...result.data);
+          page = result.meta.next_page;
+        }
+      } catch (caught) {
+        error = errorMessage(caught, "No se pudieron cargar los grupos de Mailrelay.");
+      }
+      if (!cancelled) setGroups({ sender: mailrelayAccount, items, error });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mailrelayAccount]);
 
   useEffect(() => {
     if (draft.channel !== "whatsapp" || !draft.phone_number_id) return;
@@ -825,13 +906,22 @@ function CampaignWizard({
   const unknownText = textVariables.filter((variable) => !VARIABLES.includes(variable));
   const unicode = draft.channel === "sms" && !GSM.test(draft.text);
 
+  const loadedGroups = groups?.sender === draft.sender ? groups : null;
+  const groupsError = loadedGroups?.error ?? "";
+  // The saved group stays in the list even if it could not be read again.
+  const groupOptions = [
+    ...(draft.group && !loadedGroups?.items.some((item) => item.id === draft.group?.id) ? [draft.group] : []),
+    ...(loadedGroups?.items ?? []),
+  ];
+
   const stepValid = [
     draft.name.trim() !== "",
     draft.channel === "whatsapp"
       ? draft.phone_number_id !== "" && draft.template_id !== "" && unknownVariables.length === 0
       : (visual ? draft.html.trim() !== "" && htmlFits : draft.text.trim() !== "") &&
         unknownText.length === 0 &&
-        (draft.channel !== "email" || (draft.smtp_profile_id !== "" && draft.subject.trim() !== "")) &&
+        (draft.channel !== "email" || (draft.sender !== "" && draft.subject.trim() !== "")) &&
+        (!mailrelay || (draft.group !== null && draft.form_id === "")) &&
         (draft.channel !== "sms" || draft.text.length <= SMS_MAX),
     true,
   ];
@@ -859,7 +949,7 @@ function CampaignWizard({
         : visual
           ? { text_format: "html", html: draft.html, text: draft.text.trim() || null }
           : { text: draft.text }),
-      ...(draft.channel === "email" ? { smtp_profile_id: draft.smtp_profile_id, subject: draft.subject } : {}),
+      ...(draft.channel === "email" ? { ...senderFields(draft.sender, draft.group), subject: draft.subject } : {}),
       form_id: draft.form_id ? Number(draft.form_id) : null,
       ...(draft.channel === "whatsapp"
         ? {}
@@ -1071,15 +1161,21 @@ function CampaignWizard({
                   Remitente
                   <Select
                     aria-label="Remitente"
-                    options={profiles
-                      .filter((profile) => profile.active)
-                      .map((profile) => ({
-                        value: profile.id,
-                        label: `${profile.name} · ${profile.from_email}${profile.verification_status === "verified" ? "" : " (sin verificar)"}`,
-                      }))}
-                    value={draft.smtp_profile_id}
+                    options={[
+                      ...profiles
+                        .filter((profile) => profile.active)
+                        .map((profile) => ({
+                          value: senderValue("smtp", profile.id),
+                          label: `${profile.name} · ${profile.from_email} · SMTP${profile.verification_status === "verified" ? "" : " (sin verificar)"}`,
+                        })),
+                      ...accounts.map((account) => ({
+                        value: senderValue("mailrelay", account.id),
+                        label: `${account.name} · ${account.from_email} · Mailrelay`,
+                      })),
+                    ]}
+                    value={draft.sender}
                     placeholder="Elige el remitente"
-                    onChange={(smtp_profile_id) => update({ smtp_profile_id })}
+                    onChange={(sender) => update({ sender, group: null })}
                   />
                 </label>
                 <label className="field">
@@ -1091,6 +1187,34 @@ function CampaignWizard({
                     onChange={(event) => update({ subject: event.target.value })}
                   />
                 </label>
+              </div>
+            )}
+            {mailrelay && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="field">
+                  Grupo de Mailrelay
+                  <Select
+                    aria-label="Grupo de Mailrelay"
+                    loading={groups?.sender !== draft.sender}
+                    options={groupOptions.map((group) => ({ value: String(group.id), label: group.name }))}
+                    value={draft.group ? String(draft.group.id) : ""}
+                    placeholder="Elige el grupo"
+                    onChange={(value) => update({ group: groupOptions.find((group) => String(group.id) === value) ?? null })}
+                  />
+                  <span className="text-xs text-muted">
+                    Solo reciben el correo las personas de la población que ya estén activas en este grupo. Al guardar verás
+                    cuántas entran y cuántas quedan por fuera.
+                  </span>
+                </label>
+                <div className="space-y-3">
+                  {groupsError && <Notice tone="error">{groupsError}</Notice>}
+                  {draft.form_id !== "" && (
+                    <Notice tone="error">
+                      Mailrelay no admite enlaces personales a formularios. Quita el formulario en el paso 1 o elige un remitente
+                      SMTP.
+                    </Notice>
+                  )}
+                </div>
               </div>
             )}
             {draft.channel === "email" && (
@@ -1114,8 +1238,15 @@ function CampaignWizard({
                 <span className="text-xs text-muted">El asunto también admite variables, por ejemplo {"{{nombre}}"}.</span>
               </div>
             )}
+            {unknownText.length > 0 && (
+              <Notice tone="error">
+                {mailrelay
+                  ? `Mailrelay solo admite nombre y correo. Quita ${[...new Set(unknownText)].join(", ")} o elige un remitente SMTP.`
+                  : `Variables desconocidas: ${unknownText.join(", ")}.`}
+              </Notice>
+            )}
             {visual ? (
-              <EmailDesign draft={draft} update={update} />
+              <EmailDesign draft={draft} variables={VARIABLES} update={update} />
             ) : (
               <>
                 <label className="field">
@@ -1150,7 +1281,6 @@ function CampaignWizard({
                 </div>
               </>
             )}
-            {unknownText.length > 0 && <Notice tone="error">Variables desconocidas: {unknownText.join(", ")}.</Notice>}
             {draft.channel === "sms" && (
               <p className="text-xs text-muted">
                 Las variables se reemplazan por el dato de cada cliente, así que el mensaje final puede ser más largo que este
@@ -1305,7 +1435,7 @@ function CampaignDetail({
           CSV enviado
         </ActionButton>
       )}
-      {canManage && ["ready", "dispatching", "sending", "paused"].includes(campaign.status) && (
+      {canManage && ["ready", "scheduled", "dispatching", "sending", "paused"].includes(campaign.status) && (
         <ActionButton
           type="button"
           className="btn-secondary px-3 py-1.5"
@@ -1338,7 +1468,12 @@ function CampaignDetail({
           <button
             type="button"
             className="btn-primary px-3 py-1.5"
-            disabled={campaign.recipient_count === 0 || preview?.send_enabled === false}
+            disabled={
+              campaign.recipient_count === 0 ||
+              preview?.send_enabled === false ||
+              !!preview?.email_audience_error ||
+              preview?.email_audience?.eligible === 0
+            }
             onClick={() => setConfirming("send")}
           >
             <Send className="size-4" aria-hidden="true" />
@@ -1368,6 +1503,11 @@ function CampaignDetail({
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <StatusBadge status={campaign.status} />
               <span className="text-muted">{CHANNEL_LABEL[campaign.channel]}</span>
+              {campaign.email_provider_profile_id && (
+                <span className="text-muted">
+                  Por Mailrelay, grupo {campaign.email_audience_name ?? campaign.email_audience_id}
+                </span>
+              )}
               {campaign.template_name && <span className="text-muted">Plantilla {campaign.template_name}</span>}
               {campaign.sent_at && <span className="text-muted">Enviada {formatDateTime(campaign.sent_at, tenant)}</span>}
               {campaign.last_synced_at && !stale && (
@@ -1395,9 +1535,12 @@ function CampaignDetail({
               <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
                 <p className="font-medium text-ink">
                   {confirming === "send"
-                    ? `Vas a enviar "${campaign.name}" a ${campaign.recipient_count.toLocaleString("es-CO")} personas. No se puede deshacer.`
+                    ? `Vas a enviar "${campaign.name}" a ${campaign.email_provider_profile_id && !preview?.email_audience ? "máximo " : ""}${(preview?.email_audience?.eligible ?? campaign.recipient_count).toLocaleString("es-CO")} personas. No se puede deshacer.`
                     : "Vas a reanudar el envío de los SMS pendientes."}
                 </p>
+                {confirming === "send" && preview?.email_audience && preview.email_audience.excluded > 0 && (
+                  <p className="text-ink">{audienceSummary(preview.email_audience)}</p>
+                )}
                 {confirming === "send" && preview?.tracking_policy && campaign.channel === "email" && (
                   <p className="text-ink">
                     {campaign.text_format === "html"
@@ -1462,7 +1605,16 @@ function CampaignDetail({
               <CampaignMetrics id={campaign.id} channel={campaign.channel} sentAt={campaign.sent_at} synced={synced} />
             ) : (
               <>
-                {campaign.pause_reason && <Notice tone="error">Pausada: {campaign.pause_reason}</Notice>}
+                {campaign.pause_reason && <Notice tone="error">Pausada: {pauseReason(campaign.pause_reason)}</Notice>}
+                {campaign.provider_error && <Notice tone="error">Mailrelay respondió: {campaign.provider_error}</Notice>}
+                {campaign.editable && preview?.email_audience_error && (
+                  <Notice tone="error">No se pudo revisar el grupo de Mailrelay: {preview.email_audience_error}</Notice>
+                )}
+                {campaign.editable && confirming === null && preview?.email_audience && (
+                  <Notice tone={preview.email_audience.eligible === 0 ? "error" : undefined}>
+                    {audienceSummary(preview.email_audience)}
+                  </Notice>
+                )}
 
                 <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
                   {[

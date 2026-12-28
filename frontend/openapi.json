@@ -5343,6 +5343,49 @@
                 }
             }
         },
+        "/email-images/{tenantSlug}/{file}": {
+            "get": {
+                "operationId": "communications.emailImage",
+                "tags": [
+                    "Comunicaciones",
+                    "EmailImage"
+                ],
+                "parameters": [
+                    {
+                        "name": "tenantSlug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "file",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                },
+                "security": []
+            }
+        },
         "/webhooks/communications/{tenantSlug}": {
             "post": {
                 "operationId": "communications.communicationWebhook",
@@ -28947,6 +28990,7 @@
                             "enum": [
                                 "draft",
                                 "ready",
+                                "scheduled",
                                 "dispatching",
                                 "sending",
                                 "completed",
@@ -29287,6 +29331,30 @@
                                                             "data"
                                                         ]
                                                     }
+                                                },
+                                                "email_audience": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "eligible": {
+                                                            "type": "integer"
+                                                        },
+                                                        "excluded": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "eligible",
+                                                        "excluded"
+                                                    ]
+                                                },
+                                                "email_audience_error": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -29299,7 +29367,9 @@
                                                 "sender",
                                                 "tracking_revision",
                                                 "tracking_policy",
-                                                "email_images"
+                                                "email_images",
+                                                "email_audience",
+                                                "email_audience_error"
                                             ]
                                         }
                                     },
@@ -29557,6 +29627,30 @@
                                                             "data"
                                                         ]
                                                     }
+                                                },
+                                                "email_audience": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "eligible": {
+                                                            "type": "integer"
+                                                        },
+                                                        "excluded": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "eligible",
+                                                        "excluded"
+                                                    ]
+                                                },
+                                                "email_audience_error": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -29569,7 +29663,9 @@
                                                 "sender",
                                                 "tracking_revision",
                                                 "tracking_policy",
-                                                "email_images"
+                                                "email_images",
+                                                "email_audience",
+                                                "email_audience_error"
                                             ]
                                         }
                                     },
@@ -29733,6 +29829,30 @@
                                                             "data"
                                                         ]
                                                     }
+                                                },
+                                                "email_audience": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "eligible": {
+                                                            "type": "integer"
+                                                        },
+                                                        "excluded": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "eligible",
+                                                        "excluded"
+                                                    ]
+                                                },
+                                                "email_audience_error": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -29745,7 +29865,9 @@
                                                 "sender",
                                                 "tracking_revision",
                                                 "tracking_policy",
-                                                "email_images"
+                                                "email_images",
+                                                "email_audience",
+                                                "email_audience_error"
                                             ]
                                         },
                                         "campaign": {
@@ -31125,7 +31247,7 @@
         "/communications/campaigns/email-content": {
             "post": {
                 "operationId": "campaign.emailContent",
-                "summary": "Bridge's cleanup of the visual editor's HTML, to show how the email will look\nand which images it drops. Creates nothing in Bridge",
+                "summary": "Bridge's cleanup of the visual editor's HTML, to show how the email will look\nand which images it drops. Creates nothing in Bridge. For Mailrelay (`mailrelay`)\nthe images are published first, as they will be when it is sent",
                 "tags": [
                     "Comunicaciones",
                     "Campaign"
@@ -31151,6 +31273,9 @@
                                     "html": {
                                         "type": "string",
                                         "maxLength": 1450000
+                                    },
+                                    "mailrelay": {
+                                        "type": "boolean"
                                     }
                                 },
                                 "required": [
@@ -38010,6 +38135,30 @@
                             "null"
                         ]
                     },
+                    "email_provider_profile_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "email_audience_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "email_audience_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "provider_error": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "subject": {
                         "type": [
                             "string",
@@ -38034,6 +38183,18 @@
                             "null"
                         ],
                         "description": "The HTML (with its images) is heavy: only when one campaign is shown."
+                    },
+                    "form_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "message_template_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     },
                     "audience": {
                         "type": "object",
@@ -38123,9 +38284,15 @@
                     "template_id",
                     "template_name",
                     "smtp_profile_id",
+                    "email_provider_profile_id",
+                    "email_audience_id",
+                    "email_audience_name",
+                    "provider_error",
                     "subject",
                     "text",
                     "text_format",
+                    "form_id",
+                    "message_template_id",
                     "audience",
                     "holdout_percent",
                     "recipient_count",
@@ -38189,7 +38356,29 @@
                             "string",
                             "null"
                         ],
+                        "format": "uuid",
+                        "description": "An email goes by SMTP (its sender) or by Mailrelay (the account and one of its groups), never both."
+                    },
+                    "email_provider_profile_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "format": "uuid"
+                    },
+                    "email_audience_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 1
+                    },
+                    "email_audience_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
                     },
                     "subject": {
                         "type": [
@@ -38222,6 +38411,20 @@
                             "null"
                         ],
                         "maxLength": 1450000
+                    },
+                    "form_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Data form whose personal link goes in the {{enlace}} column of each recipient."
+                    },
+                    "message_template_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "CRM template the email or SMS text was copied from (its channel must match)."
                     },
                     "audience": {
                         "type": "object",

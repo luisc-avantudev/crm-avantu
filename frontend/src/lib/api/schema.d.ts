@@ -628,6 +628,22 @@ export interface paths {
         patch: operations["fieldDefinition.update"];
         trace?: never;
     };
+    "/email-images/{tenantSlug}/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["communications.emailImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/communications/{tenantSlug}": {
         parameters: {
             query?: never;
@@ -3210,7 +3226,8 @@ export interface paths {
         put?: never;
         /**
          * Bridge's cleanup of the visual editor's HTML, to show how the email will look
-         *     and which images it drops. Creates nothing in Bridge
+         *     and which images it drops. Creates nothing in Bridge. For Mailrelay (`mailrelay`)
+         *     the images are published first, as they will be when it is sent
          */
         post: operations["campaign.emailContent"];
         delete?: never;
@@ -4665,11 +4682,17 @@ export interface components {
             template_id: string | null;
             template_name: string | null;
             smtp_profile_id: string | null;
+            email_provider_profile_id: string | null;
+            email_audience_id: number | null;
+            email_audience_name: string | null;
+            provider_error: string | null;
             subject: string | null;
             text: string | null;
             text_format: string | null;
             /** @description The HTML (with its images) is heavy: only when one campaign is shown. */
             html?: string | null;
+            form_id: number | null;
+            message_template_id: number | null;
             audience: {
                 [key: string]: unknown;
             };
@@ -4702,13 +4725,24 @@ export interface components {
             phone_number_id?: string | null;
             template_id?: string | null;
             template_name?: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description An email goes by SMTP (its sender) or by Mailrelay (the account and one of its groups), never both.
+             */
             smtp_profile_id?: string | null;
+            /** Format: uuid */
+            email_provider_profile_id?: string | null;
+            email_audience_id?: number | null;
+            email_audience_name?: string | null;
             subject?: string | null;
             /** @enum {string|null} */
             text_format?: "plain" | "html" | null;
             text: string | null;
             html?: string | null;
+            /** @description Data form whose personal link goes in the {{enlace}} column of each recipient. */
+            form_id?: number | null;
+            /** @description CRM template the email or SMS text was copied from (its channel must match). */
+            message_template_id?: number | null;
             audience: {
                 quick?: ("dog_owners" | "cat_owners" | "puppies" | "seniors" | "top_probability" | "repurchase_soon" | "repurchase_overdue" | "churn_risk" | "inactive_60" | "one_purchase")[];
                 species?: string[];
@@ -6985,6 +7019,29 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "communications.emailImage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantSlug: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            404: components["responses"]["ModelNotFoundException"];
         };
     };
     "communications.communicationWebhook": {
@@ -16818,7 +16875,7 @@ export interface operations {
         parameters: {
             query?: {
                 channel?: "whatsapp" | "email" | "sms" | null;
-                status?: "draft" | "ready" | "dispatching" | "sending" | "completed" | "failed" | "cancelled" | "paused" | null;
+                status?: "draft" | "ready" | "scheduled" | "dispatching" | "sending" | "completed" | "failed" | "cancelled" | "paused" | null;
                 from?: string | null;
                 to?: string | null;
                 search?: string | null;
@@ -16927,6 +16984,11 @@ export interface operations {
                                 content_type: string;
                                 data: string;
                             }[];
+                            email_audience: {
+                                eligible: number;
+                                excluded: number;
+                            } | null;
+                            email_audience_error: string | null;
                         };
                     };
                 };
@@ -17038,6 +17100,11 @@ export interface operations {
                                 content_type: string;
                                 data: string;
                             }[];
+                            email_audience: {
+                                eligible: number;
+                                excluded: number;
+                            } | null;
+                            email_audience_error: string | null;
                         };
                     };
                 };
@@ -17101,6 +17168,11 @@ export interface operations {
                                 content_type: string;
                                 data: string;
                             }[];
+                            email_audience: {
+                                eligible: number;
+                                excluded: number;
+                            } | null;
+                            email_audience_error: string | null;
                         };
                         campaign: components["schemas"]["CampaignResource"];
                     };
@@ -17707,6 +17779,7 @@ export interface operations {
             content: {
                 "application/json": {
                     html: string;
+                    mailrelay?: boolean;
                 };
             };
         };

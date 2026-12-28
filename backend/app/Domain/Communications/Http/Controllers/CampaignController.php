@@ -6,6 +6,7 @@ use App\Domain\Communications\Bridge\BridgeError;
 use App\Domain\Communications\Campaigns\CampaignResults;
 use App\Domain\Communications\Campaigns\EmailHtml;
 use App\Domain\Communications\Campaigns\EmailTracking;
+use App\Domain\Communications\Campaigns\HostedImages;
 use App\Domain\Communications\Campaigns\RecipientStatus;
 use App\Domain\Communications\Campaigns\SaveCampaign;
 use App\Domain\Communications\Campaigns\SyncCampaigns;
@@ -99,15 +100,19 @@ class CampaignController extends Controller
 
     /**
      * Bridge's cleanup of the visual editor's HTML, to show how the email will look
-     * and which images it drops. Creates nothing in Bridge.
+     * and which images it drops. Creates nothing in Bridge. For Mailrelay (`mailrelay`)
+     * the images are published first, as they will be when it is sent.
      */
-    public function emailContent(Request $request, SaveCampaign $save): JsonResponse
+    public function emailContent(Request $request, SaveCampaign $save, TenantContext $context): JsonResponse
     {
         $this->guard(manage: true);
-        $data = $request->validate(['html' => ['required', 'string', 'max:'.EmailHtml::MAX_LENGTH]]);
+        $data = $request->validate(['html' => ['required', 'string', 'max:'.EmailHtml::MAX_LENGTH], 'mailrelay' => ['sometimes', 'boolean']]);
+        $mailrelay = (bool) ($data['mailrelay'] ?? false);
         $problems = EmailHtml::problems($data['html']);
 
-        return response()->json(['data' => [...$save->bridge()->normalizeHtml($data['html']), 'problems' => $problems]]);
+        $html = $mailrelay && $problems === [] ? HostedImages::publish($context->getOrFail(), $data['html']) : $data['html'];
+
+        return response()->json(['data' => [...$save->bridge()->normalizeHtml($html, $mailrelay), 'problems' => $problems]]);
     }
 
     /** Bridge's preview: recipients, segments (SMS) and estimated cost. */
@@ -139,6 +144,12 @@ class CampaignController extends Controller
         }
         $bridge = $save->bridge();
         $preview = $bridge->preview($campaign);
+        if ($preview['email_audience_error'] !== null) {
+            throw new BridgeError('No se pudo revisar el grupo de Mailrelay: '.$preview['email_audience_error'], 409);
+        }
+        if (($preview['email_audience']['eligible'] ?? null) === 0) {
+            throw new BridgeError('Ningún destinatario está activo en el grupo de Mailrelay elegido. Agrégalos al grupo o elige otro.', 409);
+        }
         if (! $preview['send_enabled']) {
             throw new BridgeError('Bridge todavía no permite enviar esta campaña. Revisa la vista previa.', 409);
         }
@@ -168,8 +179,8 @@ class CampaignController extends Controller
             'confirm' => ['required', 'accepted'],
             'budget' => ['nullable', 'regex:/^[0-9]+(\.[0-9]{1,2})?$/'],
         ]);
-        if ($campaign->status !== 'paused') {
-            throw new BridgeError('Solo se puede reanudar una campaña pausada.', 409);
+        if ($campaign->status !== 'paused' || $campaign->channel !== 'sms') {
+            throw new BridgeError('Solo se puede reanudar una campaña de SMS pausada.', 409);
         }
         $save->bridge()->resume($campaign, isset($data['budget']) ? (string) $data['budget'] : null);
 

@@ -629,3 +629,121 @@ it('leaves the personal form links out of click tracking', function () {
         'audience' => ['holdout_percent' => 0]])->assertOk();
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PATCH' && ! isset($request['tracking']));
 });
+
+/** The form of an email campaign that goes to a group of the Mailrelay account. */
+function mailrelayForm(array $overrides = []): array
+{
+    return ['name' => 'Boletín', 'channel' => 'email', 'email_provider_profile_id' => '20000000-0000-4000-8000-000000000002', 'email_audience_id' => 42,
+        'email_audience_name' => 'Clientes', 'subject' => 'Novedades para {{nombre}}', 'text_format' => 'html', 'html' => '<p>Hola {{nombre}}, te escribimos a {{correo}}</p>',
+        'audience' => ['quick' => []], ...$overrides];
+}
+
+const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+it('creates an email campaign for a Mailrelay group and shows who is left out', function () {
+    $this->fields = [['key' => 'email', 'required' => true], ['key' => 'value:nombre', 'required' => true], ['key' => 'value:correo', 'required' => true]];
+    fakeCampaignBridge($this, [CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/preview*' => Http::response(['recipients' => 2, 'send_enabled' => true, 'revision' => '5',
+        'email_audience' => ['eligible' => 1, 'excluded' => 1]])]);
+
+    $id = ($this->api)()->postJson('/api/communications/campaigns', mailrelayForm())->assertCreated()
+        ->assertJsonPath('data.email_audience_id', 42)->assertJsonPath('data.email_audience_name', 'Clientes')->assertJsonPath('data.smtp_profile_id', null)
+        ->assertJsonPath('preview.email_audience', ['eligible' => 1, 'excluded' => 1])->assertJsonPath('preview.email_audience_error', null)
+        ->json('data.id');
+
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === CAMPAIGN_BRIDGE.'/campaigns' && $request['email_audience_id'] === 42
+        && $request['email_provider_profile_id'] === '20000000-0000-4000-8000-000000000002' && ! isset($request['smtp_profile_id'], $request['email_audience_name']));
+    // {{correo}} is filled from the address column of the file.
+    Http::assertSent(function (HttpRequest $request) {
+        $mapping = json_decode((string) multipartField($request, 'mapping'), true);
+
+        return str_ends_with($request->url(), '/recipients/import') && $mapping === ['email' => 0, 'value:nombre' => 1, 'value:correo' => 0];
+    });
+
+    // The draft can go back to SMTP: the account and the group are forgotten.
+    ($this->api)()->putJson("/api/communications/campaigns/{$id}", [...mailrelayForm(), 'email_provider_profile_id' => null, 'email_audience_id' => null, 'email_audience_name' => null,
+        'smtp_profile_id' => '10000000-0000-4000-8000-000000000001', 'html' => '<p>Hola {{nombre}}</p>'])
+        ->assertOk()->assertJsonPath('data.email_provider_profile_id', null)->assertJsonPath('data.email_audience_name', null);
+    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PATCH' && isset($request['smtp_profile_id'])
+        && ! isset($request['email_provider_profile_id']) && ! isset($request['email_audience_id']));
+});
+
+it('refuses what Mailrelay cannot send, before asking Bridge', function () {
+    Http::fake();
+    $refuse = fn (array $overrides, string $field) => ($this->api)()->postJson('/api/communications/campaigns', mailrelayForm($overrides))
+        ->assertUnprocessable()->assertJsonValidationErrors($field);
+
+    $refuse(['email_audience_id' => null], 'email_audience_id');
+    $refuse(['smtp_profile_id' => '10000000-0000-4000-8000-000000000001'], 'smtp_profile_id');
+    $refuse(['subject' => 'Algo para {{producto_habitual}}'], 'html');
+    $refuse(['html' => '<p>{{account.name}}</p>'], 'html');
+    $form = asTenant($this->tenant, fn () => DataForm::query()->create(['name' => 'Datos', 'key' => 'datos', 'title' => 'Datos', 'fields' => [], 'is_active' => true]));
+    $refuse(['form_id' => $form->id], 'form_id');
+    // {{correo}} belongs to Mailrelay only.
+    $refuse(['email_provider_profile_id' => null, 'email_audience_id' => null, 'email_audience_name' => null, 'smtp_profile_id' => '10000000-0000-4000-8000-000000000001'], 'html');
+    Http::assertNothingSent();
+});
+
+it('publishes the inline images of a Mailrelay email and keeps them inline in the CRM', function () {
+    config(['app.url' => 'https://api.rayo.test']);
+    $this->fields = [['key' => 'email', 'required' => true]];
+    fakeCampaignBridge($this, [CAMPAIGN_BRIDGE.'/campaigns/email-content/preview' => Http::response(['html' => '<p>Hola</p>', 'images' => [], 'skipped_images' => 0])]);
+    $html = '<p>Hola <img src="data:image/png;base64,'.TINY_PNG.'"></p>';
+    $path = '/api/email-images/pets/'.hash('sha256', (string) base64_decode(TINY_PNG)).'.png';
+
+    ($this->api)()->postJson('/api/communications/campaigns/email-content', ['html' => $html, 'mailrelay' => true])->assertOk();
+    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/email-content/preview') && $request['hosted_images'] === true
+        && $request['html'] === '<p>Hola <img src="https://api.rayo.test'.$path.'"></p>');
+
+    $id = ($this->api)()->postJson('/api/communications/campaigns', mailrelayForm(['html' => $html]))->assertCreated()->json('data.id');
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === CAMPAIGN_BRIDGE.'/campaigns' && str_contains($request['html'], 'src="https://api.rayo.test'.$path.'"'));
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertJsonPath('data.html', $html);
+
+    // Anyone who got the email can load it; other names and companies answer 404.
+    $image = $this->get($path)->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff');
+    expect($image->streamedContent())->toBe((string) base64_decode(TINY_PNG));
+    createTenant(['slug' => 'otra', 'plan' => 'growth']);
+    $this->get(str_replace('/pets/', '/otra/', $path))->assertNotFound();
+    $this->get('/api/email-images/pets/'.str_repeat('0', 64).'.png')->assertNotFound();
+});
+
+it('does not publish a file that is not an image, nor from a CRM without a public address', function () {
+    Http::fake();
+    config(['app.url' => 'https://api.rayo.test']);
+    ($this->api)()->postJson('/api/communications/campaigns', mailrelayForm(['html' => '<img src="data:image/png;base64,'.base64_encode('<script>').'">']))
+        ->assertUnprocessable()->assertJsonPath('message', fn (string $message) => str_contains($message, 'dañada'));
+    config(['app.url' => 'http://localhost']);
+    ($this->api)()->postJson('/api/communications/campaigns', mailrelayForm(['html' => '<img src="data:image/png;base64,'.TINY_PNG.'">']))
+        ->assertUnprocessable()->assertJsonPath('message', fn (string $message) => str_contains($message, 'HTTPS'));
+    expect(asTenant($this->tenant, fn () => Campaign::query()->count()))->toBe(0);
+    Http::assertNothingSent();
+});
+
+it('does not send to a Mailrelay group nobody belongs to, or that Bridge could not check', function () {
+    $this->fields = [['key' => 'email', 'required' => true]];
+    $this->audience = ['email_audience' => ['eligible' => 0, 'excluded' => 2]];
+    fakeCampaignBridge($this, [CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'/preview*' => fn () => Http::response(['recipients' => 2, 'send_enabled' => true, 'revision' => '5', ...$this->audience])]);
+    goLiveForCampaigns($this);
+    $id = ($this->api)()->postJson('/api/communications/campaigns', mailrelayForm())->assertCreated()->json('data.id');
+    $send = fn () => ($this->api)()->postJson("/api/communications/campaigns/{$id}/send", ['confirm' => true, 'name' => 'Boletín']);
+
+    $send()->assertConflict()->assertJsonPath('message', fn (string $message) => str_contains($message, 'Ningún destinatario'));
+    $this->audience = ['email_audience_error' => ['code' => 'X', 'message' => 'El grupo ya no existe']];
+    $send()->assertConflict()->assertJsonPath('message', fn (string $message) => str_contains($message, 'El grupo ya no existe'));
+    Http::assertNotSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/send'));
+    $this->audience = ['email_audience' => ['eligible' => 1, 'excluded' => 1]];
+    $send()->assertOk();
+});
+
+it('keeps why Mailrelay stopped a campaign, and only resumes SMS', function () {
+    $this->fields = [['key' => 'email', 'required' => true]];
+    $this->item = ['id' => CAMPAIGN_ID, 'status' => 'paused', 'pause_reason' => 'MAILRELAY_ACCOUNT_UNDER_REVIEW', 'provider_delivery' => ['phase' => 'rejected', 'error' => 'Account under review']];
+    fakeCampaignBridge($this, [CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID.'*' => fn (HttpRequest $request) => $request->method() === 'GET' && $request->url() === CAMPAIGN_BRIDGE.'/campaigns/'.CAMPAIGN_ID
+        ? Http::response(['item' => $this->item]) : null]);
+    $id = ($this->api)()->postJson('/api/communications/campaigns', mailrelayForm())->assertCreated()->json('data.id');
+
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertJsonPath('data.status', 'paused')
+        ->assertJsonPath('data.pause_reason', 'MAILRELAY_ACCOUNT_UNDER_REVIEW')->assertJsonPath('data.provider_error', 'Account under review');
+    ($this->api)()->postJson("/api/communications/campaigns/{$id}/resume", ['confirm' => true])->assertConflict();
+    $this->item = ['id' => CAMPAIGN_ID, 'status' => 'scheduled'];
+    ($this->api)()->getJson("/api/communications/campaigns/{$id}")->assertJsonPath('data.status', 'scheduled')->assertJsonPath('data.editable', false);
+});
