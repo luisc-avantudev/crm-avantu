@@ -206,6 +206,7 @@ Comunicaciones › Campañas (`?tab=campanas`): lista con filtros de canal, esta
 | POST | `/api/communications/campaigns/{id}/send` (`confirm`, `name`, `budget` en SMS, `tracking_revision` en correo) | gestionar cuentas |
 | POST | `/api/communications/campaigns/{id}/cancel` | gestionar cuentas |
 | POST | `/api/communications/campaigns/{id}/resume` | gestionar cuentas |
+| POST | `/api/communications/campaigns/{id}/retry` (`confirm`, `revision` y `count` de `email_retry`) | gestionar cuentas |
 | GET | `/api/email-images/{empresa}/{archivo}` (imágenes de los correos por Mailrelay) | público |
 
 ## Fase 5: resultados y trazabilidad (construida)
@@ -216,9 +217,27 @@ Bridge es la fuente de los estados y resultados; el CRM guarda una copia local q
 
 1. **Al abrir la campaña** (`GET /campaigns/{id}`): si sigue en curso o se envió hace menos de 3 días, se relee la campaña y, como mucho cada 2 minutos, el resultado de cada destinatario (`GET /campaigns/{id}/recipients`, 200 por página, hasta 2.000).
 2. **Cada 5 minutos** (`tenants:run campaigns:sync`, `SyncCampaigns`): lo mismo para todas las campañas en curso o enviadas en los últimos 3 días. Es la fuente de verdad: lo que diga la lista de Bridge reemplaza lo local.
-3. **Avisos de Bridge (webhook)**: `POST /api/webhooks/bridge/{slug}` recibe `campaign.status` y `campaign.recipient.status`. Se verifica `X-Avantu-Signature` = `sha256=` + HMAC-SHA256 de `"{X-Avantu-Timestamp}.{cuerpo crudo}"` con el secreto de la suscripción, y que la marca de tiempo esté a menos de 5 minutos. Un evento solo hace avanzar el estado (un "entregado" tardío no deshace un "leído"); la sincronización periódica corrige cualquier evento perdido o desordenado. El cuerpo puede ser un evento, una lista o `{items: [...]}`.
+3. **Avisos de Bridge (webhook)**: `POST /api/webhooks/bridge/{slug}` recibe `campaign.status`, `campaign.recipient.status` y los eventos de correo (`email.*`, de campañas y de recorridos). Se verifica `X-Avantu-Signature` = `sha256=` + HMAC-SHA256 de `"{X-Avantu-Timestamp}.{cuerpo crudo}"` con el secreto de la suscripción, y que la marca de tiempo esté a menos de 5 minutos. Un evento solo hace avanzar el estado (un "entregado" tardío no deshace un "leído"); la sincronización periódica corrige cualquier evento perdido o desordenado. El cuerpo puede ser un evento, una lista o `{items: [...]}`.
 
 La suscripción se crea desde la pestaña Bridge y remitentes (botón "Activar avisos", `POST /api/communications/bridge/webhook`): el CRM llama `POST /campaign-event-subscriptions` con la URL pública (`APP_URL`) y guarda el secreto, que Bridge muestra una sola vez, en `tenants.settings.bridge.webhook_secret` (nunca se devuelve por la API). Si Bridge ya tenía esa URL (409), se borra la anterior y se crea de nuevo. Solo funciona con `APP_URL` público en HTTPS; en local se rechaza con un mensaje y los resultados siguen llegando por la sincronización. Cambiar la clave de Bridge borra la suscripción guardada.
+
+Los eventos de correo necesitan los permisos `email-tracking:read` y `transactional-emails:read`. Si Bridge los rechaza, el CRM registra solo los de campaña y la pantalla lo dice (`webhook_emails: false`). Las empresas que activaron los avisos antes de este cambio ven el botón "Incluir los de correo", que registra la suscripción de nuevo.
+
+- `email.opened`, `email.clicked`, `email.delivered` y `email.bounced` de una campaña no cambian cifras por sí solos: hacen que la siguiente sincronización vuelva a leer los totales de Bridge.
+- En un correo de recorrido, `email.transactional.status` y `email.delivered` actualizan el historial. Un rebote lo marca fallido solo si `data.severity` es `permanent` o `hard`; con otro valor o sin él no cambia nada, y el estado llega por la consulta periódica. Bridge no documenta esos valores: hay que confirmarlos.
+
+### Bajas de correo
+
+`EmailOptOuts` mantiene las bajas iguales en los dos sistemas:
+
+- **De Bridge al CRM:** una baja retira el consentimiento de correo de todos los contactos con esa dirección y deja una nota en la actividad de la cuenta. Llega con el resultado de cada destinatario (`tracking.unsubscribed`) o al instante con el aviso `email.unsubscribed`. Un reporte de spam (`email.spam_reported`) se trata igual y solo llega por aviso. Cada baja se aplica una sola vez (`campaign_recipients.unsubscribed_at`), así que un consentimiento posterior no se vuelve a retirar.
+- **Del CRM a Bridge:** `communications:bridge-sync` registra cada 5 minutos los retiros que Bridge no tiene con `POST /email-marketing-exclusions` (permiso `email-exclusions:write`), incluidos los anteriores a este cambio. `contact_communication_preferences.bridge_opt_out` guarda la huella de la dirección y la clave con que se registró; si cambia alguna, se registra de nuevo. Los pendientes se ven en Bridge y remitentes (`pending_opt_outs`).
+- **Antes de enviar:** una campaña de cualquier canal no sale si alguien de la lista retiró su consentimiento después de crearla (409); al guardarla de nuevo sale de la lista.
+- **Límites:** `GET /email-marketing-exclusions` no trae la dirección, así que las bajas hechas fuera de las campañas del CRM no se pueden importar. Las bajas de correos de recorridos solo llegan con los avisos activos. Bridge no tiene forma de deshacer una baja.
+
+### Reintentar rechazos de correo
+
+Cuando `GET /campaigns/{id}` trae `retry`, el detalle muestra "Reintentar rechazados". `POST /campaigns/{id}/retry` repite solo los rechazos confirmados, nunca los aceptados ni los inciertos. Si el número cambió desde que se abrió la campaña, Bridge responde 409 y se confirma de nuevo. Antes se registran las bajas pendientes; si Bridge no las recibe, el reintento no sale.
 
 ### Destinatarios
 

@@ -1490,6 +1490,14 @@ function AccountsScreen() {
               defaultValue={consentEditor ? defaultConsentStatus(consentEditor) : "granted"}
             />
             <FieldError message={consentAction.error?.field("consent_status")} />
+            {consentEditor?.communication_preferences?.some(
+              (preference) => preference.channel === "email" && preference.consent_status === "withdrawn",
+            ) && (
+              <p className="text-xs text-muted">
+                Este contacto retiró el consentimiento de correo. Si lo concedes de nuevo, Bridge puede seguir excluyéndolo de las
+                campañas de correo: su API no permite deshacer una baja.
+              </p>
+            )}
           </label>
           <label className="field">
             Origen del consentimiento

@@ -15,6 +15,13 @@ final class BridgeWebhook
     /** Bridge's X-Avantu-Timestamp may be this many seconds away from now. */
     public const TOLERANCE = 300;
 
+    private const CAMPAIGN_EVENTS = ['campaign.status', 'campaign.recipient.status'];
+
+    /** Need the email-tracking:read and transactional-emails:read permissions. */
+    private const EMAIL_EVENTS = [
+        'email.transactional.status', 'email.opened', 'email.clicked', 'email.delivered', 'email.bounced', 'email.spam_reported', 'email.unsubscribed',
+    ];
+
     public static function url(Tenant $tenant): string
     {
         return rtrim((string) config('app.url'), '/').'/api/webhooks/bridge/'.$tenant->slug;
@@ -28,7 +35,10 @@ final class BridgeWebhook
         return str_starts_with($url, 'https://') && is_string($host) && ! in_array($host, ['localhost', '127.0.0.1'], true) && ! str_ends_with($host, '.localhost');
     }
 
-    /** Creates the subscription (replacing one Bridge already has for this URL) and stores its secret. */
+    /**
+     * Creates the subscription (replacing one Bridge already has for this URL) and stores
+     * its secret. A key that may not read the email events still gets the campaign ones.
+     */
     public function register(Tenant $tenant): BridgeSettings
     {
         $settings = BridgeSettings::of($tenant);
@@ -42,10 +52,40 @@ final class BridgeWebhook
             'url' => $url,
             'name' => mb_substr('Rayo CRM · '.$tenant->name, 0, 120),
             'channels' => ['whatsapp', 'email', 'sms'],
-            'event_types' => ['campaign.status', 'campaign.recipient.status'],
+            'event_types' => [...self::CAMPAIGN_EVENTS, ...self::EMAIL_EVENTS],
+            'email_scope' => 'both',
+            'interaction_mode' => ['opens' => 'first', 'clicks' => 'first_per_link'],
         ];
+        $emails = true;
         try {
-            $created = $client->post('/campaign-event-subscriptions', $body);
+            $created = $this->create($client, $body, $url);
+        } catch (BridgeError $error) {
+            // The client answers 422 to a missing permission.
+            if ($error->httpStatus !== 422) {
+                throw $error;
+            }
+            $emails = false;
+            $created = $this->create($client, [...array_diff_key($body, ['email_scope' => 1, 'interaction_mode' => 1]), 'event_types' => self::CAMPAIGN_EVENTS], $url);
+        }
+        $secret = $created['secret'] ?? null;
+        $id = $created['item']['id'] ?? $created['id'] ?? null;
+        if (! is_string($secret) || $secret === '') {
+            throw new BridgeError('Bridge no devolvió el secreto de la suscripción.');
+        }
+        $updated = new BridgeSettings($settings->apiKey, $settings->connectedAt, $secret, is_string($id) ? $id : null, $emails);
+        BridgeSettings::save($tenant, $updated);
+
+        return $updated;
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<mixed>
+     */
+    private function create(BridgeClient $client, array $body, string $url): array
+    {
+        try {
+            return $client->post('/campaign-event-subscriptions', $body);
         } catch (BridgeError $error) {
             if ($error->httpStatus !== 409) {
                 throw $error;
@@ -56,17 +96,9 @@ final class BridgeWebhook
                     $client->delete('/campaign-event-subscriptions/'.rawurlencode($item['id']));
                 }
             }
-            $created = $client->post('/campaign-event-subscriptions', $body);
-        }
-        $secret = $created['secret'] ?? null;
-        $id = $created['item']['id'] ?? $created['id'] ?? null;
-        if (! is_string($secret) || $secret === '') {
-            throw new BridgeError('Bridge no devolvió el secreto de la suscripción.');
-        }
-        $updated = new BridgeSettings($settings->apiKey, $settings->connectedAt, $secret, is_string($id) ? $id : null);
-        BridgeSettings::save($tenant, $updated);
 
-        return $updated;
+            return $client->post('/campaign-event-subscriptions', $body);
+        }
     }
 
     /** Deletes the subscription in Bridge (if it still exists) and forgets its secret. */

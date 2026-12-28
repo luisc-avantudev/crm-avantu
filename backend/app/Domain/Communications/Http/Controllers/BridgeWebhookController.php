@@ -2,21 +2,26 @@
 
 namespace App\Domain\Communications\Http\Controllers;
 
+use App\Domain\Communications\Bridge\BridgeEmails;
 use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Bridge\BridgeWebhook;
+use App\Domain\Communications\Bridge\EmailOptOuts;
 use App\Domain\Communications\Campaigns\BridgeCampaigns;
 use App\Domain\Communications\Campaigns\RecipientStatus;
 use App\Domain\Communications\Models\Campaign;
 use App\Domain\Communications\Models\CampaignRecipient;
+use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 
 /**
- * Campaign events from Bridge (campaign.status, campaign.recipient.status), signed
+ * Campaign and email events from Bridge, signed
  * with X-Avantu-Signature over "{X-Avantu-Timestamp}.{raw body}". Events are applied
  * as they come; the periodic sync reconciles anything missed or out of order.
  *
@@ -55,6 +60,10 @@ class BridgeWebhookController extends Controller
     /** @param array<mixed> $event */
     private function apply(array $event): bool
     {
+        $emailId = $event['transactional_email_id'] ?? null;
+        if (is_string($emailId) && $emailId !== '') {
+            return $this->applyJourneyEmail($emailId, $event);
+        }
         $campaignId = $event['campaign_id'] ?? null;
         if (! is_string($campaignId) || $campaignId === '') {
             return false;
@@ -71,15 +80,19 @@ class BridgeWebhookController extends Controller
 
             return true;
         }
-        if (($event['type'] ?? null) !== 'campaign.recipient.status') {
+        $type = $event['type'] ?? null;
+        if ($type !== 'campaign.recipient.status' && ! (is_string($type) && str_starts_with($type, 'email.'))) {
             return false;
         }
         $recipientId = is_string($event['recipient_id'] ?? null) ? $event['recipient_id'] : ($data['id'] ?? null);
         $recipients = $campaign->recipients()->where('is_holdout', false);
-        $recipient = is_string($recipientId) ? (clone $recipients)->where('bridge_recipient_id', $recipientId)->first() : null;
+        $recipient = Str::isUuid($recipientId) ? (clone $recipients)->where('bridge_recipient_id', $recipientId)->first() : null;
         if ($recipient === null) {
             $key = RecipientStatus::addressKey(is_string($data['email'] ?? null) ? $data['email'] : (is_string($data['phone_number'] ?? null) ? $data['phone_number'] : null));
             $recipient = $key === null ? null : $recipients->get()->first(fn (CampaignRecipient $row) => RecipientStatus::addressKey($row->address) === $key);
+        }
+        if ($type !== 'campaign.recipient.status') {
+            return $this->applyInteraction($campaign, $recipient, (string) $type, $event);
         }
         if ($recipient === null) {
             return false;
@@ -90,5 +103,77 @@ class BridgeWebhookController extends Controller
             'id' => $recipientId,
             'updated_at' => $data['updated_at'] ?? $event['occurred_at'] ?? null,
         ], force: false);
+    }
+
+    /**
+     * An opt-out is applied at once. For the rest (opens, clicks, bounces) Bridge's
+     * totals tell the automatic signals apart, so the next sync reads them again.
+     *
+     * @param  array<mixed>  $event
+     */
+    private function applyInteraction(Campaign $campaign, ?CampaignRecipient $recipient, string $type, array $event): bool
+    {
+        $campaign->forceFill(['tracking_checked_at' => null])->save();
+        $reason = self::optOut($type);
+        if ($reason === null || $recipient === null) {
+            return $reason === null;
+        }
+        if ($type === 'email.unsubscribed' && $recipient->unsubscribed_at === null) {
+            $recipient->forceFill(['unsubscribed_at' => self::time($event)->utc()])->save();
+        } elseif ($type === 'email.unsubscribed') {
+            return false;
+        }
+
+        return EmailOptOuts::withdraw($recipient->address, $recipient->contact_id, $reason, self::time($event)) > 0;
+    }
+
+    /** @param array<mixed> $event */
+    private function applyJourneyEmail(string $emailId, array $event): bool
+    {
+        $message = CommunicationMessage::query()->where('channel', 'email')->where('provider_message_id', $emailId)->first();
+        if ($message === null) {
+            return false;
+        }
+        $type = (string) ($event['type'] ?? '');
+        $data = is_array($event['data'] ?? null) ? $event['data'] : [];
+        $reason = self::optOut($type);
+        if ($reason !== null) {
+            // A repeated event must not withdraw a consent given again later.
+            if (($message->metadata['opted_out'] ?? null) === true) {
+                return false;
+            }
+            $message->update(['metadata' => [...$message->metadata, 'opted_out' => true]]);
+
+            return EmailOptOuts::withdraw($message->contact?->email, $message->contact_id, $reason, self::time($event)) > 0;
+        }
+        $changes = match ($type) {
+            'email.transactional.status' => BridgeEmails::changes($message, $data),
+            'email.delivered' => BridgeEmails::changes($message, ['status' => 'delivered']),
+            // A temporary bounce may still be delivered.
+            'email.bounced' => in_array($data['severity'] ?? null, ['permanent', 'hard'], true)
+                ? BridgeEmails::changes($message, ['status' => 'failed', 'error' => 'El correo rebotó: la dirección no recibe mensajes.']) : [],
+            default => [],
+        };
+        if ($changes === []) {
+            return false;
+        }
+        $message->update($changes);
+
+        return true;
+    }
+
+    private static function optOut(string $type): ?string
+    {
+        return match ($type) {
+            'email.unsubscribed' => EmailOptOuts::UNSUBSCRIBED,
+            'email.spam_reported' => EmailOptOuts::SPAM,
+            default => null,
+        };
+    }
+
+    /** @param array<mixed> $event */
+    private static function time(array $event): Carbon
+    {
+        return is_string($event['occurred_at'] ?? null) && strtotime($event['occurred_at']) !== false ? Carbon::parse($event['occurred_at']) : now();
     }
 }

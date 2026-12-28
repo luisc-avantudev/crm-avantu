@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Accounts\Models\ContactCommunicationPreference;
 use App\Domain\Accounts\Models\CustomRecord;
 use App\Domain\Communications\Actions\MaterializeDueJourneys;
 use App\Domain\Communications\Models\CommunicationMessage;
@@ -471,4 +472,31 @@ it('does not send an email without a subject', function () {
     ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk();
     Http::assertNothingSent();
     expect(journeyEmail($this))->status->toBe('failed')->error->toContain('no tiene asunto');
+});
+
+it('takes the results and opt-outs of journey emails from Bridge notifications', function () {
+    emailJourney($this, 'mailrelay');
+    Http::fake(['bridge.avantu.tech/api/v1/transactional-emails' => Http::response(['item' => ['id' => 'mail-1', 'status' => 'queued']], 202)]);
+    ($this->api)()->postJson('/api/communications/dispatch-due')->assertOk();
+    $tenant = $this->tenant->refresh();
+    $tenant->settings = [...$tenant->settings, 'bridge' => [...$tenant->settings['bridge'], 'webhook_secret' => 'whsec_test']];
+    $tenant->save();
+    $event = function (string $type, array $data = []) {
+        $body = json_encode(['id' => '1', 'type' => $type, 'campaign_id' => null, 'transactional_email_id' => 'mail-1', 'channel' => 'email', 'data' => $data, 'occurred_at' => now()->toIso8601String()]);
+
+        return $this->call('POST', '/api/webhooks/bridge/'.$this->tenant->slug, [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_AVANTU_TIMESTAMP' => (string) time(),
+            'HTTP_X_AVANTU_SIGNATURE' => 'sha256='.hash_hmac('sha256', time().'.'.$body, 'whsec_test')], $body)->assertOk()->json('applied');
+    };
+
+    expect($event('email.bounced', ['severity' => 'temporary']))->toBe(0)
+        ->and($event('email.transactional.status', ['status' => 'accepted']))->toBe(1)
+        ->and(journeyEmail($this)->status)->toBe('sent')
+        ->and($event('email.delivered'))->toBe(1)
+        // A late event never takes it back.
+        ->and($event('email.transactional.status', ['status' => 'accepted']))->toBe(0)
+        ->and(journeyEmail($this)->status)->toBe('delivered')
+        ->and($event('email.unsubscribed'))->toBe(1)
+        ->and($event('email.unsubscribed'))->toBe(0);
+    $consent = asTenant($this->tenant, fn () => ContactCommunicationPreference::query()->where('contact_id', $this->contact)->where('channel', 'email')->firstOrFail());
+    expect($consent)->consent_status->toBe('withdrawn')->consent_source->toBe('Baja desde un correo');
 });

@@ -8,6 +8,7 @@ use App\Domain\Communications\Actions\MaterializeDueJourneys;
 use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeMessages;
 use App\Domain\Communications\Bridge\BridgeSettings;
+use App\Domain\Communications\Bridge\EmailOptOuts;
 use App\Domain\Communications\Campaigns\SyncCampaigns;
 use App\Domain\Communications\WhatsApp\BridgeLine;
 use App\Domain\Communications\WhatsApp\SyncBridgeConversations;
@@ -81,8 +82,10 @@ Artisan::command('communications:bridge-sync', function (TenantContext $context)
     if (Feature::active('b2c') && $settings->configured()) {
         $result = (new BridgeMessages(BridgeClient::forSettings($settings)))->syncStatuses();
         $this->info("Journey messages through Bridge: {$result['checked']} checked, {$result['changed']} changed.");
+        $optOuts = EmailOptOuts::register($settings);
+        $this->info("Email opt-outs in Bridge: {$optOuts['registered']} registered, {$optOuts['failed']} failed.");
     }
-})->purpose('Refresh the delivery status of journey WhatsApp messages and emails sent through Bridge');
+})->purpose('Refresh the delivery status of journey WhatsApp messages and emails sent through Bridge, and register email opt-outs there');
 Schedule::command('tenants:run communications:bridge-sync')->everyFiveMinutes()->withoutOverlapping(30)->onOneServer();
 
 Artisan::command('conversations:bridge-sync', function (TenantContext $context, SyncBridgeConversations $sync): void {

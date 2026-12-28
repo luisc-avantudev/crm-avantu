@@ -174,6 +174,7 @@ final class BridgeClient
             $response->status() === 403 && str_starts_with($path, '/email-tracking-settings') => [422, 'La clave de Bridge de esta empresa no tiene los permisos de seguimiento (email-tracking:read y email-tracking:write). Pide al administrador de la plataforma que los agregue en Bridge.'],
             $response->status() === 403 && str_starts_with($path, '/transactional-emails') => [422, 'La clave de Bridge de esta empresa no tiene los permisos de correo individual (transactional-emails:send y transactional-emails:read). Pide al administrador de la plataforma que los agregue en Bridge.'],
             $response->status() === 404 && $path === '/transactional-emails' => [404, 'Bridge no encontró activo el remitente por defecto. Revísalo en Comunicaciones → Configuración → Bridge y remitentes.'],
+            $response->status() === 403 && str_starts_with($path, '/email-marketing-exclusions') => [422, 'La clave de Bridge de esta empresa no tiene el permiso de bajas (email-exclusions:write). Pide al administrador de la plataforma que lo agregue en Bridge.'],
             $response->status() === 403 => [422, 'La clave de Bridge no tiene permiso para esta operación.'.self::suffix($detail)],
             $response->status() === 404 => [404, 'Bridge no encontró el recurso solicitado.'],
             $response->status() === 409 => [409, 'Bridge no permite esta operación en el estado actual.'.self::suffix($detail)],

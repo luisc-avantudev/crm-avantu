@@ -85,6 +85,10 @@ final class BridgeEmails
         if ($status === '' || $status === ($message->metadata['delivery'] ?? null)) {
             return [];
         }
+        // Webhook events may arrive out of order: what already ended does not go back.
+        if (in_array($message->status, ['delivered', 'failed', 'replied'], true) && ! in_array($status, ['delivered', 'failed'], true)) {
+            return [];
+        }
         $error = is_string($item['error'] ?? null) && $item['error'] !== '' ? mb_substr($item['error'], 0, 2000) : null;
 
         return [

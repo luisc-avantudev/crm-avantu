@@ -23,7 +23,11 @@ type Connection = {
   connected_at: string | null;
   base_url: string;
   webhook_configured: boolean;
+  /** The notifications also bring email results and opt-outs. */
+  webhook_emails: boolean;
   webhook_url: string;
+  /** Email withdrawals of the CRM that Bridge does not have yet. */
+  pending_opt_outs: number;
 };
 type BridgeNumber = { id: string; phone: string | null; name: string | null; calls_enabled: boolean };
 type SmtpProfile = {
@@ -226,10 +230,15 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
                   </p>
                   <p className="text-muted">
                     El CRM consulta los resultados de las campañas cada 5 minutos y cada vez que abres una. Con los avisos
-                    activos, Bridge además avisa al instante a {connection.webhook_url} cuando cambia una campaña o un
-                    destinatario. Requiere que el CRM esté publicado con HTTPS.
+                    activos, Bridge además avisa al instante a {connection.webhook_url} cuando cambia una campaña, un destinatario
+                    o un correo, y cuando alguien se da de baja. Requiere que el CRM esté publicado con HTTPS.
                   </p>
                 </div>
+                {canManage && connection.webhook_configured && !connection.webhook_emails && (
+                  <ActionButton type="button" pending={webhookAction.pending} onClick={() => void webhook(true)}>
+                    Incluir los de correo
+                  </ActionButton>
+                )}
                 {canManage && (
                   <ActionButton
                     type="button"
@@ -241,7 +250,22 @@ export function BridgeTab({ canManage }: { canManage: boolean }) {
                   </ActionButton>
                 )}
               </div>
+              {connection.webhook_configured && !connection.webhook_emails && (
+                <p className="mt-2 text-amber-800">
+                  Estos avisos no incluyen rebotes ni bajas de correo. Si al incluirlos sigue este mensaje, la clave de Bridge
+                  necesita los permisos email-tracking:read y transactional-emails:read.
+                </p>
+              )}
             </div>
+            {connection.pending_opt_outs > 0 && (
+              <Notice>
+                {connection.pending_opt_outs === 1
+                  ? "Hay 1 baja de correo por registrar en Bridge."
+                  : `Hay ${connection.pending_opt_outs.toLocaleString("es-CO")} bajas de correo por registrar en Bridge.`}{" "}
+                Se intenta cada 5 minutos. Si el número no baja, la clave necesita el permiso email-exclusions:write. El CRM ya no
+                les escribe.
+              </Notice>
+            )}
             <div>
               <p className="mb-2 font-medium text-ink">Líneas de WhatsApp autorizadas</p>
               {numbers === null ? (

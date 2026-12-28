@@ -3,6 +3,7 @@
 namespace App\Domain\Communications\Campaigns;
 
 use App\Domain\Accounts\Models\AccountActivity;
+use App\Domain\Communications\Bridge\EmailOptOuts;
 use App\Domain\Communications\Models\Campaign;
 use App\Domain\Communications\Models\CampaignRecipient;
 use Illuminate\Support\Carbon;
@@ -125,11 +126,19 @@ final class RecipientStatus
         if ($recipient->read_at === null && is_string($tracking['first_open_at'] ?? null)) {
             $changes['read_at'] = $this->time($tracking['first_open_at'])->utc();
         }
+        // Only the first time: the person may consent again later.
+        $unsubscribed = ($tracking['unsubscribed'] ?? null) === true && $recipient->unsubscribed_at === null;
+        if ($unsubscribed) {
+            $changes['unsubscribed_at'] = $this->time($tracking['unsubscribed_at'] ?? null)->utc();
+        }
         $recipient->fill($changes);
         if (! $recipient->isDirty()) {
             return false;
         }
         $recipient->save();
+        if ($unsubscribed) {
+            EmailOptOuts::withdraw($recipient->address, $recipient->contact_id, EmailOptOuts::UNSUBSCRIBED, $recipient->unsubscribed_at);
+        }
         if ($statusChanged) {
             $this->timeline($campaign, $recipient);
         }

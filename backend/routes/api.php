@@ -281,6 +281,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('communications/campaigns/{campaign}/send', [CampaignController::class, 'send'])->whereNumber('campaign')->middleware('throttle:10,1');
         Route::post('communications/campaigns/{campaign}/cancel', [CampaignController::class, 'cancel'])->whereNumber('campaign');
         Route::post('communications/campaigns/{campaign}/resume', [CampaignController::class, 'resume'])->whereNumber('campaign');
+        Route::post('communications/campaigns/{campaign}/retry', [CampaignController::class, 'retry'])->whereNumber('campaign');
         Route::get('communications/audience/options', [AudienceController::class, 'options']);
         Route::post('communications/audience/preview', [AudienceController::class, 'preview'])->middleware('throttle:30,1');
         Route::post('communications/audience/csv', [AudienceController::class, 'csv'])->middleware('throttle:10,1');
