@@ -5557,6 +5557,12 @@
                                                 },
                                                 "webhook_configured": {
                                                     "type": "boolean"
+                                                },
+                                                "journey_email_provider": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -5566,7 +5572,8 @@
                                                 "gateway_configured",
                                                 "gateway_endpoint",
                                                 "from",
-                                                "webhook_configured"
+                                                "webhook_configured",
+                                                "journey_email_provider"
                                             ]
                                         }
                                     },
@@ -5710,6 +5717,12 @@
                                                 },
                                                 "webhook_configured": {
                                                     "type": "boolean"
+                                                },
+                                                "journey_email_provider": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -5719,7 +5732,8 @@
                                                 "gateway_configured",
                                                 "gateway_endpoint",
                                                 "from",
-                                                "webhook_configured"
+                                                "webhook_configured",
+                                                "journey_email_provider"
                                             ]
                                         }
                                     },

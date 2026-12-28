@@ -8,6 +8,7 @@ use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Jobs\DeliverCommunicationMessage;
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Communications\Support\CommunicationSettings;
+use App\Domain\Communications\Support\EmailChannel;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -59,9 +60,15 @@ class CommunicationMessageController extends Controller
             throw ValidationException::withMessages(['message' => 'Solo se pueden reintentar mensajes fallidos.']);
         }
         $settings = CommunicationSettings::of($context->getOrFail());
-        $throughBridge = $message->channel === 'whatsapp' && BridgeSettings::of($context->getOrFail())->configured();
+        $throughBridge = match ($message->channel) {
+            'whatsapp' => BridgeSettings::of($context->getOrFail())->configured(),
+            'email' => EmailChannel::forJourneys($context->getOrFail()) !== null,
+            default => false,
+        };
         if (! $settings->live() || (! $throughBridge && ! $settings->gatewayConfigured())) {
-            throw ValidationException::withMessages(['gateway' => 'Desactiva el modo de prueba y configura el gateway antes de reintentar.']);
+            throw ValidationException::withMessages(['gateway' => $message->channel === 'email'
+                ? 'Desactiva el modo de prueba y elige el remitente de correo por defecto antes de reintentar.'
+                : 'Desactiva el modo de prueba y configura el gateway antes de reintentar.']);
         }
         $message->update(['status' => 'queued', 'error' => null]);
         DeliverCommunicationMessage::dispatch($message->id);

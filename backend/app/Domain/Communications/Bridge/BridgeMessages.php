@@ -4,12 +4,13 @@ namespace App\Domain\Communications\Bridge;
 
 use App\Domain\Communications\Models\CommunicationMessage;
 use App\Domain\Communications\Models\CommunicationTemplate;
+use App\Domain\Communications\Support\EmailChannel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Journey reminders sent one by one through Bridge (POST /messages). Bridge only
- * sends single WhatsApp messages, and outside the 24-hour window Meta requires an
+ * WhatsApp journey reminders sent one by one through Bridge (POST /messages); the
+ * emails go in BridgeEmails. Outside the 24-hour window Meta requires an
  * approved template, so a WhatsApp journey template is linked to one: its
  * variables are filled from the CRM variables chosen for each of them.
  */
@@ -86,23 +87,26 @@ final class BridgeMessages
     }
 
     /**
-     * Refreshes the delivery status of journey messages sent through Bridge.
+     * Refreshes the delivery status of journey messages sent through Bridge, WhatsApp and email.
      *
      * @return array{checked: int, changed: int}
      */
     public function syncStatuses(): array
     {
         $result = ['checked' => 0, 'changed' => 0];
-        // Delivered messages are followed too, until WhatsApp reports them read.
+        // Delivered WhatsApp messages are followed too, until they are read. Emails, until Bridge has nothing else to say.
         $messages = CommunicationMessage::query()->whereNotNull('provider_message_id')
             ->where(fn ($query) => $query->where('status', 'sent')
-                ->orWhere(fn ($query) => $query->where('status', 'delivered')->whereNull('metadata->read_at')))
+                ->orWhere(fn ($query) => $query->where('status', 'delivered')->where('channel', 'whatsapp')->whereNull('metadata->read_at')))
+            // An SMTP server never says more than "accepted".
+            ->where(fn ($query) => $query->where('channel', 'whatsapp')->orWhere('metadata->email_provider', '!=', EmailChannel::SMTP)
+                ->orWhereNull('metadata->delivery')->orWhere('metadata->delivery', '!=', 'accepted'))
             ->where('metadata->provider', 'bridge')->where('sent_at', '>=', now()->subDays(self::RECENT_DAYS))
             ->orderBy('id')->limit(500)->get();
 
         foreach ($messages as $message) {
             try {
-                $json = $this->client->get('/messages/'.rawurlencode((string) $message->provider_message_id));
+                $json = $this->client->get(($message->channel === 'email' ? '/transactional-emails/' : '/messages/').rawurlencode((string) $message->provider_message_id));
             } catch (BridgeError $error) {
                 Log::warning('Bridge message status failed', ['message_id' => $message->id, 'error' => $error->getMessage()]);
 
@@ -110,6 +114,15 @@ final class BridgeMessages
             }
             $result['checked']++;
             $item = (array) ($json['item'] ?? $json['data'] ?? $json);
+            if ($message->channel === 'email') {
+                $changes = BridgeEmails::changes($message, $item);
+                if ($changes !== []) {
+                    $message->update($changes);
+                    $result['changed']++;
+                }
+
+                continue;
+            }
             $status = self::status($item['status'] ?? null);
             $read = self::isRead($item['status'] ?? null);
             if ($status !== null && ($status !== $message->status || ($read && ! isset($message->metadata['read_at'])))) {

@@ -82,7 +82,7 @@ Artisan::command('communications:bridge-sync', function (TenantContext $context)
         $result = (new BridgeMessages(BridgeClient::forSettings($settings)))->syncStatuses();
         $this->info("Journey messages through Bridge: {$result['checked']} checked, {$result['changed']} changed.");
     }
-})->purpose('Refresh the delivery status of journey WhatsApp messages sent through Bridge');
+})->purpose('Refresh the delivery status of journey WhatsApp messages and emails sent through Bridge');
 Schedule::command('tenants:run communications:bridge-sync')->everyFiveMinutes()->withoutOverlapping(30)->onOneServer();
 
 Artisan::command('conversations:bridge-sync', function (TenantContext $context, SyncBridgeConversations $sync): void {

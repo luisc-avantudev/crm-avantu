@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkLabel, senderProblem, usableSenders } from "./emailChannel";
+import { checkLabel, lacksJourneyEmails, senderProblem, usableSenders } from "./emailChannel";
 
 const sender = (id: string, extra = {}) => ({ id, name: id, from_email: `${id}@example.com`, active: true, ...extra });
 
@@ -19,6 +19,16 @@ describe("email channel", () => {
     expect(senderProblem(channel, null)).toBeNull();
     expect(senderProblem({ provider: "smtp", profile_id: null }, [])).toBeNull();
     expect(senderProblem({ provider: "mailrelay", profile_id: null }, [])).toContain("Mailrelay");
+  });
+
+  it("warns when the Mailrelay account can't send journey emails", () => {
+    const channel = { provider: "mailrelay", profile_id: "a" } as const;
+    expect(lacksJourneyEmails(channel, [sender("a", { transactional_enabled: false })])).toBe(true);
+    expect(lacksJourneyEmails(channel, [sender("a", { transactional_enabled: null })])).toBe(false);
+    expect(lacksJourneyEmails({ provider: "smtp", profile_id: "a" }, [sender("a", { transactional_enabled: false })])).toBe(
+      false,
+    );
+    expect(lacksJourneyEmails(channel, null)).toBe(false);
   });
 
   it("translates known checks and shows unknown ones as they come", () => {

@@ -33,7 +33,14 @@ it('guides a new tenant through its steps until it is complete', function () {
         ->and($steps['industry_pack']['done'])->toBeTrue()
         ->and($steps['accounts']['done'])->toBeTrue()
         ->and($steps['billing']['done'])->toBeTrue()
-        ->and($steps['team']['done'])->toBeFalse();
+        ->and($steps['team']['done'])->toBeFalse()
+        ->and($steps['channel']['done'])->toBeFalse();
+
+    // Bridge is a message channel too, without the gateway.
+    $settings = $tenant->refresh()->settings;
+    $tenant->update(['settings' => [...($settings ?? []), 'bridge' => ['api_key' => 'ah_live_good_key_1234']]]);
+    expect(collect(actingInTenant($owner, $tenant)->getJson('/api/onboarding')->json('data.steps'))->keyBy('key')['channel']['done'])->toBeTrue();
+    $tenant->update(['settings' => $settings]);
 
     foreach (['team', 'catalog', 'channel', 'journeys'] as $step) {
         actingInTenant($owner, $tenant)->postJson("/api/onboarding/steps/{$step}/skip")->assertOk()->assertJsonPath('data.completed', false);

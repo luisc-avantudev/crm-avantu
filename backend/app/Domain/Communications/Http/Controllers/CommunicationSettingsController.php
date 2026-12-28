@@ -5,6 +5,7 @@ namespace App\Domain\Communications\Http\Controllers;
 use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Communications\Http\Concerns\GuardsCommunications;
 use App\Domain\Communications\Support\CommunicationSettings;
+use App\Domain\Communications\Support\EmailChannel;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
@@ -27,7 +28,9 @@ class CommunicationSettingsController extends Controller
     {
         $this->guard();
 
-        return response()->json(['data' => CommunicationSettings::of($context->getOrFail())->toPublicArray()]);
+        $tenant = $context->getOrFail();
+
+        return response()->json(['data' => $this->present($tenant, CommunicationSettings::of($tenant))]);
     }
 
     public function update(Request $request, TenantContext $context): JsonResponse
@@ -59,7 +62,7 @@ class CommunicationSettingsController extends Controller
         }
         $this->save($tenant, $next);
 
-        return response()->json(['data' => $next->toPublicArray()]);
+        return response()->json(['data' => $this->present($tenant, $next)]);
     }
 
     /** Generates a new webhook signing secret and shows it this one time. */
@@ -72,6 +75,16 @@ class CommunicationSettingsController extends Controller
         $this->save($tenant, new CommunicationSettings($current->enabled, $current->testMode, $current->weeklyCap, [...$current->gateway, 'webhook_secret' => $secret]));
 
         return response()->json(['data' => ['webhook_secret' => $secret]]);
+    }
+
+    /** @return array<string, mixed> */
+    private function present(Tenant $tenant, CommunicationSettings $settings): array
+    {
+        return [
+            ...$settings->toPublicArray(),
+            // Bridge provider the journey emails leave by (smtp, mailrelay); null: through the gateway.
+            'journey_email_provider' => EmailChannel::forJourneys($tenant)?->provider,
+        ];
     }
 
     private function save(Tenant $tenant, CommunicationSettings $settings): void

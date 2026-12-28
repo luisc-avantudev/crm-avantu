@@ -2,6 +2,7 @@
 
 namespace App\Domain\Communications\Support;
 
+use App\Domain\Communications\Bridge\BridgeSettings;
 use App\Domain\Tenancy\Models\Tenant;
 
 /**
@@ -36,6 +37,17 @@ final readonly class EmailChannel
             in_array($provider, self::PROVIDERS, true) ? $provider : self::SMTP,
             is_string($profile) && $profile !== '' ? $profile : null,
         );
+    }
+
+    /**
+     * The channel journey emails leave by through Bridge, or null when the company has
+     * no Bridge key or no default sender: then they go through the message gateway.
+     */
+    public static function forJourneys(Tenant $tenant): ?self
+    {
+        $channel = self::of($tenant);
+
+        return $channel->profileId !== null && BridgeSettings::of($tenant)->configured() ? $channel : null;
     }
 
     /** Where Bridge keeps this provider's senders. */

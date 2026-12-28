@@ -6,7 +6,14 @@ import { ActionButton, FieldError } from "@/components/ui/feedback";
 import { Notice, Panel } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { requestApi } from "@/lib/api/client";
-import { type EmailChannel, type EmailProvider, senderProblem, type SenderProfile, usableSenders } from "@/lib/emailChannel";
+import {
+  type EmailChannel,
+  type EmailProvider,
+  lacksJourneyEmails,
+  senderProblem,
+  type SenderProfile,
+  usableSenders,
+} from "@/lib/emailChannel";
 import { useAction } from "@/lib/useAction";
 
 const OPTIONS: { value: EmailProvider; title: string; help: string }[] = [
@@ -56,7 +63,10 @@ export function EmailChannelPanel({
   }
 
   return (
-    <Panel title="Canal de correo" description="Por dónde prefiere la empresa enviar sus correos y con qué remitente.">
+    <Panel
+      title="Canal de correo"
+      description="Por dónde envía la empresa sus correos y con qué remitente. Los recorridos siempre usan el remitente por defecto; cada campaña puede cambiarlo."
+    >
       <div className="space-y-4 text-sm">
         <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Canal de correo">
           {OPTIONS.map((option) => (
@@ -92,6 +102,12 @@ export function EmailChannelPanel({
           <Notice>
             Las campañas nuevas empiezan con esta cuenta y piden el grupo de contactos. Para usar datos como la mascota, o un
             enlace de formulario, elige un remitente SMTP en esa campaña.
+          </Notice>
+        )}
+        {lacksJourneyEmails(draft, list) && (
+          <Notice tone="error">
+            Esta cuenta de Mailrelay no tiene habilitado el correo individual: las campañas salen, pero los correos de los
+            recorridos fallarán. Actívalo en Mailrelay y vuelve a verificar la cuenta.
           </Notice>
         )}
         <div className="flex flex-wrap items-end justify-between gap-3">

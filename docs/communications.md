@@ -10,7 +10,7 @@ La función B2C gestiona plantillas, journeys, mensajes, credenciales cifradas y
 - **Campañas:** Campañas, Población y Plantillas de WhatsApp (por Bridge, ver [integrations/bridge.md](integrations/bridge.md)).
 - **Configuración:** conexión con Bridge (y remitentes de correo) y Ajustes de envío.
 
-Los recordatorios de WhatsApp de los recorridos salen por Bridge con una plantilla aprobada; correo y SMS siguen el contrato del relay de abajo.
+Los recordatorios de WhatsApp de los recorridos salen por Bridge con una plantilla aprobada. Los correos salen por Bridge (SMTP o Mailrelay) cuando la empresa tiene remitente por defecto (ver [Correos de los recorridos](integrations/bridge.md#correos-de-los-recorridos)); si no, siguen el contrato del relay de abajo, igual que los SMS.
 
 ## Seguridad de envío
 
@@ -40,7 +40,7 @@ Una respuesta 2xx confirma recepción; opcionalmente incluye `message_id`. La ru
 
 ## Ajustes
 
-- `GET /api/communications/settings`: estado (`enabled`, `test_mode`, `weekly_frequency_cap`, `gateway_configured`, `gateway_endpoint`, `from`, `webhook_configured`). Nunca devuelve el token ni el secreto.
+- `GET /api/communications/settings`: estado (`enabled`, `test_mode`, `weekly_frequency_cap`, `gateway_configured`, `gateway_endpoint`, `from`, `webhook_configured`, `journey_email_provider`: `smtp`, `mailrelay` o `null` si los correos salen por el gateway). Nunca devuelve el token ni el secreto.
 - `PUT /api/communications/settings`: un token vacío conserva el guardado. No se pueden activar envíos reales sin endpoint y token.
 - `POST /api/communications/settings/rotate-webhook-secret`: genera el secreto y lo muestra una sola vez.
 

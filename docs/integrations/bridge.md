@@ -26,7 +26,7 @@ El plan completo, por fases, está en el documento "Plan: campañas en el CRM co
 
 Cada empresa elige su canal de correo preferido y un remitente por defecto en Comunicaciones → Configuración → Bridge y remitentes. Se guarda en `tenants.settings.email` (`provider`: `smtp` o `mailrelay`, y `profile_id`); sin elección es SMTP. Lo lee `EmailChannel`.
 
-- Es solo el punto de partida: una campaña nueva empieza con ese remitente y cada campaña guarda el suyo, así que cambiar la preferencia no altera las campañas existentes. Los correos de los recorridos todavía salen por el gateway genérico.
+- Es solo el punto de partida: una campaña nueva empieza con ese remitente y cada campaña guarda el suyo, así que cambiar la preferencia no altera las campañas existentes. Los correos de los recorridos usan siempre este remitente (ver Correos de los recorridos).
 - Al guardar, el CRM comprueba en Bridge que el remitente exista en ese canal, esté activo y, en Mailrelay, tenga habilitadas las campañas. Mailrelay exige elegir una cuenta.
 - Si se cambia o se quita la clave de Bridge, se olvida el remitente por defecto (pertenece a esa clave) y se conserva el canal.
 - **Cuenta de Mailrelay** (`/email-profiles` de Bridge): dominio `*.ipzmarketing.com`, API key y remitente. La API key va directo a Bridge y nunca queda en el CRM ni vuelve al navegador; al editar, vacía conserva la guardada. El dominio no se puede cambiar. No hay `DELETE`: se desactiva con `active: false`.
@@ -268,8 +268,20 @@ Los recordatorios de los recorridos con canal WhatsApp salen por Bridge cuando l
 - Si al cliente le falta un dato de una variable, el mensaje queda **fallido** con el motivo (Meta no acepta parámetros vacíos). Si Bridge está conectado y la plantilla no está vinculada, también queda fallido con un mensaje claro, y no se usa el gateway genérico.
 - Un error de Bridge deja el mensaje fallido sin reintento automático (Bridge pudo haberlo tomado y un segundo envío llegaría dos veces); se reintenta desde el Historial.
 - Estado de entrega: `communications:bridge-sync` cada 5 minutos consulta `GET /messages/{id}` de los mensajes enviados en los últimos 3 días (`delivered` y `read` → entregado, y `read` guarda además `metadata.read_at`, que el historial muestra como "Leído"; los entregados sin `read_at` se siguen consultando hasta que llegue la lectura o pasen los 3 días; `failed`, `undelivered`, `rejected`, `error`, `expired` → fallido). Los nombres de estado de Bridge no están documentados: se leen de forma tolerante.
-- Correo y SMS de recorridos siguen por el gateway genérico de Ajustes de envío: Bridge no tiene envío individual para esos canales, solo campañas.
+- Los correos salen por el canal de la empresa (sección siguiente). Los SMS siguen por el gateway genérico de Ajustes de envío.
 - El modo de prueba, el consentimiento, el tope semanal y la supresión por compra aplican igual que antes.
+
+## Correos de los recorridos
+
+Si la empresa tiene clave de Bridge y remitente por defecto, los correos de los recorridos salen uno por uno con `POST /transactional-emails` por SMTP (`smtp_profile_id`) o Mailrelay (`profile_id`). Lo decide `EmailChannel::forJourneys` y lo envía `BridgeEmails`. Sin clave o sin remitente por defecto, siguen por el gateway genérico.
+
+- **Sin duplicados:** cada solicitud lleva una `Idempotency-Key` propia y se guarda en `metadata.email_request` antes de salir. Si Bridge no responde (o responde 5xx), la cola repite exactamente la misma solicitud y Bridge devuelve el correo ya registrado. El cuerpo se guarda como texto porque Postgres reordena las llaves de un objeto JSON y Bridge rechaza la misma clave con otro cuerpo. Si Bridge rechaza la solicitud, el siguiente intento empieza con una clave nueva y datos frescos.
+- **Estado:** `communications:bridge-sync` consulta `GET /transactional-emails/{id}` durante 3 días y guarda el estado de Bridge en `metadata.delivery`. `delivered` → entregado, `failed` → fallido con el motivo; `queued`, `sending` y `accepted` siguen como enviado. En SMTP `accepted` es el estado final: el servidor no confirma la entrega.
+- **Resultado incierto (`uncertain`):** el historial lo muestra como "Sin confirmar" y no se puede reintentar, porque el cliente pudo haberlo recibido.
+- **Plantilla:** el correo va en texto plano. Sin asunto o sin texto queda fallido con el motivo.
+- **Mailrelay:** la cuenta necesita habilitado el correo individual (`transactional_enabled`); la pantalla avisa si no lo está.
+- **Permisos de la clave:** `transactional-emails:send` y `transactional-emails:read`.
+- Las aperturas y los clics de estos correos no se miden todavía. Falta la prueba con cuentas reales de SMTP y Mailrelay.
 
 ## Sandbox y producción
 

@@ -52,11 +52,12 @@ final class BridgeClient
 
     /**
      * @param  array<string, mixed>  $body
+     * @param  array<string, string>  $headers
      * @return array<mixed>
      */
-    public function post(string $path, array $body = []): array
+    public function post(string $path, array $body = [], array $headers = []): array
     {
-        return $this->request('POST', $path, ['json' => (object) $body]);
+        return $this->request('POST', $path, ['json' => (object) $body, ...($headers === [] ? [] : ['headers' => $headers])]);
     }
 
     /**
@@ -171,6 +172,8 @@ final class BridgeClient
             $response->status() === 401 => [422, 'Bridge rechazó la clave API. Revisa que esté completa y activa.'],
             $response->status() === 403 && str_starts_with($path, '/email-profiles') => [422, 'La clave de Bridge de esta empresa no tiene los permisos de Mailrelay (email-profiles:read, email-profiles:write y campaigns:write). Pide al administrador de la plataforma que los agregue en Bridge.'],
             $response->status() === 403 && str_starts_with($path, '/email-tracking-settings') => [422, 'La clave de Bridge de esta empresa no tiene los permisos de seguimiento (email-tracking:read y email-tracking:write). Pide al administrador de la plataforma que los agregue en Bridge.'],
+            $response->status() === 403 && str_starts_with($path, '/transactional-emails') => [422, 'La clave de Bridge de esta empresa no tiene los permisos de correo individual (transactional-emails:send y transactional-emails:read). Pide al administrador de la plataforma que los agregue en Bridge.'],
+            $response->status() === 404 && $path === '/transactional-emails' => [404, 'Bridge no encontró activo el remitente por defecto. Revísalo en Comunicaciones → Configuración → Bridge y remitentes.'],
             $response->status() === 403 => [422, 'La clave de Bridge no tiene permiso para esta operación.'.self::suffix($detail)],
             $response->status() === 404 => [404, 'Bridge no encontró el recurso solicitado.'],
             $response->status() === 409 => [409, 'Bridge no permite esta operación en el estado actual.'.self::suffix($detail)],
