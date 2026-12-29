@@ -338,10 +338,26 @@ Cada mensaje se guarda una sola vez (`whatsapp_messages.provider_message_id`). S
 - Responder con texto dentro de las 24 horas (`POST /messages`), con estado: enviando, enviado, entregado, leído o no entregado. Si Bridge no contesta, el mensaje queda como no entregado y nunca se reintenta solo.
 - Pasadas las 24 horas, **Responder con plantilla**: lista las plantillas aprobadas de la línea con sus variables llenas con los datos del cliente (los elegidos en Comunicaciones → Plantillas; si no hay, por el nombre corto de la variable). El agente puede cambiarlas y el hilo guarda el texto final. No se ofrecen plantillas con archivo en el encabezado, enlace variable en un botón o variables numeradas (`{{1}}`). Tampoco se le puede escribir así a quien retiró su consentimiento de WhatsApp.
 - Asignar un agente (cualquier usuario de la empresa), filtrar con las pestañas Todas, Asignadas (con "Solo las asignadas a mí") y Sin asignar, y resolver o reabrir. Un mensaje nuevo del cliente reabre la conversación con el mismo agente. Al retirar un usuario de la empresa, sus conversaciones quedan sin asignar.
+- **Nueva conversación**: se busca un cliente o se escribe un celular, y se le escribe con una plantilla aprobada (WhatsApp no deja iniciar con texto libre). La conversación aparece en la lista cuando sale el primer mensaje y queda asignada a quien lo escribió. En los demás casos la asignación es manual.
 - Todo lo anterior necesita el permiso `accounts.manage` y queda en la auditoría. Con solo `accounts.view` se leen las conversaciones.
 - Enviar un archivo dentro de las 24 horas, con texto opcional (el audio va sin texto): JPG y PNG hasta 5 MB; PDF, Word, Excel, PowerPoint, TXT, MP3, M4A, AAC, AMR, OGG, MP4 y 3GP hasta 16 MB. Bridge lo carga en Meta en segundo plano (`POST /media`) y `SendWhatsAppFile` lo envía cuando termina; si pasan unos 3 minutos, queda como no entregado. El CRM guarda el nombre, no el archivo.
 - Un mensaje entrante con archivo se muestra como "Imagen", "Audio", etc., sin poder abrirlo.
 - Lo que envían las campañas y los recordatorios no aparece en el hilo.
+
+### Desempeño por agente
+
+Conversaciones → **Desempeño** (`/conversaciones/desempeno`) necesita `audit.view` (propietario y administrador). `AgentPerformance` lo calcula en el momento con los mensajes de la línea conectada; no hay tablas nuevas.
+
+| Dato | Cómo se cuenta |
+|---|---|
+| Atendidas | Conversaciones donde el agente envió al menos un mensaje en el periodo. En el total, una conversación con dos agentes cuenta una vez |
+| Tiempo de respuesta | Mediana entre el primer mensaje sin contestar del cliente y la primera respuesta. Es tiempo corrido: incluye noches y días de descanso |
+| Más de 24 h | Respuestas que tardaron más de un día. También entra una plantilla enviada mucho después de un "gracias" sin contestar |
+| Resueltas | Conversaciones que el agente marcó como resueltas en el periodo, según la auditoría (se conserva 365 días) |
+| Abiertas ahora | Conversaciones abiertas asignadas al agente, sin importar el periodo |
+| Esperan respuesta | De las abiertas, las que tienen un mensaje del cliente sin contestar. Resolver la conversación la saca de aquí |
+
+Cada respuesta cuenta para quien la escribió, no para el asignado. Los mensajes no entregados, las reacciones, las campañas y los recordatorios no cuentan. "Sin agente" reúne las conversaciones sin asignar y los mensajes que el CRM no puede atribuir (enviados desde el celular).
 
 ### Por confirmar con Bridge
 
@@ -359,6 +375,6 @@ Falta confirmar:
 ### API
 
 - Superadministrador: `GET /api/admin/tenants/{tenant}/whatsapp/lines` y `PUT …/whatsapp` con `provider: bridge` y `phone_number_id`.
-- Empresa: los mismos `GET /api/conversations` y `GET|POST /api/conversations/{id}/messages`. La lista acepta `assigned=any|none` y devuelve `meta.counts`. Solo con Bridge: `assigned=me` en la lista, `PATCH /api/conversations/{id}` (`status`: open o resolved, `assigned_to`), `POST …/{id}/files` (`file`, `caption`), `GET …/{id}/templates` y `POST …/{id}/template` (`template_id`, `values`).
+- Empresa: los mismos `GET /api/conversations` y `GET|POST /api/conversations/{id}/messages`. La lista acepta `assigned=any|none` y devuelve `meta.counts`. Solo con Bridge: `assigned=me` en la lista, `POST /api/conversations` (`phone`; abre la conversación sin enviar nada), `GET /api/conversations/performance?from=&to=` (días de la zona horaria de la empresa), `PATCH /api/conversations/{id}` (`status`: open o resolved, `assigned_to`), `POST …/{id}/files` (`file`, `caption`), `GET …/{id}/templates` y `POST …/{id}/template` (`template_id`, `values`).
 
-Pruebas: `backend/tests/Feature/Crm/BridgeConversationsTest.php` y `BridgeConversationActionsTest.php` (Bridge simulado con `Http::fake`).
+Pruebas: `backend/tests/Feature/Crm/BridgeConversationsTest.php`, `BridgeConversationActionsTest.php` y `AgentPerformanceTest.php` (Bridge simulado con `Http::fake`).

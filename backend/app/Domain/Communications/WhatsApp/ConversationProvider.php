@@ -4,6 +4,7 @@ namespace App\Domain\Communications\WhatsApp;
 
 use App\Domain\Tenancy\Models\Tenant;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 
 /**
  * Where the Conversaciones screen reads and writes, whatever service the company
@@ -78,6 +79,27 @@ abstract class ConversationProvider
     public function sendFile(int $id, OutgoingFile $file, ?string $caption, User $author): array
     {
         $this->unavailable();
+    }
+
+    /**
+     * The conversation with a number, to write first to a customer. Nothing is sent yet.
+     *
+     * @return array<string, mixed> the conversation
+     */
+    public function start(string $phone): array
+    {
+        $this->unavailable();
+    }
+
+    /**
+     * What each agent did in a period and what they have open now.
+     *
+     * @param  CarbonImmutable  $until  exclusive
+     * @return array{agents: list<array<string, mixed>>, totals: array<string, mixed>}
+     */
+    public function performance(CarbonImmutable $from, CarbonImmutable $until): array
+    {
+        abort(422, 'Las conversaciones de la empresa están en Chatwoot. Consulta el desempeño de los agentes allá, en Informes.');
     }
 
     private function unavailable(): never

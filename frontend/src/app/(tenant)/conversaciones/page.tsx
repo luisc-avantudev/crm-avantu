@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, Check, ExternalLink, FileText, MessageCircle, Paperclip, RefreshCw, RotateCcw, Search, SendHorizontal, X } from "lucide-react";
+import { ArrowLeft, ChartColumn, Check, ExternalLink, FileText, MessageCircle, MessageCirclePlus, Paperclip, RefreshCw, RotateCcw, Search, SendHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { NewConversationModal } from "@/components/communications/NewConversationModal";
 import { ReplyTemplateModal } from "@/components/communications/ReplyTemplateModal";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
@@ -49,6 +50,9 @@ function Conversations() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  const [starting, setStarting] = useState(false);
+  const canStart = useCan("accounts.manage") && (meta?.can_manage ?? false);
+  const canSupervise = useCan("audit.view") && (meta?.can_manage ?? false);
   const request = useRef(0);
 
   const load = useCallback(
@@ -95,6 +99,12 @@ function Conversations() {
         description={meta ? `Mensajes de WhatsApp${meta.provider === "chatwoot" ? " en Chatwoot" : ""} · ${meta.inbox_name}${meta.phone ? ` · ${meta.phone}` : ""}` : "Mensajes de WhatsApp de la empresa."}
         actions={
           <>
+            {canSupervise && (
+              <Link className="btn-secondary" href="/conversaciones/desempeno">
+                <ChartColumn className="size-4" aria-hidden="true" />
+                Desempeño
+              </Link>
+            )}
             <button type="button" className="btn-secondary" onClick={() => void load()} disabled={loading}>
               <RefreshCw className="size-4" aria-hidden="true" />
               Actualizar
@@ -104,6 +114,12 @@ function Conversations() {
                 <ExternalLink className="size-4" aria-hidden="true" />
                 Abrir Chatwoot
               </a>
+            )}
+            {canStart && (
+              <button type="button" className="btn-primary" onClick={() => setStarting(true)}>
+                <MessageCirclePlus className="size-4" aria-hidden="true" />
+                Nueva conversación
+              </button>
             )}
           </>
         }
@@ -227,6 +243,15 @@ function Conversations() {
           </div>
         </div>
       </section>
+      {starting && (
+        <NewConversationModal
+          onClose={() => setStarting(false)}
+          onStarted={(conversation) => {
+            setStarting(false);
+            setSelected(conversation.id);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -496,12 +521,12 @@ function ConversationThread({
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="min-w-60 flex-1 text-sm text-muted">
-                Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo permite escribirle con una plantilla aprobada.
+                El cliente no ha escrito en las últimas 24 horas. WhatsApp solo permite escribirle con una plantilla aprobada.
               </p>
               {manageable && (
                 <button type="button" className="btn-primary" onClick={() => setWritingTemplate(true)}>
                   <FileText className="size-4" aria-hidden="true" />
-                  Responder con plantilla
+                  {conversation.last_message === null ? "Escribir con plantilla" : "Responder con plantilla"}
                 </button>
               )}
             </div>
@@ -515,6 +540,8 @@ function ConversationThread({
           onSent={(message) => {
             setMessages((current) => mergeMessages(current, [message]));
             setWritingTemplate(false);
+            // The first message assigns the conversation to its author.
+            void refresh();
             onChanged();
           }}
         />

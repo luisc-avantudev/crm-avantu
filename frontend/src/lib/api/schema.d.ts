@@ -2530,6 +2530,24 @@ export interface paths {
         /** One page of conversations, most recent first, each with its CRM account when the phone matches */
         get: operations["conversation.index"];
         put?: never;
+        /** Opens the conversation with a number to write first to a customer (only when conversations go through Bridge). Nothing is sent */
+        post: operations["conversation.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/conversations/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What each agent answered in a period and what they have open now (only when conversations go through Bridge) */
+        get: operations["conversation.performance"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -15305,6 +15323,113 @@ export interface operations {
                                 all: number;
                                 assigned: number;
                                 none: number;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "conversation.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    phone: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            status: string;
+                            contact_name: string | null;
+                            contact_phone: string | null;
+                            assignee: string | null;
+                            assignee_id: number | null;
+                            unread_count: number;
+                            can_reply: boolean;
+                            last_activity_at: string | null;
+                            last_message: {
+                                content: string;
+                                direction: string;
+                                has_attachments: boolean;
+                            } | null;
+                            account: {
+                                id: number;
+                                name: string;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "conversation.performance": {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number | null;
+                            name: string | null;
+                            conversations: number;
+                            messages: number;
+                            replies: number;
+                            median_reply_seconds: number | null;
+                            late_replies: number;
+                            resolved: number;
+                            open: number;
+                            waiting: number;
+                            oldest_waiting_at: string | null;
+                        }[];
+                        meta: {
+                            totals: {
+                                conversations: number;
+                                messages: number;
+                                replies: number;
+                                median_reply_seconds: number | null;
+                                late_replies: number;
+                                resolved: number;
+                                open: number;
+                                waiting: number;
+                                oldest_waiting_at: string | null;
                             };
                         };
                     };

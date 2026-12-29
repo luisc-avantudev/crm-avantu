@@ -2,6 +2,7 @@
 
 namespace App\Domain\Communications\WhatsApp;
 
+use App\Domain\Communications\Audience\Addresses;
 use App\Domain\Communications\Bridge\BridgeClient;
 use App\Domain\Communications\Bridge\BridgeError;
 use App\Domain\Communications\Bridge\BridgeMessages;
@@ -12,6 +13,7 @@ use App\Domain\Communications\Models\WhatsAppConversation;
 use App\Domain\Communications\Models\WhatsAppMessage;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -28,7 +30,8 @@ final class BridgeConversations extends ConversationProvider
     /** A search looks in every status, like Chatwoot's. */
     public function conversations(string $status, ?string $search, int $page, ?string $assigned = null, ?User $viewer = null): array
     {
-        $query = $this->query()->with('assignee:id,name');
+        // Without messages it was only opened to write first, and nothing was sent.
+        $query = $this->query()->with('assignee:id,name')->whereNotNull('last_message_at');
         if ($search !== null && $search !== '') {
             $like = '%'.addcslashes($search, '\\%_').'%';
             $query->where(fn (Builder $where) => $where->where('contact_name', 'ilike', $like)->orWhere('contact_id', 'like', $like)
@@ -86,6 +89,29 @@ final class BridgeConversations extends ConversationProvider
         $conversation->fill($changes)->save();
 
         return self::row($conversation->load('assignee:id,name'));
+    }
+
+    public function start(string $phone): array
+    {
+        $number = Addresses::phone($phone)
+            ?? throw ValidationException::withMessages(['phone' => 'Escribe un celular válido. Si es de otro país, empieza con + y el indicativo.']);
+        if ($number === Addresses::phone($this->line->phone)) {
+            throw ValidationException::withMessages(['phone' => 'Este es el número de WhatsApp de la empresa.']);
+        }
+        self::refuseOptedOut($number);
+        $conversation = $this->query()->createOrFirst(['phone_number_id' => $this->line->id, 'contact_id' => ltrim($number, '+')]);
+        if ($conversation->contact_name === null) {
+            $account = ConversationAccounts::attach([self::row($conversation)])[0]['account'];
+            $conversation->contact_name = $account === null ? null : mb_substr($account['name'], 0, 191);
+            $conversation->save();
+        }
+
+        return self::row($conversation->load('assignee:id,name'));
+    }
+
+    public function performance(CarbonImmutable $from, CarbonImmutable $until): array
+    {
+        return (new AgentPerformance($this->tenant, $this->line))->between($from, $until);
     }
 
     public function templates(array $conversation): array
@@ -183,6 +209,10 @@ final class BridgeConversations extends ConversationProvider
             $message = $conversation->messages()->create([
                 'sent_by' => $author->id, 'direction' => 'outgoing', 'type' => $type, 'body' => $body, 'media' => $media, 'status' => 'queued', 'occurred_at' => now(),
             ]);
+            // Whoever writes first to a customer answers them; otherwise agents are assigned by hand.
+            if ($conversation->last_message_at === null) {
+                $conversation->assigned_to ??= $author->id;
+            }
             $conversation->showLast($message);
             $conversation->save();
 

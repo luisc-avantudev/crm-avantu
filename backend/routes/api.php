@@ -244,6 +244,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('communications/settings/rotate-webhook-secret', [CommunicationSettingsController::class, 'rotateWebhookSecret']);
         // WhatsApp conversations of the company's provider. See docs/integrations/chatwoot.md.
         Route::get('conversations', [ConversationController::class, 'index'])->middleware('throttle:120,1');
+        Route::post('conversations', [ConversationController::class, 'store'])->middleware('throttle:30,1');
+        Route::get('conversations/performance', [ConversationController::class, 'performance'])->middleware('throttle:60,1');
         Route::get('conversations/{conversation}/messages', [ConversationController::class, 'messages'])->whereNumber('conversation')->middleware('throttle:120,1');
         Route::post('conversations/{conversation}/messages', [ConversationController::class, 'reply'])->whereNumber('conversation')->middleware('throttle:30,1');
         Route::patch('conversations/{conversation}', [ConversationController::class, 'update'])->whereNumber('conversation')->middleware('throttle:60,1');

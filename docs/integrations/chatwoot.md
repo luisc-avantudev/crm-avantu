@@ -25,6 +25,7 @@ La coexistencia (el mismo número en el teléfono y en la plataforma) se configu
 - **Conversaciones** (menú Trabajo): lista por estado y con pestañas Todas, Asignadas y Sin asignar, búsqueda en los mensajes, hilo con adjuntos y notas internas, y respuesta con texto. Leer necesita `accounts.view`; responder, `accounts.manage`.
 - Relaciona cada conversación con su cuenta por el teléfono de la cuenta o de uno de sus contactos.
 - Si pasaron las 24 horas de WhatsApp (`can_reply` de Chatwoot es falso), no deja responder: solo se puede con una plantilla aprobada, desde Chatwoot.
+- Iniciar una conversación, asignar agentes y ver su desempeño se hace en Chatwoot (Informes): el CRM no guarda los mensajes, y allá todas las respuestas del CRM salen a nombre del usuario del token.
 - Cada respuesta queda en Auditoría con el usuario del CRM que la escribió (sin el texto).
 
 Abrir una conversación en el CRM no la marca como leída en Chatwoot.

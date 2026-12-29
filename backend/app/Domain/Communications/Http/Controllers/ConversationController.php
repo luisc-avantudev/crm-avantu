@@ -2,6 +2,7 @@
 
 namespace App\Domain\Communications\Http\Controllers;
 
+use App\Domain\Communications\Http\Requests\AgentPerformanceRequest;
 use App\Domain\Communications\WhatsApp\ConversationAccounts;
 use App\Domain\Communications\WhatsApp\ConversationProvider;
 use App\Domain\Communications\WhatsApp\OutgoingFile;
@@ -43,6 +44,23 @@ class ConversationController extends Controller
             'data' => ConversationAccounts::attach($result['items']),
             'meta' => ['total' => $result['total'], 'has_more' => $result['has_more'], 'counts' => $result['counts'], ...$provider->describe()],
         ]);
+    }
+
+    /** Opens the conversation with a number to write first to a customer (only when conversations go through Bridge). Nothing is sent. */
+    public function store(Request $request, TenantContext $context): JsonResponse
+    {
+        $provider = $this->provider($context, manage: true);
+        $data = $request->validate(['phone' => ['required', 'string', 'max:40']], [], ['phone' => 'celular']);
+
+        return response()->json(['data' => ConversationAccounts::attach([$provider->start($data['phone'])])[0]]);
+    }
+
+    /** What each agent answered in a period and what they have open now (only when conversations go through Bridge). */
+    public function performance(AgentPerformanceRequest $request, TenantContext $context): JsonResponse
+    {
+        $result = $this->provider($context)->performance($request->from(), $request->until());
+
+        return response()->json(['data' => $result['agents'], 'meta' => ['totals' => $result['totals']]]);
     }
 
     /** The latest messages of a conversation, or the ones before `before`, oldest first. */

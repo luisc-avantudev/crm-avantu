@@ -24601,6 +24601,359 @@
                         "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
+            },
+            "post": {
+                "operationId": "conversation.store",
+                "summary": "Opens the conversation with a number to write first to a customer (only when conversations go through Bridge). Nothing is sent",
+                "tags": [
+                    "Conversaciones",
+                    "Conversation"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "phone": {
+                                        "type": "string",
+                                        "maxLength": 40
+                                    }
+                                },
+                                "required": [
+                                    "phone"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "contact_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "contact_phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "assignee": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "assignee_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "unread_count": {
+                                                    "type": "integer"
+                                                },
+                                                "can_reply": {
+                                                    "type": "boolean"
+                                                },
+                                                "last_activity_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_message": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "content": {
+                                                            "type": "string"
+                                                        },
+                                                        "direction": {
+                                                            "type": "string"
+                                                        },
+                                                        "has_attachments": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "content",
+                                                        "direction",
+                                                        "has_attachments"
+                                                    ]
+                                                },
+                                                "account": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "status",
+                                                "contact_name",
+                                                "contact_phone",
+                                                "assignee",
+                                                "assignee_id",
+                                                "unread_count",
+                                                "can_reply",
+                                                "last_activity_at",
+                                                "last_message",
+                                                "account"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/conversations/performance": {
+            "get": {
+                "operationId": "conversation.performance",
+                "summary": "What each agent answered in a period and what they have open now (only when conversations go through Bridge)",
+                "tags": [
+                    "Conversaciones",
+                    "Conversation"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "name": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "conversations": {
+                                                        "type": "integer"
+                                                    },
+                                                    "messages": {
+                                                        "type": "integer"
+                                                    },
+                                                    "replies": {
+                                                        "type": "integer"
+                                                    },
+                                                    "median_reply_seconds": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "late_replies": {
+                                                        "type": "integer"
+                                                    },
+                                                    "resolved": {
+                                                        "type": "integer"
+                                                    },
+                                                    "open": {
+                                                        "type": "integer"
+                                                    },
+                                                    "waiting": {
+                                                        "type": "integer"
+                                                    },
+                                                    "oldest_waiting_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "name",
+                                                    "conversations",
+                                                    "messages",
+                                                    "replies",
+                                                    "median_reply_seconds",
+                                                    "late_replies",
+                                                    "resolved",
+                                                    "open",
+                                                    "waiting",
+                                                    "oldest_waiting_at"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "conversations": {
+                                                            "type": "integer"
+                                                        },
+                                                        "messages": {
+                                                            "type": "integer"
+                                                        },
+                                                        "replies": {
+                                                            "type": "integer"
+                                                        },
+                                                        "median_reply_seconds": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "late_replies": {
+                                                            "type": "integer"
+                                                        },
+                                                        "resolved": {
+                                                            "type": "integer"
+                                                        },
+                                                        "open": {
+                                                            "type": "integer"
+                                                        },
+                                                        "waiting": {
+                                                            "type": "integer"
+                                                        },
+                                                        "oldest_waiting_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "conversations",
+                                                        "messages",
+                                                        "replies",
+                                                        "median_reply_seconds",
+                                                        "late_replies",
+                                                        "resolved",
+                                                        "open",
+                                                        "waiting",
+                                                        "oldest_waiting_at"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "totals"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
             }
         },
         "/conversations/{conversation}/messages": {
