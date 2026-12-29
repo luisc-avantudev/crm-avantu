@@ -10,6 +10,7 @@ export type Cycle = {
   average_days: string | null;
   standard_deviation_days: string | null;
   pattern: string;
+  average_discarded: boolean;
   cycle_source: string;
   cycle_days: number | null;
   next_estimated_at: string | null;
@@ -60,7 +61,8 @@ function NextDate({ date, settings }: { date: string | null; settings: RegionalS
 
 /**
  * Purchase cycles per account and product: the account's own average once it
- * has three purchases, else the product's configured cycle.
+ * has three purchases (and it is not below the minimum), else the cycle
+ * configured in the product or in its category.
  */
 export function CycleTable({
   cycles,
@@ -86,8 +88,8 @@ export function CycleTable({
             <tr>
               {showAccount && <th>Cuenta</th>}
               <th>Producto</th>
-              <th>Compras</th>
-              <th title="Con tres compras o más se usa el promedio del cliente; antes, el ciclo del producto.">
+              <th title="Días distintos en que compró el producto: varias facturas del mismo día cuentan como una.">Compras</th>
+              <th title="Con tres compras o más se usa el promedio del cliente; antes, o si el promedio es menor al mínimo, el ciclo del producto o de su categoría.">
                 Cada cuánto compra
               </th>
               <th>Patrón</th>
@@ -118,10 +120,17 @@ export function CycleTable({
                     ) : cycle.cycle_days ? (
                       <>
                         {cycle.cycle_days} días
-                        <small className="block whitespace-nowrap text-muted">ciclo del producto</small>
+                        <small className="block whitespace-nowrap text-muted">
+                          {cycle.cycle_source === "category_default" ? "ciclo de la categoría" : "ciclo del producto"}
+                        </small>
                       </>
                     ) : (
                       "—"
+                    )}
+                    {cycle.average_discarded && (
+                      <small className="block whitespace-nowrap text-amber-800" title="Menor al ciclo mínimo configurado.">
+                        promedio de {Number(cycle.average_days).toFixed(1)} días descartado
+                      </small>
                     )}
                   </td>
                   <td>

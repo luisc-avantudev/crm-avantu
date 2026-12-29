@@ -61,7 +61,8 @@ it('creates the pet pack objects, paused journeys and settings', function () {
             ->and(CommunicationJourney::query()->where('key', 'recuperacion-riesgo')->firstOrFail()->settings['segment_id'])
             ->toBe(Segment::query()->where('key', 'riesgo-abandono')->value('id'))
             ->and(CrossSellRule::query()->count())->toBe(2)
-            ->and($tenant->refresh()->settings['commercial_inbox']['default_channel'])->toBe('whatsapp');
+            ->and($tenant->refresh()->settings['commercial_inbox']['default_channel'])->toBe('whatsapp')
+            ->and($tenant->settings['purchase_cycles'])->toBe(['minimum_days' => 10, 'categories' => []]);
     });
 });
 

@@ -487,7 +487,7 @@ SELECT account_id, product_id,
 FROM order_lines_view;
 ```
 
-- Con menos de 3 compras se usa el ciclo configurado en el producto.
+- Con menos de 3 compras, o si el promedio es menor al ciclo mínimo, se usa el ciclo del producto o el de su categoría (docs/ciclos-de-recompra.md).
 - Patrón irregular si el coeficiente de variación (desviación / promedio) supera un umbral configurable.
 - Recálculo incremental con el evento `OrderIngested` y recálculo completo cada noche.
 

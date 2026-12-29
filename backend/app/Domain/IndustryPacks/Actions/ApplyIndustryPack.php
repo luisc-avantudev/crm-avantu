@@ -15,6 +15,7 @@ use App\Domain\Communications\Templates\TemplateVariables;
 use App\Domain\IndustryPacks\IndustryPacks;
 use App\Domain\Insights\Models\Segment;
 use App\Domain\Insights\Segments\SegmentFields;
+use App\Domain\Insights\Support\CycleSettings;
 use App\Domain\Repurchase\Models\CrossSellRule;
 use App\Domain\Repurchase\Support\RepurchaseSettings;
 use App\Domain\Sales\Models\SalesPipeline;
@@ -356,6 +357,7 @@ final readonly class ApplyIndustryPack
                 'sales' => SalesSettings::fromArray([...$values, 'lead_form_enabled' => false])->toArray(),
                 'repurchase' => RepurchaseSettings::fromArray($values)->toArray(),
                 'analytics' => AnalyticsSettings::fromArray($values)->toArray(),
+                CycleSettings::SECTION => CycleSettings::fromArray($values)->toArray(),
                 'commercial_inbox' => array_intersect_key($values, InboxSettings::DEFAULTS),
                 default => $values,
             };
