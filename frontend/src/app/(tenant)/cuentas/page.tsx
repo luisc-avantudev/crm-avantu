@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Fragment, Suspense, useCallback, useEffect, useState } from "react";
 
+import { DocumentNumberField } from "@/components/accounts/DocumentNumberField";
+import { AccountDuplicatesNotice, DuplicatesNotice } from "@/components/accounts/DuplicatesNotice";
 import { AccountRepurchasePanel } from "@/components/AccountRepurchasePanel";
 import { AccountCyclesPanel } from "@/components/insights/AccountCyclesPanel";
 import { AccountPointsPanel } from "@/components/loyalty/AccountPointsPanel";
@@ -351,6 +353,7 @@ function AccountsScreen() {
       document_type: String(form.get("document_type") ?? "") || null,
       document_number: String(form.get("document_number") ?? "") || null,
       zone: String(form.get("zone") ?? "") || null,
+      allow_duplicate_document: form.get("allow_duplicate_document") === "on",
       custom_fields: Object.fromEntries(
         fieldDefinitions
           .filter((field) => field.is_active)
@@ -566,11 +569,11 @@ function AccountsScreen() {
             defaultValue={editing?.document_type ?? ""}
           />
         </label>
-        <label className="field">
-          Número de documento
-          <input className="input" name="document_number" maxLength={80} defaultValue={editing?.document_number ?? ""} />
-          <FieldError message={accountAction.error?.field("document_number")} />
-        </label>
+        <DocumentNumberField
+          accountId={editing?.id}
+          defaultValue={editing?.document_number ?? ""}
+          error={accountAction.error?.field("document_number")}
+        />
         <label className="field">
           Zona
           <input className="input" name="zone" maxLength={120} defaultValue={editing?.zone ?? ""} />
@@ -647,6 +650,8 @@ function AccountsScreen() {
           )
         }
       />
+
+      {!openId && <DuplicatesNotice />}
 
       {!openId && (
         <Panel
@@ -802,6 +807,7 @@ function AccountsScreen() {
           </div>
           {accountTab === "resumen" && (
             <>
+              {!editingInline && selected.document_number && <AccountDuplicatesNotice account={selected} />}
               {editingInline ? (
                 <form
                   key={selected.id}

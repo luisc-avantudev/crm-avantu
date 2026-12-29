@@ -277,6 +277,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Documents held by more than one account, with those accounts (the first one is the best to keep) */
+        get: operations["duplicateAccount.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/duplicates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The accounts that already have a document, to warn before saving */
+        get: operations["duplicateAccount.check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{account}/merge": {
         parameters: {
             query?: never;
@@ -3845,6 +3879,20 @@ export interface components {
             /** Format: date-time */
             created_at: string | null;
         };
+        /** DuplicateAccountResource */
+        DuplicateAccountResource: {
+            id: number;
+            type: string;
+            name: string;
+            email: string | null;
+            phone: string | null;
+            document_type: string | null;
+            document_number: string | null;
+            orders_count: number;
+            last_order_at: string | null;
+            /** Format: date-time */
+            created_at: string | null;
+        };
         /** FieldDefinitionResource */
         FieldDefinitionResource: {
             id: number;
@@ -5852,6 +5900,69 @@ export interface operations {
             };
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "duplicateAccount.index": {
+        parameters: {
+            query?: {
+                per_page?: number;
+                page?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            document_number: string;
+                            accounts: components["schemas"]["DuplicateAccountResource"][];
+                        }[];
+                        meta: {
+                            total: number;
+                            per_page: number;
+                            current_page: number;
+                            last_page: number;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "duplicateAccount.check": {
+        parameters: {
+            query: {
+                document_number: string;
+                except?: number;
+            };
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DuplicateAccountResource"][];
+                    };
+                };
+            };
         };
     };
     "accounts.accountMerge": {
@@ -8405,6 +8516,7 @@ export interface operations {
                     document_type?: string | null;
                     document_number?: string | null;
                     zone?: string | null;
+                    allow_duplicate_document?: boolean;
                     custom_fields?: string[];
                 };
             };
@@ -8541,6 +8653,7 @@ export interface operations {
                     document_type?: string | null;
                     document_number?: string | null;
                     zone?: string | null;
+                    allow_duplicate_document?: boolean;
                     custom_fields?: string[];
                 };
             };
@@ -8974,6 +9087,8 @@ export interface operations {
                         account: {
                             name: string;
                             type?: string | null;
+                            document_type?: string | null;
+                            document_number?: string | null;
                             email?: string | null;
                             phone?: string | null;
                         };

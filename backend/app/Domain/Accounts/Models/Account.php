@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $document_type
  * @property string|null $document_number
  * @property string|null $zone
+ * @property string|null $document_key document_number without punctuation, worked out by PostgreSQL (read only)
  * @property string|null $verification_digit DIAN check digit, worked out from document_number
  * @property string|null $preferred_channel email, whatsapp, sms or phone
  */

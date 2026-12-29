@@ -32,7 +32,7 @@ const statusLabels: Record<string, string> = {
   failed: "Falló",
 };
 
-const emptyAccount = { name: "", type: "", email: "", phone: "" };
+const emptyAccount = { name: "", type: "", document_type: "", document_number: "", email: "", phone: "" };
 const emptyContact = { first_name: "", last_name: "", email: "", phone: "" };
 
 function ImportsScreen() {
@@ -192,6 +192,25 @@ function ImportsScreen() {
                       (value) => setAccountMap({ ...accountMap, type: value }),
                       "Columna para tipo de cuenta",
                     )}
+                  </label>
+                  <label className="field">
+                    Tipo de documento
+                    {mapSelect(
+                      accountMap.document_type,
+                      (value) => setAccountMap({ ...accountMap, document_type: value }),
+                      "Columna para tipo de documento",
+                    )}
+                  </label>
+                  <label className="field">
+                    Número de documento
+                    {mapSelect(
+                      accountMap.document_number,
+                      (value) => setAccountMap({ ...accountMap, document_number: value }),
+                      "Columna para número de documento",
+                    )}
+                    <span className="text-xs font-normal text-muted">
+                      Si ya existe una cuenta con el mismo documento, la fila no se importa y aparece entre las filas con error.
+                    </span>
                   </label>
                   <label className="field">
                     Correo

@@ -5,9 +5,15 @@ namespace App\Domain\Accounts\Actions;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Models\ContactCommunicationPreference;
 use App\Domain\Accounts\Models\CustomRecord;
+use App\Domain\Communications\Models\CampaignRecipient;
 use App\Domain\Communications\Models\CommunicationMessage;
+use App\Domain\Forms\Models\DataFormLink;
 use App\Domain\Insights\Jobs\RecalculateAccountInsightsJob;
+use App\Domain\Integrations\Models\StockReservation;
 use App\Domain\Loyalty\Models\LoyaltyMovement;
+use App\Domain\Sales\Models\Lead;
+use App\Domain\Sales\Models\Opportunity;
+use App\Domain\Sales\Models\Quote;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -47,6 +53,11 @@ final class MergeAccounts
             CommunicationMessage::query()->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
             // The survivor keeps the points of both.
             LoyaltyMovement::query()->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
+            // Everything else that hangs from an account: deleting the duplicate would delete it too.
+            foreach ([CampaignRecipient::class, DataFormLink::class, StockReservation::class, Lead::class, Opportunity::class, Quote::class] as $model) {
+                $model::query()->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
+            }
+            DB::table('repurchase_links')->where('tenant_id', $survivor->tenant_id)->where('account_id', $duplicate->id)->update(['account_id' => $survivor->id]);
             $duplicate->delete();
 
             return $survivor->refresh();

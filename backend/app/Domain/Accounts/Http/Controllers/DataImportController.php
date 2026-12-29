@@ -66,6 +66,8 @@ class DataImportController extends Controller
             'mapping.account.type' => ['sometimes', 'nullable', 'string', Rule::in($headers)],
             'mapping.account.email' => ['sometimes', 'nullable', 'string', Rule::in($headers)],
             'mapping.account.phone' => ['sometimes', 'nullable', 'string', Rule::in($headers)],
+            'mapping.account.document_type' => ['sometimes', 'nullable', 'string', Rule::in($headers)],
+            'mapping.account.document_number' => ['sometimes', 'nullable', 'string', Rule::in($headers)],
             'mapping.contact' => ['sometimes', 'array'],
             'mapping.contact.first_name' => ['sometimes', 'nullable', 'string', Rule::in($headers)],
             'mapping.contact.last_name' => ['sometimes', 'nullable', 'string', Rule::in($headers)],
