@@ -1,7 +1,9 @@
 <?php
 
+use App\Domain\Accounts\Models\Account;
 use App\Domain\Identity\Permissions;
 use App\Domain\Tenancy\Models\Tenant;
+use App\Domain\Tenancy\TenantContext;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -141,4 +143,62 @@ it('lets the superadmin delete a tenant after confirming its slug', function () 
     $this->deleteJson("/api/admin/tenants/{$this->tenant->id}", ['confirm_slug' => 'otro'])->assertUnprocessable();
     $this->deleteJson("/api/admin/tenants/{$this->tenant->id}", ['confirm_slug' => 'acme'])->assertNoContent();
     expect(Tenant::query()->whereKey($this->tenant->id)->exists())->toBeFalse();
+});
+
+describe('account search', function () {
+    beforeEach(function () {
+        app(TenantContext::class)->run($this->tenant, function () {
+            foreach ([
+                ['María Fernanda Muñoz', '1020304050'],
+                ['María Fernanda Muñoz', '52.123.456'],
+                ['Carlos Pérez', '10203040501'],
+                ['Clínica 100% Animal', '900123456'],
+                ['Sin Documento', null],
+            ] as [$name, $document]) {
+                Account::query()->create(['type' => 'person', 'name' => $name, 'document_number' => $document]);
+            }
+        });
+        $this->found = fn (string $search) => actingInTenant($this->owner, $this->tenant)
+            ->getJson('/api/accounts?'.http_build_query(['search' => $search]))->assertOk()->collect('data')->pluck('document_number')->all();
+    });
+
+    it('finds by name, with the words in any order and without accents', function (string $search) {
+        expect(($this->found)($search))->toBe(['1020304050', '52.123.456']);
+    })->with(['María Fernanda Muñoz', 'maria munoz', 'MUÑOZ MARÍA', 'fern  muñ']);
+
+    it('finds by document, whole or partial and however it is typed', function (string $search, array $documents) {
+        expect(($this->found)($search))->toBe($documents);
+    })->with([
+        'whole, exact match first' => ['1020304050', ['1020304050', '10203040501']],
+        'with dots' => ['1.020.304.050', ['1020304050', '10203040501']],
+        'with spaces' => ['52 123 456', ['52.123.456']],
+        'stored with dots' => ['52123456', ['52.123.456']],
+        'partial' => ['3456', ['900123456', '52.123.456']],
+        'name and document' => ['munoz 5212', ['52.123.456']],
+        'NIT with its check digit' => ['900.123.456-8', ['900123456']],
+        'NIT with a wrong check digit' => ['900.123.456-1', []],
+        'unknown' => ['99999999', []],
+    ]);
+
+    it('takes wildcards literally', function () {
+        expect(($this->found)('100%'))->toBe(['900123456'])
+            ->and(($this->found)('%'))->toBe(['900123456'])
+            ->and(($this->found)('_'))->toBe([]);
+    });
+
+    it('never returns accounts of another company', function () {
+        $other = createTenant(['slug' => 'globex', 'plan' => 'starter']);
+        app(TenantContext::class)->run($other, fn () => Account::query()->create(['type' => 'person', 'name' => 'María Muñoz', 'document_number' => '1020304050']));
+
+        expect(($this->found)('1020304050'))->toHaveCount(2)->and(($this->found)('maria'))->toHaveCount(2);
+        actingInTenant(ownerOf($other), $other)->getJson('/api/accounts?search=1020304050')->assertOk()->assertJsonCount(1, 'data');
+    });
+
+    it('pages the results and combines them with the type filter', function () {
+        $api = actingInTenant($this->owner, $this->tenant);
+        $first = $api->getJson('/api/accounts?search=maria&per_page=1')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('meta.last_page', 2)->json('data.0.id');
+        $second = $api->getJson('/api/accounts?search=maria&per_page=1&page=2')->assertOk()->assertJsonCount(1, 'data')->json('data.0.id');
+        expect($second)->not->toBe($first);
+        $api->getJson('/api/accounts?search=1020304050&type=organization')->assertOk()->assertJsonCount(0, 'data');
+    });
 });
