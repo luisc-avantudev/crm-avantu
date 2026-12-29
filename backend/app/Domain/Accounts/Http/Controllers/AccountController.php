@@ -2,6 +2,7 @@
 
 namespace App\Domain\Accounts\Http\Controllers;
 
+use App\Domain\Accounts\Actions\DuplicateAccounts;
 use App\Domain\Accounts\Http\Resources\AccountResource;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Support\AccountSearch;
@@ -11,13 +12,15 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /** @tags Cuentas */
 class AccountController extends Controller
 {
-    public function __construct(private readonly AccountCustomFieldRules $customFieldRules) {}
+    public function __construct(private readonly AccountCustomFieldRules $customFieldRules, private readonly DuplicateAccounts $duplicates) {}
 
     /**
      * Accounts by name, 25 per page (100 at most). `search` finds by name
@@ -50,9 +53,17 @@ class AccountController extends Controller
             'document_number' => ['nullable', 'string', 'max:80'],
             'zone' => ['nullable', 'string', 'max:120'],
             'preferred_channel' => ['nullable', Rule::in(Account::CHANNELS)],
+            // The person saw that another account has the document and saves anyway.
+            'allow_duplicate_document' => ['sometimes', 'boolean'],
         ] + $this->customFieldRules->rules());
 
-        return new AccountResource(Account::query()->create($data));
+        return new AccountResource(DB::transaction(function () use ($request, $data): Account {
+            if (! $request->boolean('allow_duplicate_document')) {
+                $this->duplicates->assertNone($data['document_number'] ?? null);
+            }
+
+            return Account::query()->create(Arr::except($data, 'allow_duplicate_document'));
+        }));
     }
 
     public function show(int $account): AccountResource
@@ -75,11 +86,19 @@ class AccountController extends Controller
             'document_number' => ['sometimes', 'nullable', 'string', 'max:80'],
             'zone' => ['sometimes', 'nullable', 'string', 'max:120'],
             'preferred_channel' => ['sometimes', 'nullable', Rule::in(Account::CHANNELS)],
+            'allow_duplicate_document' => ['sometimes', 'boolean'],
         ] + $this->customFieldRules->rules(updating: true));
         if (array_key_exists('custom_fields', $data)) {
             $data['custom_fields'] = array_merge($record->custom_fields ?? [], $data['custom_fields']);
         }
-        $record->update($data);
+        DB::transaction(function () use ($request, $record, $data): void {
+            // Only a new document is checked: an account that already shared its document can still be edited.
+            $document = $data['document_number'] ?? null;
+            if (DuplicateAccounts::key($document) !== DuplicateAccounts::key($record->document_number) && ! $request->boolean('allow_duplicate_document')) {
+                $this->duplicates->assertNone($document, (int) $record->id);
+            }
+            $record->update(Arr::except($data, 'allow_duplicate_document'));
+        });
 
         return new AccountResource($record->refresh());
     }

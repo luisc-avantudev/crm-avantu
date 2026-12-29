@@ -10,6 +10,7 @@ use App\Domain\Accounts\Http\Controllers\ContactPreferenceController;
 use App\Domain\Accounts\Http\Controllers\CustomObjectTypeController;
 use App\Domain\Accounts\Http\Controllers\CustomRecordController;
 use App\Domain\Accounts\Http\Controllers\DataImportController;
+use App\Domain\Accounts\Http\Controllers\DuplicateAccountController;
 use App\Domain\Accounts\Http\Controllers\FieldDefinitionController;
 use App\Domain\Accounts\Http\Controllers\OrderController;
 use App\Domain\Accounts\Http\Controllers\OrderIngestionController;
@@ -188,6 +189,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('accounts', [AccountController::class, 'index']);
         Route::post('accounts', [AccountController::class, 'store']);
+        Route::get('accounts/duplicates', [DuplicateAccountController::class, 'index']);
+        Route::get('accounts/duplicates/check', [DuplicateAccountController::class, 'check']);
         Route::get('accounts/{account}', [AccountController::class, 'show'])->whereNumber('account');
         Route::patch('accounts/{account}', [AccountController::class, 'update'])->whereNumber('account');
         Route::delete('accounts/{account}', [AccountController::class, 'destroy'])->whereNumber('account');

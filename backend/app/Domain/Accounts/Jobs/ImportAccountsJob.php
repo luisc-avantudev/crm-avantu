@@ -2,6 +2,7 @@
 
 namespace App\Domain\Accounts\Jobs;
 
+use App\Domain\Accounts\Actions\DuplicateAccounts;
 use App\Domain\Accounts\Actions\ReadTabularFile;
 use App\Domain\Accounts\Models\Account;
 use App\Domain\Accounts\Models\DataImport;
@@ -27,7 +28,7 @@ class ImportAccountsJob implements ShouldQueue
 
     public function __construct(public readonly int $importId) {}
 
-    public function handle(ReadTabularFile $reader, AccountCustomFieldRules $fieldRules): void
+    public function handle(ReadTabularFile $reader, AccountCustomFieldRules $fieldRules, DuplicateAccounts $duplicates): void
     {
         $import = DataImport::query()->findOrFail($this->importId);
         $import->update(['status' => 'processing', 'errors' => []]);
@@ -42,7 +43,7 @@ class ImportAccountsJob implements ShouldQueue
         foreach ($reader->rows($contents, $import->extension) as $row) {
             $total++;
             try {
-                DB::transaction(function () use ($row, $mapping, $fieldDefinitions, $fieldRules): void {
+                DB::transaction(function () use ($row, $mapping, $fieldDefinitions, $fieldRules, $duplicates): void {
                     $type = strtolower($this->mapped($row, $mapping['account']['type'] ?? null));
                     $type = match ($type) {
                         '', 'persona', 'person' => 'person',
@@ -69,6 +70,8 @@ class ImportAccountsJob implements ShouldQueue
                         'name' => $this->mapped($row, $mapping['account']['name'] ?? null),
                         'email' => $this->nullable($this->mapped($row, $mapping['account']['email'] ?? null)),
                         'phone' => $this->nullable($this->mapped($row, $mapping['account']['phone'] ?? null)),
+                        'document_type' => $this->documentType($this->mapped($row, $mapping['account']['document_type'] ?? null)),
+                        'document_number' => $this->nullable($this->mapped($row, $mapping['account']['document_number'] ?? null)),
                         'custom_fields' => $custom,
                     ];
                     $validated = Validator::make($accountData, [
@@ -76,7 +79,11 @@ class ImportAccountsJob implements ShouldQueue
                         'name' => ['required', 'string', 'max:255'],
                         'email' => ['nullable', 'email', 'max:255'],
                         'phone' => ['nullable', 'string', 'max:40'],
+                        'document_type' => ['nullable', 'string', 'max:30'],
+                        'document_number' => ['nullable', 'string', 'max:80'],
                     ] + $fieldRules->rules())->validate();
+                    // Also catches a document repeated inside the file: the first row is already saved.
+                    $duplicates->assertNone($validated['document_number'] ?? null);
                     $account = Account::query()->create($validated);
 
                     $contactMap = $mapping['contact'] ?? [];
@@ -137,6 +144,21 @@ class ImportAccountsJob implements ShouldQueue
     private function mapped(array $row, ?string $header): string
     {
         return $header === null ? '' : trim((string) ($row[$header] ?? ''));
+    }
+
+    /** The codes the account form uses; anything else is kept as written. */
+    private function documentType(string $value): ?string
+    {
+        $value = mb_strtolower($value);
+
+        return match (str_replace('.', '', $value)) {
+            '' => null,
+            'cc', 'cedula', 'cédula', 'cedula de ciudadania', 'cédula de ciudadanía' => 'cc',
+            'ce', 'cedula de extranjeria', 'cédula de extranjería' => 'ce',
+            'nit' => 'nit',
+            'pasaporte', 'passport' => 'passport',
+            default => $value,
+        };
     }
 
     private function nullable(string $value): ?string

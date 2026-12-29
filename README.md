@@ -678,6 +678,7 @@ Estimación orientativa con **dos desarrolladores de tiempo completo**. Las fase
 - [ ] Primer conector eSuite: construido y probado con respuestas simuladas ([docs/integrations/esuite.md](docs/integrations/esuite.md)); pendiente la primera corrida contra el servidor real
 - [x] API genérica de sincronización y upsert idempotente sobre `(tenant_id, source, external_id)`
 - [x] Resolución de identidad por documento, teléfono o email, con fusión manual de duplicados
+- [x] Aviso de clientes duplicados por documento al crear, editar e importar, y lista para fusionarlos ([docs/clientes-duplicados.md](docs/clientes-duplicados.md))
 - [x] Vista 360 de la cuenta: objetos vinculados, historial de compras/canales y contactos
 - [x] Preferencias de comunicación y consentimiento por contacto
 - [ ] Carga histórica (12 meses) del primer cliente, pendiente de datos/acceso eSuite

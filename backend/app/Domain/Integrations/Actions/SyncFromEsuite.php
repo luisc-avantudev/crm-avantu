@@ -2,6 +2,7 @@
 
 namespace App\Domain\Integrations\Actions;
 
+use App\Domain\Accounts\Actions\DuplicateAccounts;
 use App\Domain\Accounts\Actions\IngestOrders;
 use App\Domain\Accounts\Actions\SyncProducts;
 use App\Domain\Accounts\Models\Account;
@@ -46,6 +47,7 @@ final class SyncFromEsuite
         private readonly SyncProducts $products,
         private readonly IngestOrders $orders,
         private readonly TenantContext $context,
+        private readonly DuplicateAccounts $duplicates,
     ) {}
 
     /**
@@ -168,7 +170,13 @@ final class SyncFromEsuite
     private function upsertCustomer(array $customer, array &$known, array &$stats, array &$errors): void
     {
         $key = $this->documentKey($customer['document_number']);
-        DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$this->context->id().':account:'.$key]);
+        $this->duplicates->lock($key);
+        if (! isset($known[$key])) {
+            // Someone may have created the customer after the run indexed the accounts.
+            foreach (Account::query()->where('document_key', $key)->get() as $row) {
+                $known[$key][] = ['id' => (int) $row->id, 'document_type' => $row->document_type, 'email' => $row->email, 'phone' => $row->phone, 'zone' => $row->zone, 'preferred_channel' => $row->preferred_channel];
+            }
+        }
         $matches = $known[$key] ?? [];
         if (count($matches) > 1) {
             $stats['failed']++;
@@ -200,7 +208,7 @@ final class SyncFromEsuite
 
     private function documentKey(string $document): string
     {
-        return mb_strtoupper(preg_replace('/[^[:alnum:]]/u', '', $document) ?? '');
+        return DuplicateAccounts::key($document);
     }
 
     /**

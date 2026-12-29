@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 final class IngestOrders
 {
-    public function __construct(private readonly ResolveAccountIdentity $identity, private readonly WebhookPublisher $webhooks) {}
+    public function __construct(private readonly ResolveAccountIdentity $identity, private readonly WebhookPublisher $webhooks, private readonly DuplicateAccounts $duplicates) {}
 
     /**
      * @param  list<array<string, mixed>>  $orders
@@ -25,6 +25,7 @@ final class IngestOrders
             DB::transaction(function () use ($source, $payload, &$result): void {
                 DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [app(TenantContext::class)->id().':'.$source.':'.$payload['external_id']]);
                 $accountInput = $payload['customer'] ?? [];
+                $this->duplicates->lock($accountInput['document_number'] ?? null);
                 $matches = $this->identity->matches(
                     $accountInput['document_number'] ?? null,
                     $accountInput['email'] ?? null,

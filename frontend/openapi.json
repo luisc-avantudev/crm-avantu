@@ -1679,6 +1679,164 @@
                 }
             }
         },
+        "/accounts/duplicates": {
+            "get": {
+                "operationId": "duplicateAccount.index",
+                "summary": "Documents held by more than one account, with those accounts (the first one is the best to keep)",
+                "tags": [
+                    "Cuentas"
+                ],
+                "parameters": [
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "document_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "accounts": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "$ref": "#/components/schemas/DuplicateAccountResource"
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "document_number",
+                                                    "accounts"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "total",
+                                                "per_page",
+                                                "current_page",
+                                                "last_page"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/accounts/duplicates/check": {
+            "get": {
+                "operationId": "duplicateAccount.check",
+                "summary": "The accounts that already have a document, to warn before saving",
+                "tags": [
+                    "Cuentas"
+                ],
+                "parameters": [
+                    {
+                        "name": "document_number",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 80
+                        }
+                    },
+                    {
+                        "name": "except",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "X-Tenant",
+                        "in": "header",
+                        "required": true,
+                        "description": "Tenant slug (the subdomain the front is served from).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/DuplicateAccountResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/accounts/{account}/merge": {
             "post": {
                 "operationId": "accounts.accountMerge",
@@ -7816,6 +7974,9 @@
                                         ],
                                         "maxLength": 120
                                     },
+                                    "allow_duplicate_document": {
+                                        "type": "boolean"
+                                    },
                                     "custom_fields": {
                                         "type": "array",
                                         "items": {
@@ -8040,6 +8201,9 @@
                                             "null"
                                         ],
                                         "maxLength": 120
+                                    },
+                                    "allow_duplicate_document": {
+                                        "type": "boolean"
                                     },
                                     "custom_fields": {
                                         "type": "array",
@@ -8963,6 +9127,18 @@
                                                         "type": "string"
                                                     },
                                                     "type": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "document_type": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "document_number": {
                                                         "type": [
                                                             "string",
                                                             "null"
@@ -35723,6 +35899,73 @@
                     "created_at"
                 ],
                 "title": "DataImportResource"
+            },
+            "DuplicateAccountResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "phone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "document_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "document_number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "orders_count": {
+                        "type": "integer"
+                    },
+                    "last_order_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "type",
+                    "name",
+                    "email",
+                    "phone",
+                    "document_type",
+                    "document_number",
+                    "orders_count",
+                    "last_order_at",
+                    "created_at"
+                ],
+                "title": "DuplicateAccountResource"
             },
             "FieldDefinitionResource": {
                 "type": "object",

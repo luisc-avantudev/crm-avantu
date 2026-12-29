@@ -21,9 +21,9 @@ final class ResolveAccountIdentity
     {
         $ids = collect();
         if ($documentNumber) {
-            $normalized = mb_strtoupper(preg_replace('/[^[:alnum:]]/u', '', $documentNumber) ?? '');
+            $normalized = DuplicateAccounts::key($documentNumber);
             if ($normalized !== '') {
-                $ids = $ids->merge(Account::query()->whereRaw("regexp_replace(upper(document_number), '[^A-Z0-9]', '', 'g') = ?", [$normalized])->when($documentType, fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(document_type) = ?', [mb_strtolower((string) $documentType)])->orWhereNull('document_type')))->pluck('id'));
+                $ids = $ids->merge(Account::query()->where('document_key', $normalized)->when($documentType, fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(document_type) = ?', [mb_strtolower((string) $documentType)])->orWhereNull('document_type')))->pluck('id'));
             }
         }
         if ($email) {
