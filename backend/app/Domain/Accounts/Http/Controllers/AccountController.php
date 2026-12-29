@@ -4,6 +4,7 @@ namespace App\Domain\Accounts\Http\Controllers;
 
 use App\Domain\Accounts\Http\Resources\AccountResource;
 use App\Domain\Accounts\Models\Account;
+use App\Domain\Accounts\Support\AccountSearch;
 use App\Domain\Accounts\Validation\AccountCustomFieldRules;
 use App\Domain\Identity\Permissions;
 use App\Http\Controllers\Controller;
@@ -18,15 +19,20 @@ class AccountController extends Controller
 {
     public function __construct(private readonly AccountCustomFieldRules $customFieldRules) {}
 
+    /**
+     * Accounts by name, 25 per page (100 at most). `search` finds by name
+     * (words in any order, accents ignored) or document number, whole or partial.
+     */
     public function index(Request $request): AnonymousResourceCollection
     {
         Gate::authorize(Permissions::ACCOUNTS_VIEW);
 
         $accounts = Account::query()
-            ->when($request->string('search')->trim()->toString(), fn ($query, string $search) => $query->whereLike('name', "%{$search}%"))
+            ->when($request->string('search')->trim()->toString(), fn ($query, string $search) => AccountSearch::apply($query, $search))
             ->when($request->string('type')->toString(), fn ($query, string $type) => $query->where('type', $type))
             ->withCount('contacts')
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate(min(100, max(1, $request->integer('per_page', 25))));
 
         return AccountResource::collection($accounts);

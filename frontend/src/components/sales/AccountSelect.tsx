@@ -46,7 +46,7 @@ export function AccountSelect({
   }, [query]);
 
   const options = useMemo<Option[]>(() => {
-    const list = accounts.map((account) => ({ value: String(account.id), label: account.name, hint: account.type === "organization" ? "Empresa" : "Persona" }));
+    const list = accounts.map((account) => ({ value: String(account.id), label: account.name, hint: account.document_number || (account.type === "organization" ? "Empresa" : "Persona") }));
     if (initial && !list.some((option) => option.value === String(initial.id))) list.unshift({ value: String(initial.id), label: initial.name, hint: "" });
     return list;
   }, [accounts, initial]);

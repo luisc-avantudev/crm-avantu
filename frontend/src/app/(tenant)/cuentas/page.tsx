@@ -14,6 +14,7 @@ import { useCan, useTenantSession } from "@/components/session";
 import { ActionButton, FieldError, FullScreenLoader, SkeletonRows } from "@/components/ui/feedback";
 import { Modal, ModalActions } from "@/components/ui/Modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/PageHeader";
+import { Pager } from "@/components/ui/Pager";
 import { Select } from "@/components/ui/Select";
 import { type Tab as TabItem, Tabs } from "@/components/ui/Tabs";
 import { errorMessage, requestApi } from "@/lib/api/client";
@@ -117,7 +118,7 @@ type AccountActivity = {
   campaign_id?: number | null;
 };
 type Resource<T> = { data: T };
-type Page<T> = { data: T[]; meta: { total: number } };
+type Page<T> = { data: T[]; meta: { total: number; current_page: number; last_page: number } };
 type AccountEditor = Account | "new" | null;
 type ContactEditor = Contact | "new" | null;
 
@@ -133,6 +134,7 @@ function AccountsScreen() {
   const loyalty = tenant.features?.loyalty === true;
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [accountTotal, setAccountTotal] = useState(0);
+  const [lastPage, setLastPage] = useState(1);
   const [fieldDefinitions, setFieldDefinitions] = useState<FieldDefinition[]>([]);
   const [selected, setSelected] = useState<Account | null>(null);
   const [activities, setActivities] = useState<AccountActivity[]>([]);
@@ -151,7 +153,9 @@ function AccountsScreen() {
   const params = useSearchParams();
   const openId = Number(params.get("cuenta")) || null;
   const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  // What the list shows. Each search or page change is a new object, so repeating a search asks again.
+  const [listing, setListing] = useState({ term: "", page: 1 });
+  const [paging, setPaging] = useState(false);
   const [searching, setSearching] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [accountEditor, setAccountEditor] = useState<AccountEditor>(null);
@@ -169,24 +173,23 @@ function AccountsScreen() {
   const activityAction = useAction();
   const createParam = useModalParam();
 
-  const load = useCallback(
-    async (term = query) => {
-      try {
-        const params = new URLSearchParams({ per_page: "100" });
-        if (term.trim()) params.set("search", term.trim());
-        const result = await requestApi<Page<Account>>(`/accounts?${params.toString()}`);
-        setAccounts(result.data);
-        setAccountTotal(result.meta.total);
-        setLoadError("");
-      } catch (caught) {
-        const message = errorMessage(caught, "No se pudieron cargar las cuentas.");
-        setLoadError(message);
-      } finally {
-        setSearching(false);
-      }
-    },
-    [query],
-  );
+  const load = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({ per_page: "50", page: String(listing.page) });
+      if (listing.term) params.set("search", listing.term);
+      const result = await requestApi<Page<Account>>(`/accounts?${params.toString()}`);
+      setAccounts(result.data);
+      setAccountTotal(result.meta.total);
+      setLastPage(result.meta.last_page);
+      setLoadError("");
+    } catch (caught) {
+      const message = errorMessage(caught, "No se pudieron cargar las cuentas.");
+      setLoadError(message);
+    } finally {
+      setSearching(false);
+      setPaging(false);
+    }
+  }, [listing]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -667,9 +670,7 @@ function AccountsScreen() {
             onSubmit={(event) => {
               event.preventDefault();
               setSearching(true);
-              // Same term again: the effect would not re-run, so search right away.
-              if (search === query) void load(search);
-              else setQuery(search);
+              setListing({ term: search.trim(), page: 1 });
             }}
           >
             <label className="relative flex-1">
@@ -681,7 +682,7 @@ function AccountsScreen() {
                 className="input pl-9"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar por nombre"
+                placeholder="Buscar por nombre o número de documento"
                 aria-label="Buscar cuentas"
               />
             </label>
@@ -699,6 +700,7 @@ function AccountsScreen() {
               <thead>
                 <tr>
                   <th>Cuenta</th>
+                  <th>Documento</th>
                   <th>Tipo</th>
                   <th>Correo</th>
                   <th>Teléfono</th>
@@ -707,7 +709,7 @@ function AccountsScreen() {
                 </tr>
               </thead>
               <tbody>
-                {accounts === null && <SkeletonRows columns={canManage ? 6 : 5} />}
+                {accounts === null && <SkeletonRows columns={canManage ? 7 : 6} />}
                 {accounts?.map((account) => (
                   <tr key={account.id} className={selected?.id === account.id ? "bg-brand-50/70" : undefined}>
                     <td>
@@ -719,6 +721,7 @@ function AccountsScreen() {
                         {account.name}
                       </button>
                     </td>
+                    <td className="text-muted">{account.document_number || "—"}</td>
                     <td>{account.type === "person" ? "Persona" : "Empresa"}</td>
                     <td className="text-muted">{account.email || "—"}</td>
                     <td className="text-muted">{account.phone || "—"}</td>
@@ -739,11 +742,11 @@ function AccountsScreen() {
                 ))}
                 {accounts?.length === 0 && (
                   <tr>
-                    <td colSpan={canManage ? 6 : 5} className="py-10">
-                      {query.trim() ? (
+                    <td colSpan={canManage ? 7 : 6} className="py-10">
+                      {listing.term ? (
                         <EmptyState
                           icon={<Search className="size-6" aria-hidden="true" />}
-                          title={`Ninguna cuenta coincide con «${query.trim()}»`}
+                          title={`Ninguna cuenta coincide con «${listing.term}»`}
                         >
                           Revisa la búsqueda o bórrala para ver toda la cartera.
                         </EmptyState>
@@ -758,6 +761,17 @@ function AccountsScreen() {
               </tbody>
             </table>
           </div>
+          <Pager
+            page={listing.page}
+            lastPage={lastPage}
+            total={accountTotal}
+            noun="cuentas"
+            loading={paging || searching}
+            onPage={(page) => {
+              setPaging(true);
+              setListing({ ...listing, page });
+            }}
+          />
         </Panel>
       )}
 
