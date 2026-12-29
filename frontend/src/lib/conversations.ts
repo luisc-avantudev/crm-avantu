@@ -102,3 +102,20 @@ export function mergeMessages(current: readonly ConversationMessage[], incoming:
   for (const message of incoming) byId.set(message.id, message);
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
+
+export type PhoneOwner = { phone: string | null; contacts?: { first_name: string; last_name?: string | null; phone: string | null }[] };
+
+/** The different phones of a customer: their own first, then their contacts'. */
+export function accountPhones(account: PhoneOwner): { value: string; label: string }[] {
+  const all = [
+    { phone: account.phone, owner: "Cuenta" },
+    ...(account.contacts ?? []).map((contact) => ({ phone: contact.phone, owner: [contact.first_name, contact.last_name].filter(Boolean).join(" ") })),
+  ];
+  const seen = new Set<string>();
+  return all.flatMap(({ phone, owner }) => {
+    const key = phone?.replace(/\D/g, "").slice(-10) ?? "";
+    if (!phone || !key || seen.has(key)) return [];
+    seen.add(key);
+    return [{ value: phone, label: `${phone} · ${owner}` }];
+  });
+}

@@ -65,8 +65,8 @@ export function ReplyTemplateModal({
       open
       onClose={onClose}
       busy={sending.pending}
-      title="Responder con plantilla"
-      description="Pasadas 24 horas sin mensajes del cliente, WhatsApp solo acepta plantillas aprobadas por Meta."
+      title="Escribir con plantilla"
+      description="Si el cliente no ha escrito en las últimas 24 horas, WhatsApp solo acepta plantillas aprobadas por Meta."
     >
       <form onSubmit={(event) => void send(event)} className="space-y-4">
         {error && <Notice tone="error">{error}</Notice>}
