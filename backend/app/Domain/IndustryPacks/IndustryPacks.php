@@ -177,7 +177,7 @@ final class IndustryPacks
             'cross_sell_rules.*.conditions' => ['sometimes', 'array:within_days,min_days_since'],
             'cross_sell_rules.*.priority' => ['sometimes', 'integer', 'min:-100', 'max:100'],
 
-            'settings' => ['sometimes', 'array:sales,repurchase,analytics,scoring_rules,commercial_inbox'],
+            'settings' => ['sometimes', 'array:sales,repurchase,purchase_cycles,analytics,scoring_rules,commercial_inbox'],
             'settings.commercial_inbox' => ['sometimes', 'array:'.implode(',', [...InboxSettings::QUEUES, 'default_channel'])],
         ];
     }

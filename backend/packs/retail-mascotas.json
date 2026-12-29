@@ -68,6 +68,7 @@
             "overdue_repurchase": {"enabled": true, "grace_days": 3, "max_days_overdue": 90},
             "default_channel": "whatsapp"
         },
+        "purchase_cycles": {"minimum_days": 10},
         "repurchase": {"out_of_stock_action": "substitute", "link_days": 30},
         "analytics": {"inactive_days": 90, "active_window_days": 90, "accuracy_tolerance_days": 5, "attribution_days": 14}
     }

@@ -1245,6 +1245,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/insights/cycle-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Minimum cycle and default cycles per category, with every category of the catalog */
+        get: operations["insights.cycleSettings"];
+        /** Replaces the minimum and all category cycles. Takes effect on the next recalculation */
+        put: operations["insights.updateCycleSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/insights/scoring-rules": {
         parameters: {
             query?: never;
@@ -9547,7 +9565,8 @@ export interface operations {
                 per_page?: number;
                 search?: string;
                 pattern?: "regular" | "irregular" | "insufficient_data";
-                source?: "history" | "product_default";
+                source?: "history" | "product_default" | "category_default";
+                discarded?: boolean;
                 due?: "overdue" | "next_30";
                 changed?: boolean;
             };
@@ -9648,6 +9667,99 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "insights.cycleSettings": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            minimum_days: number;
+                            categories: unknown[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "insights.updateCycleSettings": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug (the subdomain the front is served from). */
+                "X-Tenant": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    minimum_days: number;
+                    categories: {
+                        path: string;
+                        cycle_days?: number | null;
+                        reminder_days?: number | null;
+                        minimum_days?: number | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            minimum_days: number;
+                            categories: unknown[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {
                 headers: {

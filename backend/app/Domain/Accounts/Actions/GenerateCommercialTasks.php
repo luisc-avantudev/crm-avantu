@@ -41,9 +41,10 @@ final class GenerateCommercialTasks
         $overdue = $settings['overdue_repurchase'];
         $now = now();
 
-        $cycles = AccountProductCycle::query()->whereNotNull('reminder_at')->with('product:id,name')->get();
+        $cycles = AccountProductCycle::query()->with('product:id,name')->get();
 
         // Tasks of cycles replaced by a newer purchase are closed: the customer already bought.
+        // A cycle that lost its estimate (average discarded) is still the same purchase: its task stays.
         $activeKeys = $cycles->map(fn (AccountProductCycle $cycle) => $this->cycleKey($cycle))->all();
         DB::table('account_activities')->where('tenant_id', $tenantId)->where('type', 'task')->whereNull('completed_at')
             ->where('source_key', 'like', 'replenishment-cycle:%')
@@ -51,7 +52,7 @@ final class GenerateCommercialTasks
             ->update(['completed_at' => $now, 'outcome' => 'purchase', 'outcome_note' => 'Ciclo actualizado tras una nueva compra.', 'updated_at' => $now]);
 
         $created = 0;
-        foreach ($cycles as $cycle) {
+        foreach ($cycles->whereNotNull('reminder_at') as $cycle) {
             $next = $cycle->next_estimated_at;
             $isOverdue = $next !== null && $next->lt($now->copy()->subDays((int) $overdue['grace_days']));
             $queue = match (true) {

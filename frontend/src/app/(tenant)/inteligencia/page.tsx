@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { CycleSettingsPanel } from "@/components/insights/CycleSettingsPanel";
 import { type Cycle, CycleTable } from "@/components/insights/CycleTable";
 import { RequirePermission } from "@/components/RequirePermission";
 import { useCan, useTenantSession } from "@/components/session";
@@ -36,7 +37,7 @@ type Rules = {
   churn_risk_cycles: number;
   second_purchase_prior: number;
 };
-const TABS = ["ciclos", "prioridad", "reglas"] as const;
+const TABS = ["ciclos", "categorias", "prioridad", "reglas"] as const;
 
 /** What each score in the "Prioridad de cuentas" tab means, shown as a legend and header tooltips. */
 const PRIORITY_LEGEND = [
@@ -73,6 +74,7 @@ function InsightsScreen() {
   const [source, setSource] = useState("");
   const [due, setDue] = useState("");
   const [changed, setChanged] = useState("");
+  const [discarded, setDiscarded] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"recalculate" | "rules" | null>(null);
   const [rules, setRules] = useState<Rules>({
@@ -102,7 +104,7 @@ function InsightsScreen() {
       setError(errorMessage(e, "No se pudieron cargar los indicadores."));
     }
   }, []);
-  const cycleFilters = Boolean(cycleSearch.trim() || pattern || source || due || changed);
+  const cycleFilters = Boolean(cycleSearch.trim() || pattern || source || due || changed || discarded);
   const loadCycles = useCallback(async () => {
     setCyclesLoading(true);
     const params = new URLSearchParams({ page: String(cyclePage), per_page: "50" });
@@ -111,6 +113,7 @@ function InsightsScreen() {
     if (source) params.set("source", source);
     if (due) params.set("due", due);
     if (changed) params.set("changed", "1");
+    if (discarded) params.set("discarded", "1");
     try {
       const { data, ...meta } = await requestApi<CyclePage>(`/insights/cycles?${params}`);
       setCycles(data);
@@ -122,7 +125,7 @@ function InsightsScreen() {
     } finally {
       setCyclesLoading(false);
     }
-  }, [cyclePage, cycleSearch, pattern, source, due, changed]);
+  }, [cyclePage, cycleSearch, pattern, source, due, changed, discarded]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
@@ -141,6 +144,7 @@ function InsightsScreen() {
     setSource("");
     setDue("");
     setChanged("");
+    setDiscarded("");
     setCyclePage(1);
   };
   const recalculate = async () => {
@@ -210,6 +214,7 @@ function InsightsScreen() {
         onChange={showTab}
         tabs={[
           { value: "ciclos", label: "Ciclos por cliente", count: cycleMeta?.total ?? null },
+          { value: "categorias", label: "Ciclos por categoría" },
           { value: "prioridad", label: "Prioridad de cuentas" },
           { value: "reglas", label: "Reglas de puntaje" },
         ]}
@@ -265,6 +270,17 @@ function InsightsScreen() {
                   onChange={filterCycles(setChanged)}
                 />
               </div>
+              <div className="w-48">
+                <Select
+                  aria-label="Promedios descartados"
+                  options={[
+                    { value: "", label: "Todos los promedios" },
+                    { value: "1", label: "Promedio descartado" },
+                  ]}
+                  value={discarded}
+                  onChange={filterCycles(setDiscarded)}
+                />
+              </div>
               {cycleFilters && (
                 <button type="button" className="text-sm font-medium text-brand-700 underline" onClick={clearCycleFilters}>
                   Limpiar filtros
@@ -295,6 +311,7 @@ function InsightsScreen() {
           </Panel>
         </>
       )}
+      {tab === "categorias" && <CycleSettingsPanel canManage={canManage} onSaved={() => Promise.all([load(), loadCycles()])} />}
       {tab === "prioridad" && (
         <>
           <Panel className="screen-fill" bodyClassName="screen-fill-body">

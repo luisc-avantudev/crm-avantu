@@ -394,6 +394,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('insights/cycles', [InsightsController::class, 'cycles']);
         Route::get('insights/backtest', [InsightsController::class, 'backtest']);
         Route::post('insights/recalculate', [InsightsController::class, 'recalculate']);
+        Route::get('insights/cycle-settings', [InsightsController::class, 'cycleSettings']);
+        Route::put('insights/cycle-settings', [InsightsController::class, 'updateCycleSettings']);
         Route::get('insights/scoring-rules', [InsightsController::class, 'scoringRules']);
         Route::put('insights/scoring-rules', [InsightsController::class, 'scoringRules']);
         Route::get('segments', [SegmentController::class, 'index']);

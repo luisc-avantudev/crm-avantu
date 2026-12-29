@@ -1,8 +1,10 @@
 <?php
 
+use App\Domain\Accounts\Actions\GenerateCommercialTasks;
 use App\Domain\Identity\Permissions;
 use App\Domain\Insights\Models\AccountProductCycle;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->tenant = createTenant(['slug' => 'pets', 'plan' => 'growth']);
@@ -170,4 +172,102 @@ it('deletes a pet from an account but keeps the purchases that named it', functi
         ->assertJsonCount(1, 'linked_objects.0.records')->assertJsonPath('linked_objects.0.records.0.data.nombre', 'Michi');
     ($this->api)()->getJson("/api/orders/{$order}")->assertOk()
         ->assertJsonPath('data.items.0.product_name', 'Croquetas 8 kg')->assertJsonPath('data.items.0.pet_record_id', null);
+});
+
+/** @param list<string> $dates */
+function buysOn(object $test, string $document, string $productId, array $dates, array $item = []): void
+{
+    $orders = array_map(fn (string $date, int $i) => petOrder("{$document}-{$productId}-{$i}", $date, ['name' => "Cliente {$document}", 'document_number' => $document, 'email' => null],
+        ['product_external_id' => $productId, 'product_name' => "Producto {$productId}", 'cycle_days' => null, 'reminder_days' => null, ...$item]), $dates, array_keys($dates));
+    ($test->api)()->postJson('/api/integrations/orders/sync', ['source' => 'esuite', 'orders' => $orders])->assertOk();
+}
+
+function cycleOf(object $test, string $document): AccountProductCycle
+{
+    return asTenant($test->tenant, fn () => AccountProductCycle::query()->whereRelation('account', 'document_number', $document)->sole());
+}
+
+it('counts the invoices of one day as a single purchase', function () {
+    Carbon::setTestNow('2026-12-29 12:00:00');
+    // 8 pm and 9 pm in Bogotá are already the next day in UTC.
+    buysOn($this, '100', 'P-1', ['2026-10-01 10:00', '2026-10-01 10:05', '2026-10-31 20:00', '2026-10-31 21:00', '2026-11-30 09:00']);
+
+    $cycle = cycleOf($this, '100');
+    expect($cycle->purchase_count)->toBe(3)->and((float) $cycle->average_days)->toBe(30.0)
+        ->and($cycle->cycle_days)->toBe(30)->and($cycle->pattern)->toBe('regular');
+});
+
+it('falls back to the category cycle and discards averages below the minimum', function () {
+    Carbon::setTestNow('2026-12-29 12:00:00');
+    $food = fn (string $path) => ['category' => 'ADULTO', 'attributes' => ['category_path' => $path]];
+    ($this->api)()->postJson('/api/integrations/products/sync', ['source' => 'esuite', 'products' => [
+        ['external_id' => 'SECO', 'name' => 'Seco', ...$food('ALIMENTOS > ALIMENTO SECO > ADULTO')],
+        ['external_id' => 'HUMEDO', 'name' => 'Húmedo', ...$food('ALIMENTOS > ALIMENTO HÚMEDO')],
+        ['external_id' => 'PROPIO', 'name' => 'Propio', 'cycle_days' => 60, ...$food('ALIMENTOS > ALIMENTO SECO')],
+        ['external_id' => 'JUGUETE', 'name' => 'Juguete', 'category' => 'ALIMENTOS PARA AVES'],
+    ]])->assertOk();
+    $settings = ['minimum_days' => 10, 'categories' => [
+        ['path' => 'ALIMENTOS', 'cycle_days' => 20, 'reminder_days' => 4],
+        ['path' => 'Alimentos > Alimento seco', 'cycle_days' => 35],
+        ['path' => 'ALIMENTOS > ALIMENTO HÚMEDO', 'minimum_days' => 3],
+    ]];
+    $saved = ($this->api)()->putJson('/api/insights/cycle-settings', $settings)->assertOk()->json('data');
+    expect($saved['minimum_days'])->toBe(10)
+        ->and(array_column($saved['categories'], 'level', 'path'))->toBe([
+            'ALIMENTOS' => 1, 'ALIMENTOS > ALIMENTO HÚMEDO' => 2, 'ALIMENTOS > ALIMENTO SECO' => 2, 'ALIMENTOS > ALIMENTO SECO > ADULTO' => 3, 'ALIMENTOS PARA AVES' => 1,
+        ])
+        ->and(array_column($saved['categories'], 'products', 'path')['ALIMENTOS'])->toBe(3);
+
+    $short = ['2026-12-01', '2026-12-06', '2026-12-10'];
+    buysOn($this, '1', 'SECO', $short);
+    buysOn($this, '2', 'HUMEDO', $short);
+    buysOn($this, '3', 'PROPIO', $short);
+    buysOn($this, '4', 'JUGUETE', $short);
+    buysOn($this, '5', 'SECO', ['2026-12-10']);
+    buysOn($this, '6', 'SECO', ['2026-10-01', '2026-11-01', '2026-12-01']);
+
+    // Average of 4.5 days discarded: the closest category with a cycle, reminder from its parent.
+    $dry = cycleOf($this, '1');
+    expect((float) $dry->average_days)->toBe(4.5)->and($dry->average_discarded)->toBeTrue()->and($dry->pattern)->toBe('insufficient_data')
+        ->and($dry->cycle_source)->toBe('category_default')->and($dry->cycle_days)->toBe(35)->and($dry->reminder_days)->toBe(4)
+        ->and($dry->next_estimated_at->toDateString())->toBe('2027-01-14');
+    // The wet food subcategory accepts shorter cycles.
+    expect(cycleOf($this, '2')->only(['cycle_source', 'cycle_days', 'average_discarded']))->toBe(['cycle_source' => 'history', 'cycle_days' => 5, 'average_discarded' => false]);
+    // The product's own cycle wins over its category.
+    expect(cycleOf($this, '3')->only(['cycle_source', 'cycle_days', 'average_discarded']))->toBe(['cycle_source' => 'product_default', 'cycle_days' => 60, 'average_discarded' => true]);
+    // A similar name is not a subcategory: no default, no estimate.
+    expect(cycleOf($this, '4')->only(['cycle_days', 'next_estimated_at', 'average_discarded']))->toBe(['cycle_days' => null, 'next_estimated_at' => null, 'average_discarded' => true]);
+    expect(cycleOf($this, '5')->only(['cycle_source', 'cycle_days', 'average_discarded']))->toBe(['cycle_source' => 'category_default', 'cycle_days' => 35, 'average_discarded' => false]);
+    expect(cycleOf($this, '6')->cycle_source)->toBe('history');
+
+    ($this->api)()->getJson('/api/insights/cycles?discarded=1')->assertOk()->assertJsonPath('total', 3);
+    ($this->api)()->getJson('/api/insights/cycles?source=category_default')->assertOk()->assertJsonPath('total', 2);
+    // Dry food, dates 5 and 4 days apart: estimated with 35. Wet food: 20 and 20. Own cycle: 60. Third purchases use the default too (one interval). October's: 31 and 30 against 35.
+    ($this->api)()->getJson('/api/insights/backtest')->assertOk()->assertJsonPath('data.evaluated_purchases', 8);
+});
+
+it('keeps the inbox task of a purchase whose average was discarded', function () {
+    Carbon::setTestNow('2026-12-29 12:00:00');
+    buysOn($this, '1', 'SECO', ['2026-12-15', '2026-12-20', '2026-12-25']);
+    $tasks = fn () => asTenant($this->tenant, function () {
+        app(GenerateCommercialTasks::class)->handle();
+
+        return DB::table('account_activities')->where('source_key', 'like', 'replenishment-cycle:%')->get(['completed_at', 'outcome']);
+    });
+    expect($tasks())->toHaveCount(1);
+
+    ($this->api)()->putJson('/api/insights/cycle-settings', ['minimum_days' => 10, 'categories' => []])->assertOk();
+    ($this->api)()->postJson('/api/insights/recalculate')->assertOk();
+    expect(cycleOf($this, '1')->next_estimated_at)->toBeNull()
+        ->and($tasks())->toHaveCount(1)->and($tasks()->first()->outcome)->toBeNull();
+});
+
+it('validates the cycle settings and who may change them', function () {
+    ($this->api)()->getJson('/api/insights/cycle-settings')->assertOk()->assertJsonPath('data.minimum_days', 0);
+    ($this->api)()->putJson('/api/insights/cycle-settings', ['minimum_days' => 10, 'categories' => [['path' => 'ALIMENTOS', 'cycle_days' => 10, 'reminder_days' => 10]]])
+        ->assertUnprocessable()->assertJsonValidationErrors('categories.0.reminder_days');
+    ($this->api)()->putJson('/api/insights/cycle-settings', ['minimum_days' => -1, 'categories' => []])->assertUnprocessable();
+
+    $viewer = memberOf($this->tenant);
+    actingInTenant($viewer, $this->tenant)->putJson('/api/insights/cycle-settings', ['minimum_days' => 5, 'categories' => []])->assertForbidden();
 });

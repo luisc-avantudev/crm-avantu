@@ -20,7 +20,7 @@ Refresco: `tenants:run analytics:refresh` cada noche a las 02:30 (encola `Refres
 - **Tasa de recompra**: clientes con 2 o más compras / clientes con al menos una, acumulado al cierre del mes.
 - **Activos recurrentes**: clientes con 2+ compras cuya última compra está dentro de la ventana activa (90 días por defecto).
 - **Cuenta recuperada**: compra después de más de N días sin comprar (90 por defecto); "tras recordatorio" si recibió uno en los N días previos (30 por defecto).
-- **Precisión de la fecha estimada**: para cada recompra, diferencia entre el intervalo real y el estimado (media histórica con 2+ intervalos previos, o el ciclo del producto); se informa el error medio y el % dentro de la tolerancia (7 días por defecto).
+- **Precisión de la fecha estimada**: para cada recompra, diferencia entre el intervalo real y el estimado (media histórica con 2+ intervalos previos si no es menor al ciclo mínimo, o el ciclo del producto o de su categoría; ver ciclos-de-recompra.md); se informa el error medio y el % dentro de la tolerancia (7 días por defecto).
 - Las cuatro se ajustan por tenant en **Definiciones** (`GET/PUT /api/analytics/settings`, en `tenants.settings.analytics`).
 
 ## Grupos de control por recorrido

@@ -4,6 +4,7 @@ namespace App\Domain\Analytics\Actions;
 
 use App\Domain\Analytics\Support\AnalyticsSettings;
 use App\Domain\Analytics\Support\Holdout;
+use App\Domain\Insights\Support\CycleSettings;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -43,7 +44,7 @@ final class RefreshAnalytics
                 DB::table($table)->where('tenant_id', $tenant->getKey())->delete();
             }
 
-            $months = DB::affectingStatement($this->monthlySql(), $params);
+            $months = DB::affectingStatement($this->monthlySql(), [...$params, ...CycleSettings::of($tenant)->bindings()]);
             $cohorts = DB::affectingStatement($this->cohortSql(), $params);
             $transitions = DB::affectingStatement($this->transitionSql(), [...array_slice($params, 0, 7), self::TRANSITION_MONTHS - 1]);
             $journeys = DB::affectingStatement($this->journeySql(), $params);
@@ -89,6 +90,7 @@ SQL;
     {
         $orders = $this->ordersCte();
         $sent = self::SENT;
+        $productCycles = CycleSettings::productCyclesCte('(SELECT tenant_id FROM bounds)');
 
         return <<<SQL
 INSERT INTO analytics_monthly_metrics (tenant_id, month, orders, revenue, active_customers, new_customers, returning_customers,
@@ -107,8 +109,9 @@ months AS (
 per_month AS (
   SELECT month, count(*) AS orders, sum(total) AS revenue, count(DISTINCT account_id) AS active,
          count(DISTINCT account_id) FILTER (WHERE n = 1) AS new_customers,
-         avg(extract(epoch FROM occurred_at - previous_at) / 86400.0) FILTER (WHERE previous_at IS NOT NULL AND occurred_at > previous_at) AS avg_gap
-  FROM o GROUP BY month
+         avg(extract(epoch FROM occurred_at - previous_at) / 86400.0) FILTER (
+           WHERE (occurred_at AT TIME ZONE b.tz)::date > (previous_at AT TIME ZONE b.tz)::date) AS avg_gap
+  FROM o CROSS JOIN bounds b GROUP BY month
 ),
 recovered AS (
   SELECT o.month, count(DISTINCT o.account_id) AS accounts,
@@ -132,28 +135,31 @@ recurring AS (
   JOIN firsts f ON f.account_id = o.account_id AND f.second_at < m.end_at
   GROUP BY m.month
 ),
+{$productCycles},
 product_purchases AS (
-  SELECT o.account_id, i.product_id, o.id AS order_id, o.occurred_at AS purchased_at, o.month, p.cycle_days,
-         lag(o.occurred_at) OVER (PARTITION BY o.account_id, i.product_id ORDER BY o.occurred_at, o.id) AS previous_at
+  SELECT DISTINCT o.account_id, i.product_id, o.month, (o.occurred_at AT TIME ZONE b.tz)::date AS purchase_day
   FROM o CROSS JOIN bounds b
   JOIN order_items i ON i.tenant_id = b.tenant_id AND i.order_id = o.id
-  JOIN products p ON p.tenant_id = b.tenant_id AND p.id = i.product_id
   WHERE i.product_id IS NOT NULL
 ),
+gaps AS (
+  SELECT *, purchase_day - lag(purchase_day) OVER (PARTITION BY account_id, product_id ORDER BY purchase_day) AS gap_days
+  FROM product_purchases
+),
 intervals AS (
-  SELECT *, extract(epoch FROM purchased_at - previous_at) / 86400.0 AS gap_days
-  FROM product_purchases WHERE previous_at IS NOT NULL AND purchased_at > previous_at
+  SELECT g.*, c.cycle_days, c.minimum_days
+  FROM gaps g JOIN product_cycles c ON c.product_id = g.product_id WHERE g.gap_days IS NOT NULL
 ),
 predictions AS (
   SELECT *, count(*) OVER w AS prior_intervals, avg(gap_days) OVER w AS historical_mean
-  FROM intervals WINDOW w AS (PARTITION BY account_id, product_id ORDER BY purchased_at, order_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
+  FROM intervals WINDOW w AS (PARTITION BY account_id, product_id ORDER BY purchase_day ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
 ),
 accuracy AS (
   SELECT e.month, count(*) AS evaluated, avg(e.error_days) AS mae,
          100.0 * count(*) FILTER (WHERE e.error_days <= b.tolerance_days) / count(*) AS within
   FROM (
-    SELECT month, abs(gap_days - CASE WHEN prior_intervals >= 2 THEN historical_mean ELSE cycle_days END) AS error_days
-    FROM predictions WHERE prior_intervals >= 2 OR cycle_days IS NOT NULL
+    SELECT month, abs(gap_days - CASE WHEN prior_intervals >= 2 AND historical_mean >= minimum_days THEN historical_mean ELSE cycle_days END) AS error_days
+    FROM predictions WHERE (prior_intervals >= 2 AND historical_mean >= minimum_days) OR cycle_days IS NOT NULL
   ) e CROSS JOIN bounds b
   GROUP BY e.month, b.tolerance_days
 )

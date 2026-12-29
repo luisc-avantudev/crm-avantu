@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $average_days
  * @property string|null $standard_deviation_days
  * @property string $pattern
+ * @property bool $average_discarded the average is below the minimum, so it is not used
  * @property string $cycle_source
  * @property int|null $cycle_days
  * @property int|null $reminder_days
@@ -38,11 +39,11 @@ class AccountProductCycle extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['account_id', 'product_id', 'purchase_count', 'average_days', 'standard_deviation_days', 'pattern', 'cycle_source', 'cycle_days', 'reminder_days', 'last_order_at', 'next_estimated_at', 'reminder_at', 'habitual_brand', 'habitual_presentation', 'substitute_group', 'brand_changed', 'presentation_changed', 'substitute_changed'];
+    protected $fillable = ['account_id', 'product_id', 'purchase_count', 'average_days', 'standard_deviation_days', 'pattern', 'average_discarded', 'cycle_source', 'cycle_days', 'reminder_days', 'last_order_at', 'next_estimated_at', 'reminder_at', 'habitual_brand', 'habitual_presentation', 'substitute_group', 'brand_changed', 'presentation_changed', 'substitute_changed'];
 
     protected function casts(): array
     {
-        return ['average_days' => 'decimal:2', 'standard_deviation_days' => 'decimal:2', 'last_order_at' => 'immutable_datetime', 'next_estimated_at' => 'immutable_datetime', 'reminder_at' => 'immutable_datetime', 'brand_changed' => 'boolean', 'presentation_changed' => 'boolean', 'substitute_changed' => 'boolean'];
+        return ['average_discarded' => 'boolean', 'average_days' => 'decimal:2', 'standard_deviation_days' => 'decimal:2', 'last_order_at' => 'immutable_datetime', 'next_estimated_at' => 'immutable_datetime', 'reminder_at' => 'immutable_datetime', 'brand_changed' => 'boolean', 'presentation_changed' => 'boolean', 'substitute_changed' => 'boolean'];
     }
 
     /** @return BelongsTo<Account, $this> */
